@@ -3,19 +3,18 @@
   "url": "https://t.me",
   "start_enabled": true,
   "start_msg": "Loader Online",
+  
+"pubgm": true,
+"bgmi": false,
+"air": true,
 
-  "pubgm": true,
-  "pubgm_msg": "PUBGM Server Online",
+"pubgm_msg": "PUBG GLOBAL ONLINE",
+"bgmi_msg": "USE BGMI AIR",
+"air_msg": "BGMI LITE ONLINE",
 
-  "bgmi": true,
-  "bgmi_msg": "BGMI Server Online",
+"bgmi_v1": true,
+"bgmi_v2": true,
 
-  "korea": true,
-  "korea_msg": "KOREA Server Online",
-
-  "bgmi_v1": true,
-  "bgmi_v1_msg": "BRUTAL MENU Online",
-
-  "bgmi_v2": true,
-  "bgmi_v2_msg": "HIDE ESP MENU Online"
+"bgmi_v1_msg": "BGMI V1 ONLINE",
+"bgmi_v2_msg": "BGMI V2 ONLINE"
 }
