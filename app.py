@@ -39,14 +39,11 @@ OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
 ANDROID_PLANS = [
-    ("⏱ 6 HOUR - ₹45", "6 Hour", 45),
-    ("⏱ 1 DAY - ₹120", "1 Day", 120),
+    ("⏱ 5 HOUR - ₹35", "5 Hour", 35),
+    ("⏱ 1 DAY - ₹100", "1 Day", 100),
     ("⏱ 2 DAY - ₹180", "2 Day", 180),
-    ("⏱ 3 DAY - ₹250", "3 Day", 250),
-    ("⏱ 7 DAY - ₹450", "7 Day", 450),
-    ("⏱ 15 DAY - ₹650", "15 Day", 650),
+    ("⏱ 7 DAY - ₹399", "7 Day", 399),
     ("⏱ 30 DAY - ₹799", "30 Day", 799),
-    ("🏆 SEASON - ₹1199", "Season", 1199),
 ]
 
 IOS_PLANS = [
@@ -148,8 +145,6 @@ def get_next_id(sequence_name):
 def parse_duration_seconds(duration_str):
     try:
         cleaned = duration_str.strip().lower()
-        if "season" in cleaned:
-            return 60 * 86400
         parts = cleaned.split()
         num = int(parts[0])
         unit = parts[1]
@@ -190,7 +185,7 @@ def send_howtobuy_video(chat_id, platform):
         bot.send_video(
             chat_id,
             video=doc["file_id"],
-            caption=f"🎬 *HOW TO BUY {platform.upper()} KEY* • _Quick Guide_",
+            caption=f"🎬 *HOW TO BUY {platform.upper()} KEY*",
             parse_mode="Markdown",
         )
     except Exception:
@@ -198,7 +193,7 @@ def send_howtobuy_video(chat_id, platform):
             bot.send_document(
                 chat_id,
                 document=doc["file_id"],
-                caption=f"🎬 *HOW TO BUY {platform.upper()} KEY* • _Quick Guide_",
+                caption=f"🎬 *HOW TO BUY {platform.upper()} KEY*",
                 parse_mode="Markdown",
             )
         except Exception:
@@ -248,7 +243,7 @@ def forward_message_to_admin(message):
             username = f"@{user.username}" if user.username else "NO USERNAME"
             first_name = user.first_name if user.first_name else "USER"
             info_text = (
-                f"📩 *INCOMING USER PING* ⚡\n"
+                f"📩 *USER PING*\n"
                 f"├ *Name:* {first_name}\n"
                 f"├ *ID:* `{user_id}`\n"
                 f"└ *Handle:* {username}"
@@ -274,9 +269,7 @@ def send_timeout_failed_message(chat_id, user_id, order_id):
             try:
                 bot.send_message(
                     chat_id,
-                    f"⏳ *SESSION TIMED OUT*\n"
-                    f"Order window closed after 5 mins.\n"
-                    f"Restart anytime or ping @{OWNER_USERNAME} ⚡",
+                    f"⏳ *TIME EXPIRED*\n@{OWNER_USERNAME}",
                     parse_mode="Markdown",
                     reply_markup=get_platform_keyboard(user_id),
                 )
@@ -477,9 +470,8 @@ def send_welcome(message):
     )
 
     welcome_text = (
-        "💎 *R2F VAULT • INSTANT ACCESS* ⚡\n"
-        "_Low-latency delivery • Direct support • Verified stock_\n\n"
-        "👇 *Pick your device platform:*"
+        "💎 *R2F STORE*\n\n"
+        "👇 *Select Platform:*"
     )
     bot.send_message(message.chat.id, welcome_text, parse_mode="Markdown", reply_markup=get_platform_keyboard(user_id))
 
@@ -494,14 +486,14 @@ def cmd_block_user(message):
         return
     parts = (message.text or "").strip().split()
     if len(parts) < 2 or not parts[1].isdigit():
-        bot.reply_to(message, "⚠️ Format: `/block <user_id>`", parse_mode="Markdown")
+        bot.reply_to(message, "⚠️ `/block <id>`", parse_mode="Markdown")
         return
     target_id = int(parts[1])
     if target_id == ADMIN_ID:
-        bot.reply_to(message, "🛡️ Admin account cannot be restricted.")
+        bot.reply_to(message, "🛡️ *ADMIN PROTECTED*", parse_mode="Markdown")
         return
     blocked_collection.update_one({"user_id": target_id}, {"$set": {"user_id": target_id}}, upsert=True)
-    bot.reply_to(message, f"🚫 *ACCESS REVOKED* — `{target_id}` added to blacklist.", parse_mode="Markdown")
+    bot.reply_to(message, "🚫 *USER BLOCKED*", parse_mode="Markdown")
 
 
 @bot.message_handler(commands=["unblock"])
@@ -510,14 +502,14 @@ def cmd_unblock_user(message):
         return
     parts = (message.text or "").strip().split()
     if len(parts) < 2 or not parts[1].isdigit():
-        bot.reply_to(message, "⚠️ Format: `/unblock <user_id>`", parse_mode="Markdown")
+        bot.reply_to(message, "⚠️ `/unblock <id>`", parse_mode="Markdown")
         return
     target_id = int(parts[1])
     res = blocked_collection.delete_one({"user_id": target_id})
     if res.deleted_count > 0:
-        bot.reply_to(message, f"🔓 *ACCESS RESTORED* — `{target_id}` removed from blacklist.", parse_mode="Markdown")
+        bot.reply_to(message, "✅ *USER UNBLOCKED*", parse_mode="Markdown")
     else:
-        bot.reply_to(message, f"ℹ️ `{target_id}` is not currently blocked.", parse_mode="Markdown")
+        bot.reply_to(message, "ℹ️ *NOT FOUND*", parse_mode="Markdown")
 
 
 # ============================================================
@@ -535,28 +527,28 @@ def handle_platform_back(message):
         st_type = state.get("type")
         if st_type in ["waiting_upi_qr_photo", "waiting_custom_qr_amount"]:
             user_states[ADMIN_ID] = {"type": "qr_manager"}
-            bot.send_message(message.chat.id, "⚡ *QR CODE STUDIO*", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
+            bot.send_message(message.chat.id, "⚡ *QR MANAGER*", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
             return
         elif st_type in ["waiting_loader_apk", "waiting_loader_video", "waiting_howtobuy_video", "waiting_select_apk_loader", "waiting_select_video_loader", "delete_menu_choice", "waiting_delete_single_key", "waiting_delete_all_select_dur", "view_stock_select_dur"]:
             user_states[ADMIN_ID] = {"type": "android_manager"}
-            bot.send_message(message.chat.id, "📂 *ANDROID CONSOLE*", parse_mode="Markdown", reply_markup=get_android_manager_reply_keyboard())
+            bot.send_message(message.chat.id, "📂 *ANDROID MANAGER*", parse_mode="Markdown", reply_markup=get_android_manager_reply_keyboard())
             return
         elif st_type in ["waiting_ios_download_link", "waiting_ios_video_link", "waiting_ios_howtobuy_video", "waiting_select_ios_link_loader", "waiting_select_ios_video_loader", "ios_delete_menu_choice", "waiting_ios_delete_single_key", "waiting_ios_delete_all_select_dur", "ios_view_stock_select_dur"]:
             user_states[ADMIN_ID] = {"type": "ios_manager"}
-            bot.send_message(message.chat.id, "🍏 *iOS CONSOLE*", parse_mode="Markdown", reply_markup=get_ios_manager_reply_keyboard())
+            bot.send_message(message.chat.id, "🍏 *iOS MANAGER*", parse_mode="Markdown", reply_markup=get_ios_manager_reply_keyboard())
             return
         elif st_type in ["waiting_single_key", "waiting_bulk_keys", "waiting_key_method", "waiting_select_android_key_dur", "waiting_select_ios_key_dur"]:
             platform = state.get("platform", "android")
             if platform == "ios":
                 user_states[ADMIN_ID] = {"type": "ios_manager"}
-                bot.send_message(message.chat.id, "🍏 *iOS CONSOLE*", parse_mode="Markdown", reply_markup=get_ios_manager_reply_keyboard())
+                bot.send_message(message.chat.id, "🍏 *iOS MANAGER*", parse_mode="Markdown", reply_markup=get_ios_manager_reply_keyboard())
             else:
                 user_states[ADMIN_ID] = {"type": "android_manager"}
-                bot.send_message(message.chat.id, "📂 *ANDROID CONSOLE*", parse_mode="Markdown", reply_markup=get_android_manager_reply_keyboard())
+                bot.send_message(message.chat.id, "📂 *ANDROID MANAGER*", parse_mode="Markdown", reply_markup=get_android_manager_reply_keyboard())
             return
         elif st_type in ["qr_manager", "android_manager", "ios_manager"]:
             del user_states[ADMIN_ID]
-            bot.send_message(message.chat.id, "👑 *COMMAND DECK*", parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+            bot.send_message(message.chat.id, "👑 *SUPER ADMIN*", parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
             return
 
     if user_id in user_states:
@@ -567,7 +559,7 @@ def handle_platform_back(message):
                 pass
         del user_states[user_id]
 
-    bot.send_message(message.chat.id, "🧭 *MAIN HUB* — Choose a platform:", parse_mode="Markdown", reply_markup=get_platform_keyboard(user_id))
+    bot.send_message(message.chat.id, "🧭 *MAIN MENU*", parse_mode="Markdown", reply_markup=get_platform_keyboard(user_id))
 
 
 @bot.message_handler(func=lambda message: message.text == "🤖 ANDROID")
@@ -576,7 +568,7 @@ def handle_android_platform(message):
     if is_blocked(user_id):
         return
     send_howtobuy_video(message.chat.id, "android")
-    bot.send_message(message.chat.id, "🤖 *ANDROID BAY* — Keys, APKs & setup:", parse_mode="Markdown", reply_markup=get_android_main_keyboard(user_id))
+    bot.send_message(message.chat.id, "🤖 *ANDROID MENU*", parse_mode="Markdown", reply_markup=get_android_main_keyboard(user_id))
 
 
 @bot.message_handler(func=lambda message: message.text == "🍏 iOS")
@@ -585,7 +577,7 @@ def handle_ios_platform(message):
     if is_blocked(user_id):
         return
     send_howtobuy_video(message.chat.id, "ios")
-    bot.send_message(message.chat.id, "🍏 *iOS BAY* — Loaders & passes:", parse_mode="Markdown", reply_markup=get_ios_main_keyboard(user_id))
+    bot.send_message(message.chat.id, "🍏 *iOS MENU*", parse_mode="Markdown", reply_markup=get_ios_main_keyboard(user_id))
 
 
 # ============================================================
@@ -597,7 +589,7 @@ def broadcast_prompt(message):
     user_states[ADMIN_ID] = {"type": "waiting_broadcast_message"}
     bot.send_message(
         message.chat.id,
-        "📢 *GLOBAL DISPATCH*\n\nDrop any text, photo, video, or post to push to all members:",
+        "📢 *SEND MESSAGE*",
         parse_mode="Markdown",
         reply_markup=get_back_reply_keyboard(),
     )
@@ -618,20 +610,20 @@ def handle_gen_key_menu(message):
         cb_val = d.replace(" ", "_")
         markup.add(types.InlineKeyboardButton(f"⏱ {d.upper()}", callback_data=f"genkey_android_{cb_val}"))
 
-    bot.send_message(message.chat.id, "🔑 *INSTANT KEY DRAW (ANDROID)*\n\nPick a duration slot:", parse_mode="Markdown", reply_markup=markup)
+    bot.send_message(message.chat.id, "🔑 *SELECT DURATION*", parse_mode="Markdown", reply_markup=markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("genkey_"))
 def handle_genkey_callback(call):
     user_id = call.from_user.id
     if user_id != ADMIN_ID:
-        bot.answer_callback_query(call.id, "🔒 Admin only.", show_alert=True)
+        bot.answer_callback_query(call.id, "🔒 ADMIN ONLY", show_alert=True)
         return
 
     parts = call.data.split("_")
     platform = parts[1]
     duration = "_".join(parts[2:]).replace("_", " ")
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "⚡ GENERATING...")
 
     query_filter = {"platform": platform, "duration": duration, "status": "unused"}
     key_row = keys_collection.find_one_and_update(
@@ -643,7 +635,7 @@ def handle_genkey_callback(call):
     if not key_row:
         bot.send_message(
             call.message.chat.id,
-            f"🪫 *EMPTY SLOT* — Zero unused *{duration}* keys left on *{platform.upper()}*.",
+            "🪫 *OUT OF STOCK*",
             parse_mode="Markdown",
         )
         return
@@ -653,10 +645,10 @@ def handle_genkey_callback(call):
 
     bot.send_message(
         call.message.chat.id,
-        f"🎟️ *KEY CLAIMED*\n"
+        f"🎟️ *KEY GENERATED*\n"
         f"├ *Slot:* `{kid}` • *{platform.upper()}*\n"
-        f"├ *Validity:* *{duration}*\n"
-        f"└ *Token:* `{license_key}`",
+        f"├ *Plan:* *{duration}*\n"
+        f"└ *Key:* `{license_key}`",
         parse_mode="Markdown",
     )
 
@@ -668,27 +660,27 @@ def handle_genkey_callback(call):
 @bot.message_handler(func=lambda message: message.text == "👑 SUPER ADMIN")
 def super_admin_panel(message):
     if message.from_user.id != ADMIN_ID:
-        bot.reply_to(message, "🔒 Restricted zone.")
+        bot.reply_to(message, "🔒 *ACCESS DENIED*", parse_mode="Markdown")
         return
-    bot.send_message(message.chat.id, "👑 *COMMAND DECK*\n\nSelect a subsystem:", parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+    bot.send_message(message.chat.id, "👑 *SUPER ADMIN*", parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
 
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and message.text == "⚡ QR CODE MANAGER")
 def sa_qr_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "qr_manager"}
-    bot.send_message(message.chat.id, "⚡ *QR CODE STUDIO*\n\nManage static QR, custom amounts, or auto-reset:", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
+    bot.send_message(message.chat.id, "⚡ *QR MANAGER*", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
 
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and message.text == "📂 ANDROID MANAGER")
 def sa_android_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "android_manager"}
-    bot.send_message(message.chat.id, "📂 *ANDROID CONSOLE*", parse_mode="Markdown", reply_markup=get_android_manager_reply_keyboard())
+    bot.send_message(message.chat.id, "📂 *ANDROID MANAGER*", parse_mode="Markdown", reply_markup=get_android_manager_reply_keyboard())
 
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and message.text == "🍏 iOS MANAGER")
 def sa_ios_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "ios_manager"}
-    bot.send_message(message.chat.id, "🍏 *iOS CONSOLE*", parse_mode="Markdown", reply_markup=get_ios_manager_reply_keyboard())
+    bot.send_message(message.chat.id, "🍏 *iOS MANAGER*", parse_mode="Markdown", reply_markup=get_ios_manager_reply_keyboard())
 
 
 # ============================================================
@@ -714,23 +706,23 @@ def handle_admin_state_input(message):
     if action_type == "qr_manager":
         if text == "🖼️ CHANGE UPI QR":
             user_states[ADMIN_ID] = {"type": "waiting_upi_qr_photo"}
-            bot.send_message(message.chat.id, "🖼️ *SET STATIC QR*\n\nSend a crisp QR image (`.jpg` / `.png`):", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            bot.send_message(message.chat.id, "🖼️ *SEND QR*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         elif text == "🎨 GENERATE CUSTOM QR":
             user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount"}
-            bot.send_message(message.chat.id, "🎨 *ONE-OFF AMOUNT QR*\n\nType INR amount (e.g. `120`, `450`):", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            bot.send_message(message.chat.id, "🎨 *ENTER AMOUNT*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         elif text == "🔄 RESET QR":
             res = loaders_collection.delete_one({"loader_key": "static_upi_qr"})
             if res.deleted_count > 0:
                 bot.send_message(
                     message.chat.id,
-                    "♻️ *QR RESET TO DYNAMIC UPI*\nStatic QR cleared — dynamic per-order UPI QR is active now.",
+                    "♻️ *QR RESET*",
                     parse_mode="Markdown",
                     reply_markup=get_qr_manager_reply_keyboard(),
                 )
             else:
                 bot.send_message(
                     message.chat.id,
-                    "ℹ️ *ALREADY DYNAMIC*\nNo custom static QR was stored; dynamic per-order QR is live.",
+                    "ℹ️ *ALREADY AUTO*",
                     parse_mode="Markdown",
                     reply_markup=get_qr_manager_reply_keyboard(),
                 )
@@ -739,55 +731,55 @@ def handle_admin_state_input(message):
     if action_type == "android_manager":
         if text == "Upload APK":
             user_states[ADMIN_ID] = {"type": "waiting_select_apk_loader"}
-            bot.send_message(message.chat.id, "📂 *APK TARGET* — Pick loader:", parse_mode="Markdown", reply_markup=get_android_loader_reply_keyboard())
+            bot.send_message(message.chat.id, "📂 *SELECT LOADER*", parse_mode="Markdown", reply_markup=get_android_loader_reply_keyboard())
         elif text == "Video Set-Up":
             user_states[ADMIN_ID] = {"type": "waiting_select_video_loader"}
-            bot.send_message(message.chat.id, "📺 *GUIDE LINK TARGET* — Pick loader:", parse_mode="Markdown", reply_markup=get_android_loader_reply_keyboard())
+            bot.send_message(message.chat.id, "📺 *SELECT LOADER*", parse_mode="Markdown", reply_markup=get_android_loader_reply_keyboard())
         elif text == "Upload How To Buy":
             user_states[ADMIN_ID] = {"type": "waiting_howtobuy_video", "platform": "android"}
-            bot.send_message(message.chat.id, "🎬 *ANDROID BUY GUIDE*\n\nSend `.mp4` walkthrough video:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            bot.send_message(message.chat.id, "🎬 *SEND VIDEO*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         elif text == "Add Key":
             user_states[ADMIN_ID] = {"type": "waiting_select_android_key_dur", "platform": "android"}
             markup = types.InlineKeyboardMarkup(row_width=2)
             for d in ANDROID_DURATIONS:
                 markup.add(types.InlineKeyboardButton(f"⏱ {d}", callback_data=f"admindur_android_{d.replace(' ', '_')}"))
-            bot.send_message(message.chat.id, "🔑 *RESTOCK ANDROID*\n\nPick plan duration:", parse_mode="Markdown", reply_markup=markup)
+            bot.send_message(message.chat.id, "🔑 *SELECT DURATION*", parse_mode="Markdown", reply_markup=markup)
         elif text == "Delete Key":
             user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": "android"}
-            bot.send_message(message.chat.id, "🪣 *PURGE ANDROID KEYS*\n\nChoose scope:", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
+            bot.send_message(message.chat.id, "🪣 *DELETE OPTION*", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
         elif text == "📦 Stock":
             user_states[ADMIN_ID] = {"type": "view_stock_select_dur", "platform": "android"}
             markup = types.InlineKeyboardMarkup(row_width=2)
             for d in ANDROID_DURATIONS:
                 markup.add(types.InlineKeyboardButton(f"⏱ {d}", callback_data=f"admstock_android_{d.replace(' ', '_')}"))
-            bot.send_message(message.chat.id, "📦 *ANDROID INVENTORY*\n\nPick plan duration:", parse_mode="Markdown", reply_markup=markup)
+            bot.send_message(message.chat.id, "📦 *SELECT DURATION*", parse_mode="Markdown", reply_markup=markup)
         return
 
     if action_type == "ios_manager":
         if text == "Upload APK":
             user_states[ADMIN_ID] = {"type": "waiting_select_ios_link_loader"}
-            bot.send_message(message.chat.id, "📥 *iOS BUILD LINK* — Pick loader:", parse_mode="Markdown", reply_markup=get_ios_loader_reply_keyboard())
+            bot.send_message(message.chat.id, "📥 *SELECT LOADER*", parse_mode="Markdown", reply_markup=get_ios_loader_reply_keyboard())
         elif text == "Video Set-Up":
             user_states[ADMIN_ID] = {"type": "waiting_select_ios_video_loader"}
-            bot.send_message(message.chat.id, "📺 *iOS GUIDE LINK* — Pick loader:", parse_mode="Markdown", reply_markup=get_ios_loader_reply_keyboard())
+            bot.send_message(message.chat.id, "📺 *SELECT LOADER*", parse_mode="Markdown", reply_markup=get_ios_loader_reply_keyboard())
         elif text == "Upload How To Buy":
             user_states[ADMIN_ID] = {"type": "waiting_ios_howtobuy_video", "platform": "ios"}
-            bot.send_message(message.chat.id, "🎬 *iOS BUY GUIDE*\n\nSend `.mp4` walkthrough video:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            bot.send_message(message.chat.id, "🎬 *SEND VIDEO*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         elif text == "Add Key":
             user_states[ADMIN_ID] = {"type": "waiting_select_ios_key_dur", "platform": "ios"}
             markup = types.InlineKeyboardMarkup(row_width=2)
             for d in IOS_DURATIONS:
                 markup.add(types.InlineKeyboardButton(f"⏱ {d}", callback_data=f"admindur_ios_{d.replace(' ', '_')}"))
-            bot.send_message(message.chat.id, "🔑 *RESTOCK iOS*\n\nPick plan duration:", parse_mode="Markdown", reply_markup=markup)
+            bot.send_message(message.chat.id, "🔑 *SELECT DURATION*", parse_mode="Markdown", reply_markup=markup)
         elif text == "Delete Key":
             user_states[ADMIN_ID] = {"type": "ios_delete_menu_choice", "platform": "ios"}
-            bot.send_message(message.chat.id, "🪣 *PURGE iOS KEYS*\n\nChoose scope:", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
+            bot.send_message(message.chat.id, "🪣 *DELETE OPTION*", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
         elif text == "📦 iOS Stock":
             user_states[ADMIN_ID] = {"type": "ios_view_stock_select_dur", "platform": "ios"}
             markup = types.InlineKeyboardMarkup(row_width=2)
             for d in IOS_DURATIONS:
                 markup.add(types.InlineKeyboardButton(f"⏱ {d}", callback_data=f"admstock_ios_{d.replace(' ', '_')}"))
-            bot.send_message(message.chat.id, "📦 *iOS INVENTORY*\n\nPick plan duration:", parse_mode="Markdown", reply_markup=markup)
+            bot.send_message(message.chat.id, "📦 *SELECT DURATION*", parse_mode="Markdown", reply_markup=markup)
         return
 
     if action_type in ["waiting_howtobuy_video", "waiting_ios_howtobuy_video"]:
@@ -799,7 +791,7 @@ def handle_admin_state_input(message):
             file_id = message.document.file_id
 
         if not file_id:
-            bot.reply_to(message, "🎬 Drop a valid `.mp4` video file.")
+            bot.reply_to(message, "🎬 *INVALID MP4*", parse_mode="Markdown")
             return
 
         loaders_collection.update_one(
@@ -807,11 +799,7 @@ def handle_admin_state_input(message):
             {"$set": {"file_id": file_id}},
             upsert=True,
         )
-        bot.reply_to(
-            message,
-            f"🎬 *GUIDE LOCKED ({platform.upper()})* — Ready for users.",
-            parse_mode="Markdown",
-        )
+        bot.reply_to(message, "🎬 *VIDEO SAVED*", parse_mode="Markdown")
         return
 
     if action_type in ["delete_menu_choice", "ios_delete_menu_choice"]:
@@ -821,7 +809,7 @@ def handle_admin_state_input(message):
             user_states[ADMIN_ID] = {"type": state_key, "platform": platform}
             bot.send_message(
                 message.chat.id,
-                f"🎯 *REMOVE KEY ({platform.upper()})*\n\nPaste exact key string to wipe:",
+                "🎯 *SEND KEY*",
                 parse_mode="Markdown",
                 reply_markup=get_back_reply_keyboard(),
             )
@@ -830,7 +818,7 @@ def handle_admin_state_input(message):
             durations = ANDROID_DURATIONS if platform == "android" else IOS_DURATIONS
             bot.send_message(
                 message.chat.id,
-                f"🧹 *WIPE TIER ({platform.upper()})*\n\nSelect duration tier to clear:",
+                "🧹 *SELECT DURATION*",
                 parse_mode="Markdown",
                 reply_markup=get_durations_reply_keyboard(durations),
             )
@@ -838,7 +826,7 @@ def handle_admin_state_input(message):
             res = keys_collection.delete_many({"platform": platform})
             bot.send_message(
                 message.chat.id,
-                f"💥 *PLATFORM WIPED ({platform.upper()})*\nRemoved `{res.deleted_count}` keys.",
+                f"💥 *ALL WIPED* (`{res.deleted_count}`)",
                 parse_mode="Markdown",
             )
         return
@@ -847,30 +835,19 @@ def handle_admin_state_input(message):
         platform = state["platform"]
         res = keys_collection.delete_one({"platform": platform, "license_key": text})
         if res.deleted_count > 0:
-            bot.reply_to(
-                message,
-                f"🧹 *WIPED* — `{text}` removed.",
-                parse_mode="Markdown",
-            )
+            bot.reply_to(message, "🧹 *KEY DELETED*", parse_mode="Markdown")
         else:
-            bot.reply_to(
-                message,
-                f"🔍 *NO MATCH* — `{text}` not found under `{platform}`.",
-                parse_mode="Markdown",
-            )
+            bot.reply_to(message, "🔍 *NOT FOUND*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_delete_all_select_dur":
         platform = state["platform"]
-        if text.startswith("⏱ ") or text.startswith("🏆 "):
-            dur = text.replace("⏱ ", "").replace("🏆 ", "")
+        if text.startswith("⏱ "):
+            dur = text.replace("⏱ ", "")
             res = keys_collection.delete_many({"platform": platform, "duration": dur})
             bot.send_message(
                 message.chat.id,
-                f"🧹 *TIER CLEARED*\n"
-                f"├ *Platform:* `{platform.upper()}`\n"
-                f"├ *Tier:* `{dur}`\n"
-                f"└ *Removed:* `{res.deleted_count}`",
+                f"🧹 *TIER WIPED* (`{res.deleted_count}`)",
                 parse_mode="Markdown",
             )
         return
@@ -886,10 +863,10 @@ def handle_admin_state_input(message):
             l_key = loader_map[text]
             if action_type == "waiting_select_apk_loader":
                 user_states[ADMIN_ID] = {"type": "waiting_loader_apk", "loader_key": l_key}
-                bot.send_message(message.chat.id, f"📂 *{text}* — Send `.apk` file:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+                bot.send_message(message.chat.id, "📂 *SEND APK*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
             else:
                 user_states[ADMIN_ID] = {"type": "waiting_loader_video", "loader_key": l_key}
-                bot.send_message(message.chat.id, f"📺 *{text}* — Paste setup video URL:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+                bot.send_message(message.chat.id, "📺 *SEND LINK*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         return
 
     if action_type in ["waiting_select_ios_link_loader", "waiting_select_ios_video_loader"]:
@@ -901,10 +878,10 @@ def handle_admin_state_input(message):
             l_key = ios_map[text]
             if action_type == "waiting_select_ios_link_loader":
                 user_states[ADMIN_ID] = {"type": "waiting_ios_download_link", "loader_key": l_key}
-                bot.send_message(message.chat.id, f"📥 *{text}* — Paste install/download URL:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+                bot.send_message(message.chat.id, "📥 *SEND LINK*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
             else:
                 user_states[ADMIN_ID] = {"type": "waiting_ios_video_link", "loader_key": l_key}
-                bot.send_message(message.chat.id, f"📺 *{text}* — Paste setup video URL:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+                bot.send_message(message.chat.id, "📺 *SEND LINK*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         return
 
     if action_type == "waiting_key_method":
@@ -912,10 +889,10 @@ def handle_admin_state_input(message):
         duration = state["duration"]
         if text == "➕ ADD SINGLE KEY":
             user_states[ADMIN_ID] = {"type": "waiting_single_key", "platform": platform, "duration": duration}
-            bot.send_message(message.chat.id, f"➕ *SINGLE KEY • {platform.upper()} ({duration})*\n\nSend one key:", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            bot.send_message(message.chat.id, "➕ *SEND KEY*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         elif text == "📦 ADD BULK KEYS":
             user_states[ADMIN_ID] = {"type": "waiting_bulk_keys", "platform": platform, "duration": duration}
-            bot.send_message(message.chat.id, f"📦 *BULK IMPORT • {platform.upper()} ({duration})*\n\nPaste keys (one per line):", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            bot.send_message(message.chat.id, "📦 *PASTE KEYS*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         return
 
     if action_type == "waiting_broadcast_message":
@@ -927,13 +904,13 @@ def handle_admin_state_input(message):
         total_users = len(users)
 
         if total_users == 0:
-            bot.reply_to(message, "📭 User list is empty.")
+            bot.reply_to(message, "📭 *NO USERS*", parse_mode="Markdown")
             return
 
         sent_count = 0
         fail_count = 0
 
-        status_msg = bot.send_message(message.chat.id, f"📡 Pushing dispatch to `{total_users}` recipients...", parse_mode="Markdown")
+        status_msg = bot.send_message(message.chat.id, "📡 *SENDING BROADCAST*", parse_mode="Markdown")
 
         for u in users:
             uid = u["user_id"]
@@ -947,10 +924,7 @@ def handle_admin_state_input(message):
                 fail_count += 1
 
         bot.edit_message_text(
-            f"📡 *DISPATCH REPORT*\n"
-            f"├ *Audience:* `{total_users}`\n"
-            f"├ *Delivered:* `{sent_count}`\n"
-            f"└ *Dropped:* `{fail_count}`",
+            f"📡 *BROADCAST DONE*\nSent: `{sent_count}` | Failed: `{fail_count}`",
             chat_id=message.chat.id,
             message_id=status_msg.message_id,
             parse_mode="Markdown",
@@ -959,11 +933,11 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_upi_qr_photo":
         if not message.photo:
-            bot.reply_to(message, "🖼️ Send a photo of the QR code.")
+            bot.reply_to(message, "🖼️ *SEND PHOTO*", parse_mode="Markdown")
             return
         file_id = message.photo[-1].file_id
         loaders_collection.update_one({"loader_key": "static_upi_qr"}, {"$set": {"file_id": file_id}}, upsert=True)
-        bot.reply_to(message, "🖼️ *STATIC QR ACTIVE* — All checkout cards will use this QR.", parse_mode="Markdown")
+        bot.reply_to(message, "🖼️ *QR SAVED*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_custom_qr_amount":
@@ -977,52 +951,52 @@ def handle_admin_state_input(message):
             bot.send_photo(
                 message.chat.id,
                 photo=qr_payload,
-                caption=f"🎨 *CUSTOM QR • ₹{amount}*\n`{UPI_ID}`",
+                caption=f"🎨 *QR ₹{amount}*\n`{UPI_ID}`",
                 parse_mode="Markdown",
             )
         except Exception:
-            bot.reply_to(message, "🔢 Enter a valid positive number (e.g. `120`).")
+            bot.reply_to(message, "🔢 *INVALID AMOUNT*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_loader_apk":
         loader_key = state["loader_key"]
         if not message.document:
-            bot.reply_to(message, "📦 Attach an `.apk` document file.")
+            bot.reply_to(message, "📦 *SEND APK*", parse_mode="Markdown")
             return
         file_id = message.document.file_id
         file_name = message.document.file_name or "app.apk"
         loaders_collection.update_one({"loader_key": loader_key}, {"$set": {"file_id": file_id, "file_name": file_name}}, upsert=True)
-        bot.reply_to(message, f"📦 *BUILD UPDATED* — `{file_name}` linked to *{loader_key.replace('_', ' ').upper()}*.", parse_mode="Markdown")
+        bot.reply_to(message, "📦 *APK SAVED*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_loader_video":
         loader_key = state["loader_key"]
         video_link = text
         if not video_link:
-            bot.reply_to(message, "🔗 Send a valid video link.")
+            bot.reply_to(message, "🔗 *INVALID LINK*", parse_mode="Markdown")
             return
         loaders_collection.update_one({"loader_key": loader_key}, {"$set": {"video_link": video_link}}, upsert=True)
-        bot.reply_to(message, f"📺 *GUIDE LINK SAVED* — `{video_link}`", parse_mode="Markdown")
+        bot.reply_to(message, "📺 *LINK SAVED*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_ios_download_link":
         loader_key = state["loader_key"]
         download_link = text
         if not download_link:
-            bot.reply_to(message, "🔗 Send a valid iOS download URL.")
+            bot.reply_to(message, "🔗 *INVALID LINK*", parse_mode="Markdown")
             return
         loaders_collection.update_one({"loader_key": f"ios_{loader_key}"}, {"$set": {"download_link": download_link}}, upsert=True)
-        bot.reply_to(message, f"📥 *iOS LINK SAVED* — `{download_link}`", parse_mode="Markdown")
+        bot.reply_to(message, "📥 *LINK SAVED*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_ios_video_link":
         loader_key = state["loader_key"]
         video_link = text
         if not video_link:
-            bot.reply_to(message, "🔗 Send a valid iOS setup video URL.")
+            bot.reply_to(message, "🔗 *INVALID LINK*", parse_mode="Markdown")
             return
         loaders_collection.update_one({"loader_key": f"ios_{loader_key}"}, {"$set": {"video_link": video_link}}, upsert=True)
-        bot.reply_to(message, f"📺 *iOS GUIDE SAVED* — `{video_link}`", parse_mode="Markdown")
+        bot.reply_to(message, "📺 *LINK SAVED*", parse_mode="Markdown")
         return
 
     if text.startswith("/") or text in ["🤖 ANDROID", "🍏 iOS", "👑 SUPER ADMIN", "📢 BROADCAST", "💬 CONTACT SUPPORT"]:
@@ -1035,18 +1009,18 @@ def handle_admin_state_input(message):
         try:
             new_id = get_next_id("keys")
             keys_collection.insert_one({"id": new_id, "platform": platform, "duration": duration, "license_key": text, "status": "unused", "assigned_to": None})
-            bot.reply_to(message, f"➕ *STORED ({platform.upper()} • {duration})*\n`{text}`", parse_mode="Markdown")
+            bot.reply_to(message, "➕ *KEY ADDED*", parse_mode="Markdown")
         except DuplicateKeyError:
-            bot.reply_to(message, "♻️ *DUPLICATE* — Key already exists in vault.", parse_mode="Markdown")
+            bot.reply_to(message, "♻️ *DUPLICATE KEY*", parse_mode="Markdown")
         except Exception:
-            bot.reply_to(message, "⚠️ Write failed while saving key.")
+            bot.reply_to(message, "⚠️ *SAVE FAILED*", parse_mode="Markdown")
 
     elif action_type == "waiting_bulk_keys":
         duration = state["duration"]
         platform = state.get("platform", "android")
         lines = [line.strip() for line in text.split("\n") if line.strip()]
         if not lines:
-            bot.reply_to(message, "📭 No non-empty lines detected.")
+            bot.reply_to(message, "📭 *EMPTY LIST*", parse_mode="Markdown")
             return
 
         added_count, duplicate_count = 0, 0
@@ -1074,9 +1048,7 @@ def handle_admin_state_input(message):
 
         bot.reply_to(
             message,
-            f"📦 *IMPORT SUMMARY ({platform.upper()} • {duration})*\n"
-            f"├ *Inserted:* `{added_count}`\n"
-            f"└ *Skipped (Dup):* `{duplicate_count}`",
+            f"📦 *BULK ADDED*\nAdded: `{added_count}` | Skipped: `{duplicate_count}`",
             parse_mode="Markdown",
         )
 
@@ -1088,9 +1060,9 @@ def handle_admin_state_input(message):
 @bot.callback_query_handler(func=lambda call: call.data.startswith("admindur_"))
 def handle_admin_duration_inline(call):
     if call.from_user.id != ADMIN_ID:
-        bot.answer_callback_query(call.id, "🔒 Admin only.", show_alert=True)
+        bot.answer_callback_query(call.id, "🔒 ADMIN ONLY", show_alert=True)
         return
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "✅ SELECTED")
     parts = call.data.split("_")
     platform = parts[1]
     duration = "_".join(parts[2:]).replace("_", " ")
@@ -1099,7 +1071,7 @@ def handle_admin_duration_inline(call):
 
     bot.send_message(
         call.message.chat.id,
-        f"🎛️ *{platform.upper()} • {duration}*\nChoose single entry or bulk paste:",
+        f"🎛️ *{platform.upper()} • {duration}*",
         parse_mode="Markdown",
         reply_markup=get_key_method_reply_keyboard(),
     )
@@ -1108,9 +1080,9 @@ def handle_admin_duration_inline(call):
 @bot.callback_query_handler(func=lambda call: call.data.startswith("admstock_"))
 def handle_admin_stock_inline(call):
     if call.from_user.id != ADMIN_ID:
-        bot.answer_callback_query(call.id, "🔒 Admin only.", show_alert=True)
+        bot.answer_callback_query(call.id, "🔒 ADMIN ONLY", show_alert=True)
         return
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "📦 LOADING...")
     parts = call.data.split("_")
     platform = parts[1]
     dur = "_".join(parts[2:]).replace("_", " ")
@@ -1119,7 +1091,7 @@ def handle_admin_stock_inline(call):
     total_count = len(unused_keys)
 
     if total_count == 0:
-        bot.send_message(call.message.chat.id, f"🪫 *ZERO STOCK* — `{platform.upper()}` / `{dur}`", parse_mode="Markdown")
+        bot.send_message(call.message.chat.id, "🪫 *NO STOCK*", parse_mode="Markdown")
         return
 
     keys_text_list = [f"{idx}. `{k_doc['license_key']}`" for idx, k_doc in enumerate(unused_keys, 1)]
@@ -1129,7 +1101,7 @@ def handle_admin_stock_inline(call):
         chunk = keys_text_list[i:i + chunk_size]
         chunk_str = "\n".join(chunk)
         msg_content = (
-            f"📦 *VAULT STOCK ({platform.upper()} • {dur})* — `{total_count}` left\n\n"
+            f"📦 *STOCK ({platform.upper()} • {dur})* — `{total_count}`\n\n"
             f"{chunk_str}"
         )
         bot.send_message(call.message.chat.id, msg_content, parse_mode="Markdown")
@@ -1168,7 +1140,7 @@ def handle_reply_menu(message):
             cb_duration = duration.replace(" ", "_")
             markup.add(types.InlineKeyboardButton(button_title, callback_data=f"plan_android_{cb_duration}_{amount}"))
 
-        bot.send_message(message.chat.id, "🛒 *ANDROID PLANS*\nSelect validity tier:", parse_mode="Markdown", reply_markup=markup)
+        bot.send_message(message.chat.id, "🛒 *SELECT PLAN*", parse_mode="Markdown", reply_markup=markup)
 
     elif text == "🛒 PURCHASE KEY (iOS)":
         markup = types.InlineKeyboardMarkup(row_width=1)
@@ -1176,7 +1148,7 @@ def handle_reply_menu(message):
             types.InlineKeyboardButton("🍏 WIN iOS", callback_data="ios_plan_win_ios"),
             types.InlineKeyboardButton("👑 KING iOS", callback_data="ios_plan_king_ios"),
         )
-        bot.send_message(message.chat.id, "🍏 *iOS LOADERS*\nSelect target loader:", parse_mode="Markdown", reply_markup=markup)
+        bot.send_message(message.chat.id, "🍏 *SELECT LOADER*", parse_mode="Markdown", reply_markup=markup)
 
     elif text == "🔐 MY KEYS":
         current_time = time.time()
@@ -1193,7 +1165,7 @@ def handle_reply_menu(message):
                 valid_keys.append(key)
 
         if not valid_keys:
-            bot.send_message(message.chat.id, "🗝️ *NO ACTIVE KEYS* — Purchase a plan to get started.", parse_mode="Markdown")
+            bot.send_message(message.chat.id, "🗝️ *NO KEYS*", parse_mode="Markdown")
             return
 
         for key in valid_keys:
@@ -1227,7 +1199,7 @@ def handle_reply_menu(message):
             types.InlineKeyboardButton("💎 NICE X NEXA", callback_data="setup_nicexnexa"),
             types.InlineKeyboardButton("⚡ NICE X NEXA SERVER", callback_data="setup_nicexnexaserver"),
         )
-        bot.send_message(message.chat.id, "♻️ *ANDROID BUILDS & GUIDES*\nSelect a loader:", parse_mode="Markdown", reply_markup=markup)
+        bot.send_message(message.chat.id, "♻️ *SELECT LOADER*", parse_mode="Markdown", reply_markup=markup)
 
     elif text == "📥 DOWNLOAD LINK":
         markup = types.InlineKeyboardMarkup(row_width=1)
@@ -1235,13 +1207,13 @@ def handle_reply_menu(message):
             types.InlineKeyboardButton("🍏 WIN iOS", callback_data="download_ios_win_ios"),
             types.InlineKeyboardButton("👑 KING iOS", callback_data="download_ios_king_ios"),
         )
-        bot.send_message(message.chat.id, "📥 *iOS INSTALLERS*\nSelect a loader:", parse_mode="Markdown", reply_markup=markup)
+        bot.send_message(message.chat.id, "📥 *SELECT LOADER*", parse_mode="Markdown", reply_markup=markup)
 
     elif text == "💬 CONTACT SUPPORT":
         user_states[user_id] = {"type": "support"}
         bot.send_message(
             message.chat.id,
-            "💬 *LIVE DESK*\nType your query or attach media — forwarded straight to admin.",
+            "💬 *SUPPORT CHAT*",
             parse_mode="Markdown",
             reply_markup=get_support_reply_keyboard(),
         )
@@ -1254,9 +1226,9 @@ def handle_reply_menu(message):
 @bot.callback_query_handler(func=lambda call: call.data.startswith("ios_plan_"))
 def handle_ios_plan_selection(call):
     if is_blocked(call.from_user.id):
-        bot.answer_callback_query(call.id, "🚫 Access restricted.", show_alert=True)
+        bot.answer_callback_query(call.id, "🚫 USER BLOCKED", show_alert=True)
         return
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "🍏 iOS PLANS")
     loader_type = call.data.replace("ios_plan_", "")
     loader_title = loader_type.upper().replace("_", " ")
 
@@ -1267,15 +1239,15 @@ def handle_ios_plan_selection(call):
         cb_dur = duration.replace(" ", "_")
         markup.add(types.InlineKeyboardButton(btn_text, callback_data=f"plan_ios_{cb_dur}_{amount}"))
 
-    bot.send_message(call.message.chat.id, f"🍏 *{loader_title} TIERS*\nPick your duration:", parse_mode="Markdown", reply_markup=markup)
+    bot.send_message(call.message.chat.id, f"🍏 *{loader_title}*", parse_mode="Markdown", reply_markup=markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("download_ios_"))
 def handle_ios_download_callback(call):
     if is_blocked(call.from_user.id):
-        bot.answer_callback_query(call.id, "🚫 Access restricted.", show_alert=True)
+        bot.answer_callback_query(call.id, "🚫 USER BLOCKED", show_alert=True)
         return
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "📥 LINK READY")
     loader_key = call.data.replace("download_ios_", "")
     doc_key = f"ios_{loader_key}"
 
@@ -1285,12 +1257,12 @@ def handle_ios_download_callback(call):
 
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
-        types.InlineKeyboardButton("📥 GET PACKAGE", url=download_link),
-        types.InlineKeyboardButton("📺 SETUP GUIDE", url=video_link),
+        types.InlineKeyboardButton("📥 DOWNLOAD", url=download_link),
+        types.InlineKeyboardButton("📺 SETUP VIDEO", url=video_link),
     )
     bot.send_message(
         call.message.chat.id,
-        f"🍏 *{loader_key.upper().replace('_', ' ')} PACKAGE*\nUse the buttons below to download & watch setup:",
+        f"🍏 *{loader_key.upper().replace('_', ' ')}*",
         parse_mode="Markdown",
         reply_markup=markup,
     )
@@ -1303,17 +1275,17 @@ def handle_ios_download_callback(call):
 @bot.callback_query_handler(func=lambda call: call.data.startswith("setup_"))
 def handle_setup_callbacks(call):
     if is_blocked(call.from_user.id):
-        bot.answer_callback_query(call.id, "🚫 Access restricted.", show_alert=True)
+        bot.answer_callback_query(call.id, "🚫 USER BLOCKED", show_alert=True)
         return
 
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "📦 SENDING APK...")
     key = call.data.replace("setup_", "")
 
     loader_doc = loaders_collection.find_one({"loader_key": key})
     video_link = loader_doc.get("video_link", CHANNEL_LINK) if loader_doc else CHANNEL_LINK
 
     markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(types.InlineKeyboardButton("📺 SETUP GUIDE", url=video_link))
+    markup.add(types.InlineKeyboardButton("📺 SETUP VIDEO", url=video_link))
 
     if loader_doc and "file_id" in loader_doc:
         file_id = loader_doc["file_id"]
@@ -1321,14 +1293,14 @@ def handle_setup_callbacks(call):
             bot.send_document(
                 call.message.chat.id,
                 document=file_id,
-                caption=f"📦 *{key.upper().replace('_', ' ')} APK*\nFollow the setup guide before launching:",
+                caption=f"📦 *{key.upper().replace('_', ' ')}*",
                 parse_mode="Markdown",
                 reply_markup=markup,
             )
         except Exception:
-            bot.send_message(call.message.chat.id, "⚠️ APK transfer failed — check the setup guide:", parse_mode="Markdown", reply_markup=markup)
+            bot.send_message(call.message.chat.id, "⚠️ *SEND FAILED*", parse_mode="Markdown", reply_markup=markup)
     else:
-        bot.send_message(call.message.chat.id, "📭 *APK PENDING UPLOAD* — Watch setup guide in the meantime:", parse_mode="Markdown", reply_markup=markup)
+        bot.send_message(call.message.chat.id, "📭 *NOT UPLOADED*", parse_mode="Markdown", reply_markup=markup)
 
 
 # ============================================================
@@ -1354,7 +1326,7 @@ def handle_support_chat_messages(message):
             del user_states[user_id]
         bot.send_message(
             message.chat.id,
-            "🧭 *MAIN HUB*",
+            "🧭 *MAIN MENU*",
             parse_mode="Markdown",
             reply_markup=get_platform_keyboard(user_id),
         )
@@ -1362,10 +1334,10 @@ def handle_support_chat_messages(message):
 
     if text == "📞 CONTACT OWNER":
         markup = types.InlineKeyboardMarkup()
-        markup.add(types.InlineKeyboardButton("✉️ DIRECT DM", url=f"https://t.me/{OWNER_USERNAME}"))
+        markup.add(types.InlineKeyboardButton("✉️ OWNER DM", url=f"https://t.me/{OWNER_USERNAME}"))
         bot.send_message(
             message.chat.id,
-            f"✉️ *OWNER DM:* https://t.me/{OWNER_USERNAME}",
+            f"✉️ https://t.me/{OWNER_USERNAME}",
             parse_mode="Markdown",
             reply_markup=markup,
         )
@@ -1382,24 +1354,24 @@ def handle_support_chat_messages(message):
 def handle_delete_my_key(call):
     user_id = call.from_user.id
     if is_blocked(user_id):
-        bot.answer_callback_query(call.id, "🚫 Access restricted.", show_alert=True)
+        bot.answer_callback_query(call.id, "🚫 USER BLOCKED", show_alert=True)
         return
 
     try:
         key_id = int(call.data.split("_")[1])
     except Exception:
-        bot.answer_callback_query(call.id, "⚠️ Bad key reference.", show_alert=True)
+        bot.answer_callback_query(call.id, "⚠️ INVALID KEY", show_alert=True)
         return
 
     result = keys_collection.delete_one({"id": key_id, "assigned_to": user_id})
     if result.deleted_count > 0:
-        bot.answer_callback_query(call.id, "🗑️ Key removed from your list.", show_alert=True)
+        bot.answer_callback_query(call.id, "🗑️ KEY DELETED", show_alert=True)
         try:
-            bot.edit_message_text("🗑️ *Key removed.*", call.message.chat.id, call.message.message_id, parse_mode="Markdown")
+            bot.edit_message_text("🗑️ *KEY DELETED*", call.message.chat.id, call.message.message_id, parse_mode="Markdown")
         except Exception:
             pass
     else:
-        bot.answer_callback_query(call.id, "ℹ️ Already gone or unassigned.", show_alert=True)
+        bot.answer_callback_query(call.id, "ℹ️ NOT FOUND", show_alert=True)
 
 
 # ============================================================
@@ -1410,10 +1382,10 @@ def handle_delete_my_key(call):
 def handle_plan(call):
     user_id = call.from_user.id
     if is_blocked(user_id):
-        bot.answer_callback_query(call.id, "🚫 Access restricted.", show_alert=True)
+        bot.answer_callback_query(call.id, "🚫 USER BLOCKED", show_alert=True)
         return
 
-    bot.answer_callback_query(call.id)
+    bot.answer_callback_query(call.id, "💳 ORDER CREATED")
     parts = call.data.split("_")
     platform = parts[1]
     amount = int(parts[-1])
@@ -1436,13 +1408,11 @@ def handle_plan(call):
     upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
 
     caption_text = (
-        f"💳 *CHECKOUT • #{order_id}*\n"
+        f"💳 *PAY ₹{amount}*\n"
         f"├ *Platform:* *{platform.upper()}*\n"
         f"├ *Plan:* *{duration}*\n"
-        f"├ *Payable:* *₹{amount}*\n"
         f"└ *UPI:* `{UPI_ID}`\n\n"
-        f"📸 *Step 1:* Pay exact amount via QR/UPI.\n"
-        f"📸 *Step 2:* Send payment screenshot here."
+        f"📸 *Send Screenshot*"
     )
 
     sent_msg = None
@@ -1468,7 +1438,7 @@ def handle_plan(call):
         print(f"QR SEND ERROR: {e}")
         sent_msg = bot.send_message(
             chat_id=call.message.chat.id,
-            text=f"{caption_text}\n\n🔗 *UPI URI:* `{upi_url}`",
+            text=f"{caption_text}\n`{upi_url}`",
             parse_mode="Markdown",
             reply_markup=get_payment_reply_keyboard(),
         )
@@ -1522,7 +1492,7 @@ def handle_user_payment_input(message):
             del user_states[user_id]
             return
 
-        bot.reply_to(message, "📸 Please send a *screenshot photo* of your payment (or tap *❌ ORDER CANCEL*).", parse_mode="Markdown", reply_markup=get_payment_reply_keyboard())
+        bot.reply_to(message, "📸 *SEND SCREENSHOT*", parse_mode="Markdown", reply_markup=get_payment_reply_keyboard())
         return
 
     if message.photo:
@@ -1543,7 +1513,7 @@ def handle_user_payment_input(message):
 
         bot.reply_to(
             message,
-            f"📤 *PROOF LOGGED (#{order_id})*\nSent to admin queue for manual verification.",
+            "⏳ *VERIFYING PAYMENT*",
             parse_mode="Markdown",
             reply_markup=get_platform_keyboard(user_id),
         )
@@ -1559,9 +1529,9 @@ def handle_user_payment_input(message):
         first_name = user_info.first_name if user_info.first_name else "USER"
 
         admin_text = (
-            f"🧾 *PAYMENT REVIEW • #{order_id}*\n"
-            f"├ *Buyer:* {first_name} ({username_str})\n"
-            f"├ *User ID:* `{user_id}`\n"
+            f"🧾 *NEW PAYMENT*\n"
+            f"├ *User:* {first_name} ({username_str})\n"
+            f"├ *ID:* `{user_id}`\n"
             f"├ *Platform:* *{platform.upper()}*\n"
             f"├ *Plan:* *{duration}*\n"
             f"└ *Amount:* *₹{amount}*"
@@ -1586,7 +1556,7 @@ def handle_user_payment_input(message):
 @bot.callback_query_handler(func=lambda call: call.data.startswith("adm_"))
 def admin_approval_callback(call):
     if call.from_user.id != ADMIN_ID:
-        bot.answer_callback_query(call.id, "🔒 Admin only.", show_alert=True)
+        bot.answer_callback_query(call.id, "🔒 ADMIN ONLY", show_alert=True)
         return
 
     parts = call.data.split("_")
@@ -1595,7 +1565,7 @@ def admin_approval_callback(call):
 
     row = orders_collection.find_one({"id": order_id})
     if not row:
-        bot.answer_callback_query(call.id, "🕵️ Order record missing.")
+        bot.answer_callback_query(call.id, "🕵️ NOT FOUND")
         return
 
     user_id = row["user_id"]
@@ -1604,7 +1574,7 @@ def admin_approval_callback(call):
     status = row["status"]
 
     if status not in ["pending", "pending_admin"]:
-        bot.answer_callback_query(call.id, f"🔒 Already {status.upper()}.", show_alert=True)
+        bot.answer_callback_query(call.id, "🔒 ALREADY DONE", show_alert=True)
         return
 
     try:
@@ -1618,7 +1588,7 @@ def admin_approval_callback(call):
     if action == "yes":
         key_row = keys_collection.find_one({"platform": platform, "duration": duration, "status": "unused"}, {"id": 1, "license_key": 1})
         if not key_row:
-            bot.answer_callback_query(call.id, "🪫 Out of stock for this tier!", show_alert=True)
+            bot.answer_callback_query(call.id, "🪫 OUT OF STOCK", show_alert=True)
             return
 
         key_id = key_row["id"]
@@ -1631,17 +1601,17 @@ def admin_approval_callback(call):
         )
 
         if not assigned_key:
-            bot.answer_callback_query(call.id, "⚡ Key was just claimed.", show_alert=True)
+            bot.answer_callback_query(call.id, "⚡ ALREADY TAKEN", show_alert=True)
             return
 
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "approved"}})
-        bot.answer_callback_query(call.id, "✅ Approved & dispatched!")
+        bot.answer_callback_query(call.id, "✅ KEY SENT")
 
         try:
             bot.edit_message_caption(
                 f"{call.message.caption}\n\n"
                 f"🟢 *APPROVED*\n"
-                f"├ *Buyer:* {u_name} ({u_uname})\n"
+                f"├ *User:* {u_name} ({u_uname})\n"
                 f"├ *ID:* `{user_id}`\n"
                 f"└ *Key:* `{license_key}`",
                 chat_id=call.message.chat.id,
@@ -1654,12 +1624,12 @@ def admin_approval_callback(call):
         try:
             bot.send_message(
                 user_id,
-                f"🎉 *KEY UNLOCKED*\n"
+                f"🎉 *PAYMENT APPROVED*\n"
                 f"├ *Platform:* *{platform.upper()}*\n"
-                f"├ *Validity:* *{duration}*\n"
-                f"└ *License:* `{license_key}`\n\n"
-                f"📢 *Updates:* {CHANNEL_LINK}\n"
-                f"👑 *Owner:* @{OWNER_USERNAME}",
+                f"├ *Plan:* *{duration}*\n"
+                f"└ *Key:* `{license_key}`\n\n"
+                f"📢 {CHANNEL_LINK}\n"
+                f"👑 @{OWNER_USERNAME}",
                 parse_mode="Markdown",
                 reply_markup=get_platform_keyboard(user_id),
             )
@@ -1668,11 +1638,11 @@ def admin_approval_callback(call):
 
     else:
         orders_collection.delete_one({"id": order_id})
-        bot.answer_callback_query(call.id, "🗑️ Rejected & cleared.")
+        bot.answer_callback_query(call.id, "❌ ORDER REJECTED")
 
         try:
             bot.edit_message_caption(
-                f"{call.message.caption}\n\n🔴 *REJECTED & WIPED*",
+                f"{call.message.caption}\n\n🔴 *REJECTED*",
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
                 parse_mode="Markdown",
@@ -1683,7 +1653,7 @@ def admin_approval_callback(call):
         try:
             bot.send_message(
                 user_id,
-                f"⚠️ *PAYMENT NOT VERIFIED*\nPlease re-check your transfer or send a clearer receipt.",
+                "⚠️ *PAYMENT REJECTED*",
                 parse_mode="Markdown",
                 reply_markup=get_platform_keyboard(user_id),
             )
@@ -1702,7 +1672,7 @@ def handle_cancel_button(message):
         return
 
     if user_id not in user_states:
-        bot.send_message(message.chat.id, "↩️ Returned to menu.", reply_markup=get_platform_keyboard(user_id))
+        bot.send_message(message.chat.id, "↩️ *MENU OPENED*", parse_mode="Markdown", reply_markup=get_platform_keyboard(user_id))
         return
 
     state = user_states[user_id]
@@ -1717,7 +1687,7 @@ def handle_cancel_button(message):
     orders_collection.delete_one({"id": order_id})
     del user_states[user_id]
 
-    bot.send_message(message.chat.id, f"🛑 *ORDER #{order_id} ABORTED*", parse_mode="Markdown", reply_markup=get_platform_keyboard(user_id))
+    bot.send_message(message.chat.id, "🛑 *ORDER CANCELLED*", parse_mode="Markdown", reply_markup=get_platform_keyboard(user_id))
 
 
 # ============================================================
@@ -1728,15 +1698,15 @@ def handle_cancel_button(message):
 def handle_reset_key(call):
     user_id = call.from_user.id
     if is_blocked(user_id):
-        bot.answer_callback_query(call.id, "🚫 Access restricted.", show_alert=True)
+        bot.answer_callback_query(call.id, "🚫 USER BLOCKED", show_alert=True)
         return
 
     license_key = call.data.replace("reset_", "")
 
-    bot.answer_callback_query(call.id, "🔁 HWID reset ping sent to admin!", show_alert=True)
+    bot.answer_callback_query(call.id, "🔁 RESET SENT", show_alert=True)
 
     reset_msg = (
-        f"🔁 *HWID RESET TICKET*\n"
+        f"🔁 *RESET REQUEST*\n"
         f"├ *User:* `{user_id}`\n"
         f"└ *Key:* `{license_key}`"
     )
@@ -1778,14 +1748,14 @@ def handle_admin_reply(message):
             target_user_id = reply_msg.forward_from.id
 
     if not target_user_id:
-        bot.reply_to(message, "🎯 Reply directly to a user's forwarded message or info card.", parse_mode="Markdown")
+        bot.reply_to(message, "🎯 *REPLY USER*", parse_mode="Markdown")
         return
 
     admin_text = (message.text or "").strip().lower()
 
     if admin_text == "block":
         if target_user_id == ADMIN_ID:
-            bot.reply_to(message, "🛡️ Cannot block admin.")
+            bot.reply_to(message, "🛡️ *ADMIN PROTECTED*", parse_mode="Markdown")
             return
         try:
             blocked_collection.update_one(
@@ -1793,15 +1763,15 @@ def handle_admin_reply(message):
                 {"$set": {"user_id": target_user_id}},
                 upsert=True,
             )
-            bot.reply_to(message, f"🚫 *BLACKLISTED* — `{target_user_id}`.", parse_mode="Markdown")
-        except Exception as e:
-            bot.reply_to(message, f"⚠️ Block failed: `{e}`", parse_mode="Markdown")
+            bot.reply_to(message, "🚫 *USER BLOCKED*", parse_mode="Markdown")
+        except Exception:
+            bot.reply_to(message, "⚠️ *BLOCK FAILED*", parse_mode="Markdown")
         return
 
     try:
         bot.copy_message(chat_id=target_user_id, from_chat_id=message.chat.id, message_id=message.id)
     except Exception:
-        bot.reply_to(message, "⚠️ Relay failed — user may have blocked the bot.", parse_mode="Markdown")
+        bot.reply_to(message, "⚠️ *SEND FAILED*", parse_mode="Markdown")
 
 
 # ============================================================
