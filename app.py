@@ -372,6 +372,7 @@ def get_qr_manager_reply_keyboard():
     markup.add(
         types.KeyboardButton("Change UPI QR"),
         types.KeyboardButton("Generate Custom QR"),
+        types.KeyboardButton("Reset Auto QR"),
         types.KeyboardButton("Back"),
     )
     return markup
@@ -714,6 +715,22 @@ def handle_admin_state_input(message):
         elif text == "Generate Custom QR":
             user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount"}
             bot.send_message(message.chat.id, "*GENERATE CUSTOM QR*\n\nEnter amount (e.g., `110` or `399`):", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        elif text == "Reset Auto QR":
+            res = loaders_collection.delete_one({"loader_key": "static_upi_qr"})
+            if res.deleted_count > 0:
+                bot.send_message(
+                    message.chat.id,
+                    "*AUTO QR RESET SUCCESSFUL*\n\nCustom/static QR removed. Auto-generated UPI QR is now active for purchases.",
+                    parse_mode="Markdown",
+                    reply_markup=get_qr_manager_reply_keyboard(),
+                )
+            else:
+                bot.send_message(
+                    message.chat.id,
+                    "*AUTO QR ALREADY ACTIVE*\n\nNo static QR was saved. Auto-generated UPI QR is already in use.",
+                    parse_mode="Markdown",
+                    reply_markup=get_qr_manager_reply_keyboard(),
+                )
         return
 
     if action_type == "android_manager":
