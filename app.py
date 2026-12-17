@@ -1411,13 +1411,9 @@ def super_admin_panel(message):
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "qr_manager"}
-    qcfg = get_qr_config()
-    ce_count = len(qcfg.get("token_map") or [])
-    preview_txt, preview_binds, preview_ents = build_qr_caption(35, "android", "💵 5 Hour")
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"*{feat_text('qr')}* (Premium Emojis Saved: `{ce_count}`)\n\n*Current QR Preview:*\n{preview_txt}",
-        emoji_bindings=preview_binds,
+        f"*{feat_text('qr')}*",
         parse_mode="Markdown",
         reply_markup=get_qr_manager_reply_keyboard(),
     )
