@@ -29,7 +29,7 @@ MONGODB_URI = os.environ.get("MONGODB_URI")
 
 # FamGateway API Config ("FAMPE API KEY" ki jagah apni API key paste karein)
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "AQ.Ab8RN6K9rJeWaNXUzLVLvZYBInesj4ATlQh6ls4qFmo5wQ5jcA").strip()
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "FAMPE API KEY").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -39,7 +39,8 @@ if not MONGODB_URI:
 
 ADMIN_ID = 6795305850
 UPI_ID = "r2fsunilyt@fam"
-UPI_NAME = "R2FSUNILYT"
+UPI_NAME = "R2F OFFICIAL"
+BRAND_NAME = "R2F OFFICIAL"
 OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
@@ -54,6 +55,7 @@ DEFAULT_QR_TEXT_TEMPLATE = (
     "COMPLETE YOUR PAYMENT BEFORE IT EXPIRES."
 )
 
+# Android Shared Price List (Used by NICE X NEXA & VOLTAGE)
 DEFAULT_ANDROID_PLANS = [
     {"id": "android_5h", "duration": "5 Hour", "amount": 35, "fkey": "dur_5h"},
     {"id": "android_1d", "duration": "1 Day", "amount": 100, "fkey": "dur_1d"},
@@ -62,16 +64,16 @@ DEFAULT_ANDROID_PLANS = [
     {"id": "android_30d", "duration": "30 Day", "amount": 799, "fkey": "dur_30d"},
 ]
 
-DEFAULT_WIN_IOS_PLANS = [
-    {"id": "win_ios_1d", "duration": "1 Day", "amount": 150, "fkey": "dur_1d"},
-    {"id": "win_ios_7d", "duration": "7 Day", "amount": 800, "fkey": "dur_7d"},
-    {"id": "win_ios_30d", "duration": "30 Day", "amount": 1500, "fkey": "dur_30d"},
-]
-
 DEFAULT_AURIX_IOS_PLANS = [
     {"id": "aurix_ios_1d", "duration": "1 Day", "amount": 250, "fkey": "dur_1d"},
     {"id": "aurix_ios_7d", "duration": "7 Day", "amount": 800, "fkey": "dur_7d"},
     {"id": "aurix_ios_30d", "duration": "30 Day", "amount": 1500, "fkey": "dur_30d"},
+]
+
+DEFAULT_WIN_IOS_PLANS = [
+    {"id": "win_ios_1d", "duration": "1 Day", "amount": 150, "fkey": "dur_1d"},
+    {"id": "win_ios_7d", "duration": "7 Day", "amount": 800, "fkey": "dur_7d"},
+    {"id": "win_ios_30d", "duration": "30 Day", "amount": 1500, "fkey": "dur_30d"},
 ]
 
 def format_first_cap(text):
@@ -104,7 +106,7 @@ def get_raw_user_name(user_obj):
     return raw if raw else "User"
 
 # ============================================================
-# ALL EDITABLE FEATURES (NO HARDCODED EMOJIS)
+# ALL EDITABLE FEATURES (PREMIUM EMOJI SUPPORT EVERYWHERE)
 # ============================================================
 DEFAULT_FEATURES = {
     "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None},
@@ -117,10 +119,15 @@ DEFAULT_FEATURES = {
     "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None},
     "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None},
 
-    "android": {"label": "Android", "emoji": "", "custom_emoji_id": None},
-    "ios": {"label": "Ios", "emoji": "", "custom_emoji_id": None},
-    "win_ios": {"label": "Win Ios", "emoji": "", "custom_emoji_id": None},
+    # Direct Products (NICE X NEXA, VOLTAGE, AURIX IOS, WIN IOS)
+    "nice_nexa": {"label": "Nice X Nexa", "emoji": "", "custom_emoji_id": None},
+    "voltage": {"label": "Voltage", "emoji": "", "custom_emoji_id": None},
     "aurix_ios": {"label": "Aurix Ios", "emoji": "", "custom_emoji_id": None},
+    "win_ios": {"label": "Win Ios", "emoji": "", "custom_emoji_id": None},
+
+    # Legacy / Generic aliases kept for compatibility
+    "android": {"label": "Nice X Nexa & Voltage", "emoji": "", "custom_emoji_id": None},
+    "ios": {"label": "Ios", "emoji": "", "custom_emoji_id": None},
 
     "dur_5h": {"label": "5 Hour", "emoji": "", "custom_emoji_id": None},
     "dur_1d": {"label": "1 Day", "emoji": "", "custom_emoji_id": None},
@@ -153,10 +160,12 @@ DEFAULT_FEATURES = {
 }
 
 RELATED_FEATURE_GROUPS = {
-    "purchase": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
+    "purchase": ["nice_nexa", "voltage", "aurix_ios", "win_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "live_stock": ["nice_nexa", "voltage", "aurix_ios", "win_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "nice_nexa": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "voltage": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "aurix_ios": ["dur_1d", "dur_7d", "dur_30d"],
+    "win_ios": ["dur_1d", "dur_7d", "dur_30d"],
     "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
     "qr": ["change_qr", "custom_qr", "edit_qr_text", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
@@ -170,9 +179,11 @@ DURATION_FEATURE_KEYS = {
     "30 Day": "dur_30d",
 }
 
-IOS_LOADER_FEATURE_KEYS = {
-    "win_ios": "win_ios",
+PRODUCT_FEATURE_KEYS = {
+    "nice_nexa": "nice_nexa",
+    "voltage": "voltage",
     "aurix_ios": "aurix_ios",
+    "win_ios": "win_ios",
 }
 
 bot = telebot.TeleBot(TOKEN, threaded=True, num_threads=8)
@@ -235,8 +246,8 @@ except Exception as e:
 def get_default_plans_map():
     return {
         "android": [p.copy() for p in DEFAULT_ANDROID_PLANS],
-        "win_ios": [p.copy() for p in DEFAULT_WIN_IOS_PLANS],
         "aurix_ios": [p.copy() for p in DEFAULT_AURIX_IOS_PLANS],
+        "win_ios": [p.copy() for p in DEFAULT_WIN_IOS_PLANS],
     }
 
 def get_all_plans():
@@ -244,7 +255,7 @@ def get_all_plans():
     try:
         doc = settings_collection.find_one({"_id": "custom_plans"})
         if doc and isinstance(doc.get("plans"), dict):
-            for group_key in ["android", "win_ios", "aurix_ios"]:
+            for group_key in ["android", "aurix_ios", "win_ios"]:
                 custom_list = doc["plans"].get(group_key)
                 if isinstance(custom_list, list) and custom_list:
                     default_by_id = {item["id"]: item for item in plans_map[group_key]}
@@ -299,8 +310,8 @@ def get_android_plans_tuples():
 def get_ios_loader_plans_map():
     pm = get_all_plans()
     return {
-        "win_ios": ("Win Ios", [(f"{p['duration']} - ₹{p['amount']}", p["duration"], p["amount"]) for p in pm["win_ios"]]),
         "aurix_ios": ("Aurix Ios", [(f"{p['duration']} - ₹{p['amount']}", p["duration"], p["amount"]) for p in pm["aurix_ios"]]),
+        "win_ios": ("Win Ios", [(f"{p['duration']} - ₹{p['amount']}", p["duration"], p["amount"]) for p in pm["win_ios"]]),
     }
 
 def get_android_durations():
@@ -309,17 +320,59 @@ def get_android_durations():
 def get_ios_durations():
     pm = get_all_plans()
     seen = []
-    for g in ["win_ios", "aurix_ios"]:
+    for g in ["aurix_ios", "win_ios"]:
         for p in pm[g]:
             if p["duration"] not in seen:
                 seen.append(p["duration"])
     return seen or ["1 Day", "7 Day", "30 Day"]
 
 # ============================================================
+# STOCK & KEY POOL HELPERS
+# ============================================================
+def _stock_query_for_product_or_platform(product_or_platform, duration=None):
+    key = (product_or_platform or "").strip().lower()
+    if key in ["nice_nexa", "voltage", "android"]:
+        # Nice X Nexa & Voltage share the Android stock pool
+        q = {"platform": {"$in": ["android", "nice_nexa", "voltage"]}, "status": "unused"}
+    else:
+        q = {"platform": key, "status": "unused"}
+    if duration:
+        q["duration"] = duration
+    return q
+
+def get_unused_stock_count(product_or_platform, duration=None):
+    return keys_collection.count_documents(_stock_query_for_product_or_platform(product_or_platform, duration))
+
+def find_unused_key_doc(product_or_platform, duration):
+    return keys_collection.find_one(
+        _stock_query_for_product_or_platform(product_or_platform, duration),
+        {"id": 1, "license_key": 1, "platform": 1},
+    )
+
+def normalize_storage_platform(platform):
+    p = (platform or "").strip().lower()
+    if p in ["nice_nexa", "voltage", "android"]:
+        return "android"
+    return p
+
+# ============================================================
 # KEY GENERATOR HELPER
 # ============================================================
 def generate_unique_license_key(platform):
-    prefix = "R2F-AND" if platform == "android" else "R2F-IOS"
+    p = (platform or "").strip().lower()
+    if p == "nice_nexa":
+        prefix = "R2F-NEXA"
+    elif p == "voltage":
+        prefix = "R2F-VOLT"
+    elif p == "aurix_ios":
+        prefix = "R2F-AURIX"
+    elif p == "win_ios":
+        prefix = "R2F-WINIOS"
+    elif p == "android":
+        prefix = "R2F-AND"
+    else:
+        prefix = "R2F-IOS"
+
     alphabet = string.ascii_uppercase + string.digits
     for _ in range(50):
         part1 = "".join(random.choices(alphabet, k=5))
@@ -332,13 +385,14 @@ def generate_unique_license_key(platform):
 
 def create_and_store_keys(platform, duration, count=1):
     created = []
+    store_plat = normalize_storage_platform(platform)
     for _ in range(max(1, min(int(count), 50))):
         key_str = generate_unique_license_key(platform)
         new_id = get_next_id("keys")
         try:
             keys_collection.insert_one({
                 "id": new_id,
-                "platform": platform,
+                "platform": store_plat,
                 "duration": duration,
                 "license_key": key_str,
                 "status": "unused",
@@ -413,23 +467,36 @@ def save_feature_to_app_py(fkey, label=None, emoji=None, custom_emoji_id=None, c
         return False
 
 def sync_app_config_to_db():
-    """app.py me set kiye gaye emojis, names aur plans ko startup par auto-sync karta hai."""
+    """app.py me explicitly set kiye gaye emojis/names ko DB me sync karta hai bina saved DB values ko wipe kiye."""
     try:
-        fresh_features = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
+        existing_doc = settings_collection.find_one({"_id": "custom_features"}) or {}
+        existing_feats = existing_doc.get("features") if isinstance(existing_doc.get("features"), dict) else {}
+        merged_feats = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
+
+        for k, v in existing_feats.items():
+            if k in merged_feats and isinstance(v, dict):
+                merged_feats[k].update(v)
+
+        for k, v in DEFAULT_FEATURES.items():
+            if (v.get("emoji") or "").strip():
+                merged_feats[k]["emoji"] = v["emoji"].strip()
+            if v.get("custom_emoji_id"):
+                merged_feats[k]["custom_emoji_id"] = str(v["custom_emoji_id"]).strip()
+
         settings_collection.update_one(
             {"_id": "custom_features"},
-            {"$set": {"features": fresh_features}},
+            {"$set": {"features": merged_feats}},
             upsert=True,
         )
-        _FEATURES_CACHE["data"] = fresh_features
+        _FEATURES_CACHE["data"] = merged_feats
         _FEATURES_CACHE["expires_at"] = time.time() + 60.0
 
-        fresh_plans = get_default_plans_map()
-        settings_collection.update_one(
-            {"_id": "custom_plans"},
-            {"$set": {"plans": fresh_plans}},
-            upsert=True,
-        )
+        if not settings_collection.find_one({"_id": "custom_plans"}):
+            settings_collection.update_one(
+                {"_id": "custom_plans"},
+                {"$set": {"plans": get_default_plans_map()}},
+                upsert=True,
+            )
     except Exception as e:
         print(f"CONFIG SYNC ERROR: {e}")
 
@@ -533,8 +600,8 @@ def dur_feat(duration_str):
         return feat_cfg(fkey)
     return {"label": format_first_cap(duration_str), "emoji": feat_emoji("dur_1d"), "custom_emoji_id": feat_custom_id("dur_1d")}
 
-def ios_loader_feat(loader_key):
-    fkey = IOS_LOADER_FEATURE_KEYS.get(loader_key, "ios")
+def product_feat(prod_key):
+    fkey = PRODUCT_FEATURE_KEYS.get(prod_key, prod_key)
     return feat_cfg(fkey)
 
 def is_order_cancel_text(text):
@@ -820,7 +887,7 @@ def get_how_to_buy_text():
     return (
         f"{feat_text('how_to_buy')}\n\n"
         f"Tap {feat_text('purchase')}.\n\n"
-        f"Select your platform ({feat_label('android')} / {feat_label('ios')}).\n\n"
+        f"Select your product ({feat_label('nice_nexa')}, {feat_label('voltage')}, {feat_label('aurix_ios')}, {feat_label('win_ios')}).\n\n"
         "Choose your preferred plan.\n\n"
         f"Scan the {feat_label('qr')} code and pay the exact amount within 5 minutes.\n\n"
         "Payment completes and verifies automatically — no screenshot or UTR needed.\n\n"
@@ -1090,15 +1157,26 @@ def famgateway_verify_order(gateway_order_id):
         return None
 
 # ============================================================
-# HELPER: SETUP LINKS
+# HELPER: SETUP LINKS PER PRODUCT / PLATFORM
 # ============================================================
-def get_setup_link(platform):
-    plat_key = f"setup_link_{(platform or 'android').strip().lower()}"
-    doc = loaders_collection.find_one({"loader_key": plat_key})
-    if doc and doc.get("setup_link"):
-        link_val = str(doc["setup_link"]).strip()
-        if link_val:
-            return link_val
+def get_setup_link(target_key):
+    key = (target_key or "nice_nexa").strip().lower()
+    candidates = [f"setup_link_{key}"]
+    if key in ["nice_nexa", "voltage"]:
+        candidates.append("setup_link_android")
+    elif key in ["aurix_ios", "win_ios"]:
+        candidates.append("setup_link_ios")
+    elif key == "android":
+        candidates.extend(["setup_link_nice_nexa", "setup_link_voltage"])
+    elif key == "ios":
+        candidates.extend(["setup_link_aurix_ios", "setup_link_win_ios"])
+
+    for ck in candidates:
+        doc = loaders_collection.find_one({"loader_key": ck})
+        if doc and doc.get("setup_link"):
+            link_val = str(doc["setup_link"]).strip()
+            if link_val:
+                return link_val
     return CHANNEL_LINK
 
 def normalize_url(url_str):
@@ -1180,14 +1258,11 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
         return False, "already_handled"
 
     user_id = locked_order["user_id"]
-    platform = locked_order.get("platform", "android")
+    platform = locked_order.get("platform", "nice_nexa")
     duration = locked_order["duration"]
     plan_display = locked_order.get("plan_display", duration)
 
-    key_row = keys_collection.find_one(
-        {"platform": platform, "duration": duration, "status": "unused"},
-        {"id": 1, "license_key": 1},
-    )
+    key_row = find_unused_key_doc(platform, duration)
     if not key_row:
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending"}})
         return False, "out_of_stock"
@@ -1219,25 +1294,32 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
 
+    pf = product_feat(platform)
+    p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
     mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
+    extra_b = build_duration_emoji_bindings(duration)
+    if pf.get("emoji") and pf.get("custom_emoji_id"):
+        extra_b.append((pf["emoji"], pf["custom_emoji_id"]))
+
     send_formatted_with_custom_emojis(
         user_id,
         f"{mk_prefix}*Payment Approved*\n"
-        f"├ *Platform:* *{format_first_cap(platform)}*\n"
+        f"├ *Product:* *{p_head}*\n"
         f"├ *Plan:* *{plan_display}*\n"
         f"└ *Key:* `{license_key}`\n\n"
         f"{feat_text('contact_owner')} @{OWNER_USERNAME}".strip(),
-        emoji_bindings=build_duration_emoji_bindings(duration),
+        emoji_bindings=extra_b,
         parse_mode="Markdown",
         reply_markup=key_markup,
     )
 
     setup_url = get_setup_link(platform)
     setup_markup = types.InlineKeyboardMarkup(row_width=1)
-    setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link".strip(), url=setup_url))
+    setup_markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=setup_url))
     send_formatted_with_custom_emojis(
         user_id,
-        f"{feat_text('setup')}\n{setup_url}".strip(),
+        f"{feat_text('setup')} — {p_head}\n{setup_url}".strip(),
+        emoji_bindings=extra_b,
         parse_mode="Markdown",
         reply_markup=setup_markup,
     )
@@ -1350,14 +1432,14 @@ def get_main_menu_keyboard(user_id=None):
     add_line_by_line_rows(markup, main_keys)
     return markup
 
-def get_purchase_platform_keyboard():
+def get_direct_products_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["android", "ios", "back"])
+    add_line_by_line_rows(markup, ["nice_nexa", "voltage", "aurix_ios", "win_ios", "back"])
     return markup
 
-def get_setup_platform_keyboard():
+def get_setup_products_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["android", "ios", "back"])
+    add_line_by_line_rows(markup, ["nice_nexa", "voltage", "aurix_ios", "win_ios", "back"])
     return markup
 
 def get_super_admin_reply_keyboard():
@@ -1370,9 +1452,10 @@ def get_unified_loader_manager_keyboard():
     add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"])
     return markup
 
-def get_manager_platform_keyboard():
+def get_manager_key_targets_keyboard():
+    # NICE X NEXA & VOLTAGE ek saath ("android" shared pool), AURIX IOS & WIN IOS alag-alag
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["android", "ios", "back"])
+    add_line_by_line_rows(markup, ["android", "aurix_ios", "win_ios", "back"])
     return markup
 
 def get_qr_manager_reply_keyboard():
@@ -1454,7 +1537,7 @@ def handle_cancel_button(message):
     )
 
 # ============================================================
-# INLINE PLAN SENDERS & LIVE STOCK / PRICE LIST
+# DIRECT PRODUCT PLAN SENDERS & LIVE STOCK / PRICE LIST
 # ============================================================
 def build_duration_emoji_bindings(duration_str):
     bindings = []
@@ -1487,63 +1570,69 @@ def format_inline_plan_title(df, amount, stock_tag):
     head = join_emoji_label(df.get("emoji"), df.get("label"))
     return f"{head} - ₹{amount} ({stock_tag})".strip()
 
-def send_android_plans_inline(chat_id):
+def send_android_product_plans_inline(chat_id, prod_key="nice_nexa"):
+    pf = product_feat(prod_key)
+    p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
     markup = types.InlineKeyboardMarkup(row_width=1)
     plan_tuples = get_android_plans_tuples()
     extra_bindings = build_all_plan_emoji_bindings([dur for _, dur, _ in plan_tuples])
+    if pf.get("emoji") and pf.get("custom_emoji_id"):
+        extra_bindings.append((pf["emoji"], pf["custom_emoji_id"]))
+
     for _, duration, amount in plan_tuples:
         df = dur_feat(duration)
-        stock_count = keys_collection.count_documents(
-            {"platform": "android", "duration": duration, "status": "unused"}
-        )
+        stock_count = get_unused_stock_count(prod_key, duration)
         stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
         button_title = format_inline_plan_title(df, amount, stock_tag)
         cb_duration = duration.replace(" ", "_")
         markup.add(
             types.InlineKeyboardButton(
                 button_title,
-                callback_data=f"plan_android_{cb_duration}_{amount}",
+                callback_data=f"plan_{prod_key}_{cb_duration}_{amount}",
             )
         )
     p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('android')} — Plans\n{p_prefix}Choose a duration below:".strip(),
+        f"{p_head} — Plans\n{p_prefix}Choose a duration below:".strip(),
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
     )
 
-def send_ios_loaders_inline(chat_id):
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    extra_bindings = []
+def send_single_ios_product_plans_inline(chat_id, prod_key):
     ios_map = get_ios_loader_plans_map()
-    for loader_key, (loader_name, plans) in ios_map.items():
-        lf = ios_loader_feat(loader_key)
-        if lf.get("emoji") and lf.get("custom_emoji_id"):
-            extra_bindings.append((lf["emoji"], lf["custom_emoji_id"]))
-        for _, dur, _ in plans:
-            for emo, ceid in build_duration_emoji_bindings(dur):
-                if (emo, ceid) not in extra_bindings:
-                    extra_bindings.append((emo, ceid))
-        total_stock = sum(
-            keys_collection.count_documents(
-                {"platform": "ios", "duration": dur, "status": "unused"}
-            )
-            for _, dur, _ in plans
-        )
-        stock_tag = f"Stock: {total_stock}" if total_stock > 0 else "Out Of Stock"
-        title_part = join_emoji_label(lf.get("emoji"), format_first_cap(loader_name))
+    if prod_key not in ios_map:
+        return
+    loader_title, plans = ios_map[prod_key]
+    pf = product_feat(prod_key)
+    p_head = join_emoji_label(pf.get("emoji"), pf.get("label") or format_first_cap(loader_title))
+
+    extra_bindings = []
+    if pf.get("emoji") and pf.get("custom_emoji_id"):
+        extra_bindings.append((pf["emoji"], pf["custom_emoji_id"]))
+    for emo, ceid in build_all_plan_emoji_bindings([dur for _, dur, _ in plans]):
+        if (emo, ceid) not in extra_bindings:
+            extra_bindings.append((emo, ceid))
+
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    for _, duration, amount in plans:
+        df = dur_feat(duration)
+        stock_count = get_unused_stock_count(prod_key, duration)
+        stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
+        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+        btn_text = f"{pf.get('label') or format_first_cap(loader_title)} • {d_head} - ₹{amount} ({stock_tag})".strip()
+        cb_dur = duration.replace(" ", "_")
         markup.add(
             types.InlineKeyboardButton(
-                f"{title_part} ({stock_tag})".strip(),
-                callback_data=f"ios_plan_{loader_key}",
+                btn_text,
+                callback_data=f"plan_{prod_key}_{cb_dur}_{amount}",
             )
         )
     p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('ios')} — Products\n{p_prefix}Choose a product below:".strip(),
+        f"{p_head} — Plans\n{p_prefix}Select a duration / plan:".strip(),
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
@@ -1552,45 +1641,48 @@ def send_ios_loaders_inline(chat_id):
 def send_live_stock_and_prices(chat_id):
     extra_bindings = []
     lines = [f"{feat_text('live_stock')} & Prices\n".strip()]
-    lines.append(f"{feat_text('android')}".strip())
-    for _, duration, amount in get_android_plans_tuples():
-        df = dur_feat(duration)
-        if df.get("emoji") and df.get("custom_emoji_id"):
-            extra_bindings.append((df["emoji"], df["custom_emoji_id"]))
-        cnt = keys_collection.count_documents(
-            {"platform": "android", "duration": duration, "status": "unused"}
-        )
-        status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
-        row_head = join_emoji_label(df.get("emoji"), df.get("label"))
-        lines.append(f"{row_head} — ₹{amount} ({status_txt})".strip())
 
-    lines.append(f"\n{feat_text('ios')}".strip())
+    for prod_key in ["nice_nexa", "voltage"]:
+        pf = product_feat(prod_key)
+        if pf.get("emoji") and pf.get("custom_emoji_id"):
+            extra_bindings.append((pf["emoji"], pf["custom_emoji_id"]))
+        lines.append(join_emoji_label(pf.get("emoji"), pf.get("label")))
+        for _, duration, amount in get_android_plans_tuples():
+            df = dur_feat(duration)
+            if df.get("emoji") and df.get("custom_emoji_id"):
+                extra_bindings.append((df["emoji"], df["custom_emoji_id"]))
+            cnt = get_unused_stock_count(prod_key, duration)
+            status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
+            row_head = join_emoji_label(df.get("emoji"), df.get("label"))
+            lines.append(f"  {row_head} — ₹{amount} ({status_txt})")
+        lines.append("")
+
     ios_map = get_ios_loader_plans_map()
-    for loader_key, (loader_name, plans) in ios_map.items():
-        lf = ios_loader_feat(loader_key)
-        if lf.get("emoji") and lf.get("custom_emoji_id"):
-            extra_bindings.append((lf["emoji"], lf["custom_emoji_id"]))
-        lines.append(join_emoji_label(lf.get("emoji"), format_first_cap(loader_name)))
+    for prod_key in ["aurix_ios", "win_ios"]:
+        loader_title, plans = ios_map[prod_key]
+        pf = product_feat(prod_key)
+        if pf.get("emoji") and pf.get("custom_emoji_id"):
+            extra_bindings.append((pf["emoji"], pf["custom_emoji_id"]))
+        lines.append(join_emoji_label(pf.get("emoji"), pf.get("label") or format_first_cap(loader_title)))
         for _, duration, amount in plans:
             df = dur_feat(duration)
             if df.get("emoji") and df.get("custom_emoji_id"):
                 extra_bindings.append((df["emoji"], df["custom_emoji_id"]))
-            cnt = keys_collection.count_documents(
-                {"platform": "ios", "duration": duration, "status": "unused"}
-            )
+            cnt = get_unused_stock_count(prod_key, duration)
             status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
             row_head = join_emoji_label(df.get("emoji"), df.get("label"))
             lines.append(f"  {row_head} — ₹{amount} ({status_txt})")
+        lines.append("")
 
     send_formatted_with_custom_emojis(
         chat_id,
-        "\n".join(lines),
+        "\n".join(lines).strip(),
         emoji_bindings=extra_bindings,
         parse_mode="Markdown",
     )
 
 # ============================================================
-# START COMMAND
+# START COMMAND (WELCOME TO R2F OFFICIAL)
 # ============================================================
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
@@ -1610,11 +1702,21 @@ def send_welcome(message):
         },
         upsert=True,
     )
-    user_name = get_raw_user_name(message.from_user)
     mm_prefix = f"{feat_emoji('main_menu')} " if feat_emoji("main_menu") else ""
+    p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
+    mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
+    su_prefix = f"{feat_emoji('setup')} " if feat_emoji("setup") else ""
+
+    welcome_text = (
+        f"{mm_prefix}Welcome to {BRAND_NAME}\n\n"
+        f"{p_prefix}Browse {feat_label('nice_nexa')}, {feat_label('voltage')}, {feat_label('aurix_ios')} & {feat_label('win_ios')}\n"
+        f"{mk_prefix}Instant UPI QR & auto key delivery\n"
+        f"{su_prefix}Direct setup links & support @{OWNER_USERNAME}\n\n"
+        f"Tap a button below to begin:"
+    )
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"{mm_prefix}Welcome To {user_name}",
+        welcome_text,
         reply_markup=get_main_menu_keyboard(user_id),
     )
 
@@ -1747,14 +1849,14 @@ def handle_platform_back(message):
     )
 
 # ============================================================
-# PLATFORM SELECTION (PURCHASE / SETUP)
+# DIRECT PRODUCT SELECTION (PURCHASE / SETUP)
 # ============================================================
 @bot.message_handler(
     func=lambda message:
-        find_feature_key_by_button_text(message.text) in ["android", "ios"]
-        and user_states.get(message.from_user.id, {}).get("type") in ["purchase_platform", "setup_platform"]
+        find_feature_key_by_button_text(message.text) in ["nice_nexa", "voltage", "aurix_ios", "win_ios"]
+        and user_states.get(message.from_user.id, {}).get("type") in ["purchase_product", "setup_product"]
 )
-def handle_platform_choice_button(message):
+def handle_direct_product_button(message):
     user_id = message.from_user.id
     if is_blocked(user_id):
         return
@@ -1762,23 +1864,26 @@ def handle_platform_choice_button(message):
     st_type = state.get("type")
     fkey = find_feature_key_by_button_text(message.text)
 
-    if st_type == "purchase_platform":
+    if st_type == "purchase_product":
         user_states.pop(user_id, None)
-        if fkey == "android":
-            send_android_plans_inline(message.chat.id)
-        elif fkey == "ios":
-            send_ios_loaders_inline(message.chat.id)
+        if fkey in ["nice_nexa", "voltage"]:
+            send_android_product_plans_inline(message.chat.id, prod_key=fkey)
+        elif fkey in ["aurix_ios", "win_ios"]:
+            send_single_ios_product_plans_inline(message.chat.id, prod_key=fkey)
         return
 
-    if st_type == "setup_platform":
+    if st_type == "setup_product":
         user_states.pop(user_id, None)
         target_link = get_setup_link(fkey)
-        plat_title = feat_text("android") if fkey == "android" else feat_text("ios")
+        pf = product_feat(fkey)
+        p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
+        extra_b = [(pf["emoji"], pf["custom_emoji_id"])] if pf.get("emoji") and pf.get("custom_emoji_id") else []
         markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton(f"{plat_title} Setup Link".strip(), url=target_link))
+        markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=target_link))
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"Join our Official Channel and complete your setup to get started!\n\n{target_link}",
+            f"{feat_text('setup')} — {p_head}\n{target_link}",
+            emoji_bindings=extra_b,
             reply_markup=markup,
             parse_mode="Markdown",
         )
@@ -1805,11 +1910,12 @@ def send_generate_key_home(chat_id):
     markup = types.InlineKeyboardMarkup(row_width=2)
     markup.add(
         types.InlineKeyboardButton(f"{feat_text('android')}", callback_data="genkey_plat_android"),
-        types.InlineKeyboardButton(f"{feat_text('ios')}", callback_data="genkey_plat_ios"),
+        types.InlineKeyboardButton(f"{feat_text('aurix_ios')}", callback_data="genkey_plat_aurix_ios"),
+        types.InlineKeyboardButton(f"{feat_text('win_ios')}", callback_data="genkey_plat_win_ios"),
     )
     send_formatted_with_custom_emojis(
         chat_id,
-        f"*{feat_text('gen_key')}*\nPlatform चुनें (Android / Ios):",
+        f"*{feat_text('gen_key')}*\nTarget चुनें (Nice X Nexa & Voltage / Aurix Ios / Win Ios):",
         parse_mode="Markdown",
         reply_markup=markup,
     )
@@ -1850,10 +1956,10 @@ def handle_generate_key_callback(call):
                     callback_data=f"genkey_askcnt_{plat}_{cb_d}",
                 ),
             )
-        markup.add(types.InlineKeyboardButton("Back To Platform", callback_data="genkey_home"))
+        markup.add(types.InlineKeyboardButton("Back To Target", callback_data="genkey_home"))
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"*{feat_text('gen_key')} — {format_first_cap(plat)}*\nDuration चुनें:",
+            f"*{feat_text('gen_key')} — {format_first_cap(plat.replace('_', ' '))}*\nDuration चुनें:",
             emoji_bindings=build_all_plan_emoji_bindings(durs),
             parse_mode="Markdown",
             reply_markup=markup,
@@ -1862,12 +1968,12 @@ def handle_generate_key_callback(call):
 
     if payload.startswith("askcnt_"):
         rest = payload.replace("askcnt_", "", 1)
-        plat = "android" if rest.startswith("android_") else "ios"
+        plat = "android" if rest.startswith("android_") else ("aurix_ios" if rest.startswith("aurix_ios_") else "win_ios")
         dur = rest[len(plat) + 1:].replace("_", " ")
         user_states[ADMIN_ID] = {"type": "waiting_gen_key_count", "platform": plat, "duration": dur}
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"*{feat_text('gen_key')} ({format_first_cap(plat)} • {dur})*\nकितनी keys generate करनी हैं? (1 से 50 तक नंबर भेजें):",
+            f"*{feat_text('gen_key')} ({format_first_cap(plat.replace('_', ' '))} • {dur})*\nकितनी keys generate करनी हैं? (1 से 50 तक नंबर भेजें):",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
         )
@@ -1875,7 +1981,7 @@ def handle_generate_key_callback(call):
 
     if payload.startswith("make_"):
         rest = payload.replace("make_", "", 1)
-        plat = "android" if rest.startswith("android_") else "ios"
+        plat = "android" if rest.startswith("android_") else ("aurix_ios" if rest.startswith("aurix_ios_") else "win_ios")
         tail = rest[len(plat) + 1:]
         last_us = tail.rfind("_")
         dur = tail[:last_us].replace("_", " ")
@@ -1887,7 +1993,7 @@ def handle_generate_key_callback(call):
         send_formatted_with_custom_emojis(
             call.message.chat.id,
             f"*{feat_text('gen_key')} Done*\n"
-            f"├ Platform: *{format_first_cap(plat)}*\n"
+            f"├ Target: *{format_first_cap(plat.replace('_', ' '))}*\n"
             f"├ Duration: *{d_head}*\n"
             f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
@@ -1936,15 +2042,15 @@ def send_plan_editor_home(chat_id):
     user_states[ADMIN_ID] = {"type": "plan_editor"}
     pm = get_all_plans()
     lines = [f"*{feat_text('plan_editor')}*\nकिसी भी सेक्शन को चुनें और प्लान की **Price (₹)** या **Time (Duration)** बदलें:\n"]
-    for gk, title in [("android", feat_text("android")), ("win_ios", feat_text("win_ios")), ("aurix_ios", feat_text("aurix_ios"))]:
+    for gk, title in [("android", feat_text("android")), ("aurix_ios", feat_text("aurix_ios")), ("win_ios", feat_text("win_ios"))]:
         lines.append(f"*{title}:*")
         for p in pm[gk]:
             lines.append(f"  - {p['duration']} — ₹{p['amount']}")
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
         types.InlineKeyboardButton(f"{feat_text('android')} Plans".strip(), callback_data="planedit_group_android"),
-        types.InlineKeyboardButton(f"{feat_text('win_ios')} Plans".strip(), callback_data="planedit_group_win_ios"),
         types.InlineKeyboardButton(f"{feat_text('aurix_ios')} Plans".strip(), callback_data="planedit_group_aurix_ios"),
+        types.InlineKeyboardButton(f"{feat_text('win_ios')} Plans".strip(), callback_data="planedit_group_win_ios"),
         types.InlineKeyboardButton("Reset All Prices & Times", callback_data="planedit_reset_all"),
     )
     send_formatted_with_custom_emojis(
@@ -2021,14 +2127,13 @@ def handle_plan_editor_callback(call):
         return
     if payload.startswith("item_"):
         rest = payload.replace("item_", "", 1)
-        parts = rest.split("_")
-        gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else parts[0])
+        gk = "aurix_ios" if rest.startswith("aurix_ios_") else ("win_ios" if rest.startswith("win_ios_") else rest.split("_")[0])
         pid = rest[len(gk) + 1:]
         send_plan_item_panel(call.message.chat.id, gk, pid)
         return
     if payload.startswith("setprice_"):
         rest = payload.replace("setprice_", "", 1)
-        gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
+        gk = "aurix_ios" if rest.startswith("aurix_ios_") else ("win_ios" if rest.startswith("win_ios_") else rest.split("_")[0])
         pid = rest[len(gk) + 1:]
         user_states[ADMIN_ID] = {"type": "waiting_plan_new_price", "group_key": gk, "plan_id": pid}
         send_formatted_with_custom_emojis(
@@ -2040,7 +2145,7 @@ def handle_plan_editor_callback(call):
         return
     if payload.startswith("setdur_"):
         rest = payload.replace("setdur_", "", 1)
-        gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
+        gk = "aurix_ios" if rest.startswith("aurix_ios_") else ("win_ios" if rest.startswith("win_ios_") else rest.split("_")[0])
         pid = rest[len(gk) + 1:]
         user_states[ADMIN_ID] = {"type": "waiting_plan_new_duration", "group_key": gk, "plan_id": pid}
         send_formatted_with_custom_emojis(
@@ -2217,7 +2322,7 @@ def handle_admin_state_input(message):
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"*{feat_text('gen_key')} Done*\n"
-            f"├ Platform: *{format_first_cap(plat)}*\n"
+            f"├ Target: *{format_first_cap(plat.replace('_', ' '))}*\n"
             f"├ Duration: *{d_head}*\n"
             f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
@@ -2376,7 +2481,7 @@ def handle_admin_state_input(message):
         tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        preview_txt, preview_binds, _ = build_qr_caption(35, "android", "5 Hour")
+        preview_txt, preview_binds, _ = build_qr_caption(35, "nice_nexa", "5 Hour")
         eq_prefix = f"{feat_emoji('edit_qr_text')} " if feat_emoji("edit_qr_text") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
@@ -2392,103 +2497,79 @@ def handle_admin_state_input(message):
             user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "upload_setup_link"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"*{feat_text('upload_link')}* — Select Platform:",
+                f"*{feat_text('upload_link')}* — किसका setup link set करना है चुनें:",
                 parse_mode="Markdown",
-                reply_markup=get_manager_platform_keyboard(),
+                reply_markup=get_direct_products_keyboard(),
             )
         elif mgr_action == "add_key":
             user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "add_key"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"*{feat_text('add_key')}* — Select Platform:",
+                f"*{feat_text('add_key')}* — चुनें (Nice X Nexa & Voltage ek saath / Aurix Ios / Win Ios alag):",
                 parse_mode="Markdown",
-                reply_markup=get_manager_platform_keyboard(),
+                reply_markup=get_manager_key_targets_keyboard(),
             )
         elif mgr_action == "delete_key":
             user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "delete_key"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"*{feat_text('delete_key')}* — Select Platform:",
+                f"*{feat_text('delete_key')}* — चुनें:",
                 parse_mode="Markdown",
-                reply_markup=get_manager_platform_keyboard(),
+                reply_markup=get_manager_key_targets_keyboard(),
             )
         elif mgr_action == "stock_mgr":
             user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "stock"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"*{feat_text('stock_mgr')}* — Select Platform:",
+                f"*{feat_text('stock_mgr')}* — चुनें:",
                 parse_mode="Markdown",
-                reply_markup=get_manager_platform_keyboard(),
+                reply_markup=get_manager_key_targets_keyboard(),
             )
         return
 
     if action_type == "waiting_loader_action_platform":
         sub_action = state["sub_action"]
-        plat_fkey = find_feature_key_by_button_text(text)
-        if plat_fkey == "android":
+        target_key = find_feature_key_by_button_text(text)
+        if target_key in ["nice_nexa", "voltage", "aurix_ios", "win_ios", "android", "ios"]:
+            pf = product_feat(target_key if target_key != "android" else "android")
+            p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
             if sub_action == "upload_setup_link":
-                curr = get_setup_link("android")
-                user_states[ADMIN_ID] = {"type": "waiting_setup_link_input", "platform": "android"}
+                curr = get_setup_link(target_key)
+                user_states[ADMIN_ID] = {"type": "waiting_setup_link_input", "platform": target_key}
                 send_formatted_with_custom_emojis(
                     message.chat.id,
-                    f"{feat_text('android')} {feat_text('upload_link')}\nCurrent: `{curr}`\n\nSend new setup link:",
+                    f"{p_head} — {feat_text('upload_link')}\nCurrent: `{curr}`\n\nSend new setup link:",
                     parse_mode="Markdown",
                     reply_markup=get_back_reply_keyboard(),
                 )
-            elif sub_action == "add_key":
-                user_states[ADMIN_ID] = {"type": "waiting_select_key_dur", "platform": "android"}
-                markup = types.InlineKeyboardMarkup(row_width=2)
-                for d in get_android_durations():
-                    df = dur_feat(d)
-                    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
-                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admindur_android_{d.replace(' ', '_')}"))
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('add_key')} ({feat_text('android')})*:", parse_mode="Markdown", reply_markup=markup)
-            elif sub_action == "delete_key":
-                user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": "android"}
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('delete_key')} ({feat_text('android')})*:", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
-            elif sub_action == "stock":
-                user_states[ADMIN_ID] = {"type": "view_stock_select_dur", "platform": "android"}
-                markup = types.InlineKeyboardMarkup(row_width=2)
-                for d in get_android_durations():
-                    df = dur_feat(d)
-                    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
-                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admstock_android_{d.replace(' ', '_')}"))
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('stock_mgr')} ({feat_text('android')})*:", parse_mode="Markdown", reply_markup=markup)
-            return
+                return
 
-        if plat_fkey == "ios":
-            if sub_action == "upload_setup_link":
-                curr = get_setup_link("ios")
-                user_states[ADMIN_ID] = {"type": "waiting_setup_link_input", "platform": "ios"}
-                send_formatted_with_custom_emojis(
-                    message.chat.id,
-                    f"{feat_text('ios')} {feat_text('upload_link')}\nCurrent: `{curr}`\n\nSend new setup link:",
-                    parse_mode="Markdown",
-                    reply_markup=get_back_reply_keyboard(),
-                )
-            elif sub_action == "add_key":
-                user_states[ADMIN_ID] = {"type": "waiting_select_key_dur", "platform": "ios"}
+            storage_plat = "android" if target_key in ["android", "nice_nexa", "voltage"] else target_key
+            durs = get_android_durations() if storage_plat == "android" else get_ios_durations()
+
+            if sub_action == "add_key":
+                user_states[ADMIN_ID] = {"type": "waiting_select_key_dur", "platform": storage_plat}
                 markup = types.InlineKeyboardMarkup(row_width=2)
-                for d in get_ios_durations():
+                for d in durs:
                     df = dur_feat(d)
                     d_head = join_emoji_label(df.get("emoji"), df.get("label"))
-                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admindur_ios_{d.replace(' ', '_')}"))
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('add_key')} ({feat_text('ios')})*:", parse_mode="Markdown", reply_markup=markup)
+                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admindur_{storage_plat}_{d.replace(' ', '_')}"))
+                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('add_key')} ({p_head})*:", parse_mode="Markdown", reply_markup=markup)
             elif sub_action == "delete_key":
-                user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": "ios"}
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('delete_key')} ({feat_text('ios')})*:", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
+                user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": storage_plat}
+                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('delete_key')} ({p_head})*:", parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
             elif sub_action == "stock":
-                user_states[ADMIN_ID] = {"type": "view_stock_select_dur", "platform": "ios"}
+                user_states[ADMIN_ID] = {"type": "view_stock_select_dur", "platform": storage_plat}
                 markup = types.InlineKeyboardMarkup(row_width=2)
-                for d in get_ios_durations():
+                for d in durs:
                     df = dur_feat(d)
                     d_head = join_emoji_label(df.get("emoji"), df.get("label"))
-                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admstock_ios_{d.replace(' ', '_')}"))
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('stock_mgr')} ({feat_text('ios')})*:", parse_mode="Markdown", reply_markup=markup)
+                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admstock_{storage_plat}_{d.replace(' ', '_')}"))
+                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('stock_mgr')} ({p_head})*:", parse_mode="Markdown", reply_markup=markup)
             return
 
     if action_type == "waiting_setup_link_input":
-        platform = state.get("platform", "android")
+        target_key = state.get("platform", "nice_nexa")
         if not text or "." not in text:
             ul_prefix = f"{feat_emoji('upload_link')} " if feat_emoji("upload_link") else ""
             send_formatted_with_custom_emojis(
@@ -2500,16 +2581,18 @@ def handle_admin_state_input(message):
             return
         final_url = normalize_url(text)
         loaders_collection.update_one(
-            {"loader_key": f"setup_link_{platform}"},
+            {"loader_key": f"setup_link_{target_key}"},
             {"$set": {"setup_link": final_url}},
             upsert=True,
         )
-        saved_doc = loaders_collection.find_one({"loader_key": f"setup_link_{platform}"})
+        saved_doc = loaders_collection.find_one({"loader_key": f"setup_link_{target_key}"})
         user_states[ADMIN_ID] = {"type": "loader_manager"}
+        pf = product_feat(target_key)
+        p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
         ul_prefix = f"{feat_emoji('upload_link')} " if feat_emoji("upload_link") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{ul_prefix}*{format_first_cap(platform)} Setup Link Saved*\n`{saved_doc.get('setup_link', final_url)}`",
+            f"{ul_prefix}*{p_head} {feat_label('setup')} Link Saved*\n`{saved_doc.get('setup_link', final_url)}`",
             parse_mode="Markdown",
             reply_markup=get_unified_loader_manager_keyboard(),
         )
@@ -2645,7 +2728,7 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_single_key":
         duration = state["duration"]
-        platform = state.get("platform", "android")
+        platform = normalize_storage_platform(state.get("platform", "android"))
         as_prefix = f"{feat_emoji('add_single')} " if feat_emoji("add_single") else ""
         try:
             new_id = get_next_id("keys")
@@ -2666,7 +2749,7 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_bulk_keys":
         duration = state["duration"]
-        platform = state.get("platform", "android")
+        platform = normalize_storage_platform(state.get("platform", "android"))
         ab_prefix = f"{feat_emoji('add_bulk')} " if feat_emoji("add_bulk") else ""
         lines = [line.strip() for line in text.split("\n") if line.strip()]
         if not lines:
@@ -2729,9 +2812,9 @@ def handle_admin_duration_inline(call):
         bot.answer_callback_query(call.id)
         return
     bot.answer_callback_query(call.id)
-    parts = call.data.split("_")
-    platform = parts[1]
-    duration = "_".join(parts[2:]).replace("_", " ")
+    rest = call.data.replace("admindur_", "", 1)
+    platform = "android" if rest.startswith("android_") else ("aurix_ios" if rest.startswith("aurix_ios_") else "win_ios")
+    duration = rest[len(platform) + 1:].replace("_", " ")
     df = dur_feat(duration)
     d_head = join_emoji_label(df.get("emoji"), df.get("label"))
 
@@ -2739,7 +2822,7 @@ def handle_admin_duration_inline(call):
     ak_prefix = f"{feat_emoji('add_key')} " if feat_emoji("add_key") else ""
     send_formatted_with_custom_emojis(
         call.message.chat.id,
-        f"{ak_prefix}*{format_first_cap(platform)} • {d_head}*",
+        f"{ak_prefix}*{format_first_cap(platform.replace('_', ' '))} • {d_head}*",
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
         reply_markup=get_key_method_reply_keyboard(),
@@ -2751,9 +2834,9 @@ def handle_admin_stock_inline(call):
         bot.answer_callback_query(call.id)
         return
     bot.answer_callback_query(call.id)
-    parts = call.data.split("_")
-    platform = parts[1]
-    dur = "_".join(parts[2:]).replace("_", " ")
+    rest = call.data.replace("admstock_", "", 1)
+    platform = "android" if rest.startswith("android_") else ("aurix_ios" if rest.startswith("aurix_ios_") else "win_ios")
+    dur = rest[len(platform) + 1:].replace("_", " ")
     df = dur_feat(dur)
     d_head = join_emoji_label(df.get("emoji"), df.get("label"))
 
@@ -2771,7 +2854,7 @@ def handle_admin_stock_inline(call):
     for i in range(0, total_count, chunk_size):
         chunk = keys_text_list[i:i + chunk_size]
         chunk_str = "\n".join(chunk)
-        msg_content = f"{feat_text('stock_mgr')} ({format_first_cap(platform)} • {d_head}) — `{total_count}`\n\n{chunk_str}".strip()
+        msg_content = f"{feat_text('stock_mgr')} ({format_first_cap(platform.replace('_', ' '))} • {d_head}) — `{total_count}`\n\n{chunk_str}".strip()
         send_formatted_with_custom_emojis(
             call.message.chat.id,
             msg_content,
@@ -2801,11 +2884,20 @@ def handle_main_reply_menu(message):
     action = find_feature_key_by_button_text(message.text)
 
     if action == "purchase":
-        user_states[user_id] = {"type": "purchase_platform"}
+        user_states[user_id] = {"type": "purchase_product"}
+        p_lines = [f"{feat_text('purchase')} — {BRAND_NAME}\nChoose a product below:".strip()]
+        extra_b = []
+        for pk in ["nice_nexa", "voltage", "aurix_ios", "win_ios"]:
+            pf = product_feat(pk)
+            if pf.get("emoji") and pf.get("custom_emoji_id"):
+                extra_b.append((pf["emoji"], pf["custom_emoji_id"]))
+            cnt = get_unused_stock_count(pk)
+            p_lines.append(f"• {join_emoji_label(pf.get('emoji'), pf.get('label'))} — {cnt} keys")
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_text('purchase')} — Products\nChoose a platform below:".strip(),
-            reply_markup=get_purchase_platform_keyboard(),
+            "\n".join(p_lines),
+            emoji_bindings=extra_b,
+            reply_markup=get_direct_products_keyboard(),
             parse_mode="Markdown",
         )
         return
@@ -2832,7 +2924,7 @@ def handle_main_reply_menu(message):
         ak_prefix = f"{feat_emoji('add_key')} " if feat_emoji("add_key") else ""
         for key in valid_keys:
             key_id = key["id"]
-            platform = format_first_cap(key.get("platform", "android"))
+            platform = format_first_cap(key.get("platform", "android").replace("_", " "))
             duration = key["duration"]
             df = dur_feat(duration)
             d_head = join_emoji_label(df.get("emoji"), df.get("label"))
@@ -2868,11 +2960,17 @@ def handle_main_reply_menu(message):
         return
 
     if action == "setup":
-        user_states[user_id] = {"type": "setup_platform"}
+        user_states[user_id] = {"type": "setup_product"}
+        extra_b = []
+        for pk in ["nice_nexa", "voltage", "aurix_ios", "win_ios"]:
+            pf = product_feat(pk)
+            if pf.get("emoji") and pf.get("custom_emoji_id"):
+                extra_b.append((pf["emoji"], pf["custom_emoji_id"]))
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"*{feat_text('setup')}*",
-            reply_markup=get_setup_platform_keyboard(),
+            f"*{feat_text('setup')}*\nअपना product चुनें, उसी का setup link मिलेगा:",
+            emoji_bindings=extra_b,
+            reply_markup=get_setup_products_keyboard(),
             parse_mode="Markdown",
         )
         return
@@ -2886,60 +2984,10 @@ def handle_main_reply_menu(message):
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"{feat_text('support')}\nContact: @{OWNER_USERNAME}".strip(),
-            reply_markup=get_support_reply_keyboard(),
             parse_mode="Markdown",
+            reply_markup=get_support_reply_keyboard(),
         )
         return
-
-# ============================================================
-# IOS PLANS CALLBACK
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data.startswith("ios_plan_"))
-def handle_ios_plan_selection(call):
-    if is_blocked(call.from_user.id):
-        bot.answer_callback_query(call.id)
-        return
-    loader_key = call.data.replace("ios_plan_", "")
-    ios_map = get_ios_loader_plans_map()
-    if loader_key not in ios_map:
-        bot.answer_callback_query(call.id)
-        return
-
-    bot.answer_callback_query(call.id)
-    loader_title, plans = ios_map[loader_key]
-    lf = ios_loader_feat(loader_key)
-    extra_bindings = []
-    if lf.get("emoji") and lf.get("custom_emoji_id"):
-        extra_bindings.append((lf["emoji"], lf["custom_emoji_id"]))
-    for emo, ceid in build_all_plan_emoji_bindings([dur for _, dur, _ in plans]):
-        if (emo, ceid) not in extra_bindings:
-            extra_bindings.append((emo, ceid))
-
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    for _, duration, amount in plans:
-        df = dur_feat(duration)
-        stock_count = keys_collection.count_documents(
-            {"platform": "ios", "duration": duration, "status": "unused"}
-        )
-        stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
-        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
-        btn_text = f"{format_first_cap(loader_title)} • {d_head} - ₹{amount} ({stock_tag})".strip()
-        cb_dur = duration.replace(" ", "_")
-        markup.add(
-            types.InlineKeyboardButton(
-                btn_text,
-                callback_data=f"plan_ios_{loader_key}_{cb_dur}_{amount}",
-            )
-        )
-    l_head = join_emoji_label(lf.get("emoji"), format_first_cap(loader_title))
-    p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
-    send_formatted_with_custom_emojis(
-        call.message.chat.id,
-        f"{l_head}\n{p_prefix}Select a duration / plan:".strip(),
-        emoji_bindings=extra_bindings,
-        reply_markup=markup,
-        parse_mode="Markdown",
-    )
 
 # ============================================================
 # SUPPORT CHAT MESSAGE HANDLER
@@ -3014,35 +3062,34 @@ def handle_plan(call):
         return
 
     bot.answer_callback_query(call.id)
-    parts = call.data.split("_")
-    platform = parts[1]
-    amount = int(parts[-1])
+    rest = call.data.replace("plan_", "", 1)
+    amount = int(rest.rsplit("_", 1)[1])
+    head_part = rest.rsplit("_", 1)[0]
 
-    if platform == "ios" and len(parts) >= 5 and parts[2] in ["win", "aurix"]:
-        lkey = f"{parts[2]}_ios"
-        lf = ios_loader_feat(lkey)
-        duration = "_".join(parts[4:-1]).replace("_", " ")
-        df = dur_feat(duration)
-        l_head = join_emoji_label(lf.get("emoji"), lf.get("label"))
-        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
-        plan_display = f"{l_head} • {d_head}".strip(" •")
-        qr_panel_title = f"{lf.get('label') or lkey.replace('_', ' ')} - {df.get('label') or duration}".strip(" -")
+    prod_key = "nice_nexa"
+    for candidate in ["nice_nexa", "voltage", "aurix_ios", "win_ios", "android", "ios"]:
+        if head_part.startswith(candidate + "_"):
+            prod_key = candidate
+            duration = head_part[len(candidate) + 1:].replace("_", " ")
+            break
     else:
-        duration = "_".join(parts[2:-1]).replace("_", " ")
-        df = dur_feat(duration)
-        plan_display = join_emoji_label(df.get("emoji"), df.get("label"))
-        plat_lbl = feat_label(platform) or platform
-        dur_lbl = df.get("label") or duration
-        qr_panel_title = f"{plat_lbl} - {dur_lbl}".strip(" -")
+        parts = head_part.split("_")
+        prod_key = parts[0]
+        duration = "_".join(parts[1:]).replace("_", " ")
 
-    unused_cnt = keys_collection.count_documents(
-        {"platform": platform, "duration": duration, "status": "unused"}
-    )
+    pf = product_feat(prod_key)
+    df = dur_feat(duration)
+    p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
+    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+    plan_display = f"{p_head} • {d_head}".strip(" •")
+    qr_panel_title = f"{pf.get('label') or prod_key} - {df.get('label') or duration}".strip(" -")
+
+    unused_cnt = get_unused_stock_count(prod_key, duration)
     if unused_cnt <= 0:
         oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"{oc_prefix}*Out Of Stock* ({format_first_cap(platform)} • {df['label']})",
+            f"{oc_prefix}*Out Of Stock* ({p_head} • {df['label']})",
             parse_mode="Markdown",
         )
         return
@@ -3073,7 +3120,7 @@ def handle_plan(call):
         "id": order_id,
         "gateway_order_id": gateway_order_id,
         "user_id": user_id,
-        "platform": platform,
+        "platform": prod_key,
         "duration": duration,
         "plan_display": plan_display,
         "amount": amount,
@@ -3084,10 +3131,12 @@ def handle_plan(call):
 
     caption_text, qr_bindings, qr_custom_ents = build_qr_caption(
         payable_amount,
-        platform,
+        pf.get("label") or prod_key,
         plan_display,
         upi_vpa=gw_upi_id,
     )
+    if pf.get("emoji") and pf.get("custom_emoji_id"):
+        qr_bindings.append((pf["emoji"], pf["custom_emoji_id"]))
 
     sent_msg = None
     try:
@@ -3120,7 +3169,7 @@ def handle_plan(call):
         "type": "plan",
         "order_id": order_id,
         "gateway_order_id": gateway_order_id,
-        "platform": platform,
+        "platform": prod_key,
         "duration": duration,
         "plan_display": plan_display,
         "amount": amount,
@@ -3187,7 +3236,7 @@ def admin_approval_callback(call):
         bot.answer_callback_query(call.id)
         return
     user_id = row["user_id"]
-    platform = row.get("platform", "android")
+    platform = row.get("platform", "nice_nexa")
     duration = row["duration"]
     plan_display = row.get("plan_display", duration)
     status = row["status"]
@@ -3203,10 +3252,7 @@ def admin_approval_callback(call):
         u_uname = "NO USERNAME"
 
     if action == "yes":
-        key_row = keys_collection.find_one(
-            {"platform": platform, "duration": duration, "status": "unused"},
-            {"id": 1, "license_key": 1},
-        )
+        key_row = find_unused_key_doc(platform, duration)
         if not key_row:
             bot.answer_callback_query(call.id)
             return
@@ -3239,25 +3285,32 @@ def admin_approval_callback(call):
             key_markup = types.InlineKeyboardMarkup(row_width=1)
             key_markup.add(build_copy_key_button(license_key))
 
+            pf = product_feat(platform)
+            p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
+            extra_b = build_duration_emoji_bindings(duration)
+            if pf.get("emoji") and pf.get("custom_emoji_id"):
+                extra_b.append((pf["emoji"], pf["custom_emoji_id"]))
+
             send_formatted_with_custom_emojis(
                 user_id,
                 f"{mk_prefix}*Payment Approved*\n"
-                f"├ *Platform:* *{format_first_cap(platform)}*\n"
+                f"├ *Product:* *{p_head}*\n"
                 f"├ *Plan:* *{plan_display}*\n"
                 f"└ *Key:* `{license_key}`\n\n"
                 f"{feat_text('contact_owner')} @{OWNER_USERNAME}".strip(),
-                emoji_bindings=build_duration_emoji_bindings(duration),
+                emoji_bindings=extra_b,
                 parse_mode="Markdown",
                 reply_markup=key_markup,
             )
 
             setup_url = get_setup_link(platform)
             setup_markup = types.InlineKeyboardMarkup(row_width=1)
-            setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link".strip(), url=setup_url))
+            setup_markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=setup_url))
 
             send_formatted_with_custom_emojis(
                 user_id,
-                f"{feat_text('setup')}\n{setup_url}".strip(),
+                f"{feat_text('setup')} — {p_head}\n{setup_url}".strip(),
+                emoji_bindings=extra_b,
                 parse_mode="Markdown",
                 reply_markup=setup_markup,
             )
