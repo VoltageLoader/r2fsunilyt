@@ -500,32 +500,6 @@ def feat_text(key, user_name=None):
     rendered, _ = _render_feature_raw(key, user_name=user_name)
     return rendered
 
-def feat_plain_button_text(key, user_name=None):
-    f = feat_cfg(key)
-    raw_lbl = f.get("label", "")
-    if user_name is not None:
-        raw_lbl = raw_lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
-    for tok_item in (f.get("token_map") or []):
-        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
-            raw_lbl = raw_lbl.replace(tok_item[0], tok_item[1])
-    raw_lbl = re.sub(r"__CE_\d+_[^_]+__", "", raw_lbl).strip()
-    emo = (f.get("emoji") or "").strip()
-    if emo and not raw_lbl.startswith(emo):
-        return f"{emo} {raw_lbl}".strip()
-    return raw_lbl.strip()
-
-def feat_emoji(key):
-    return (feat_cfg(key).get("emoji") or "").strip()
-
-def feat_label(key, user_name=None):
-    lbl = feat_cfg(key).get("label", "")
-    if user_name is not None:
-        lbl = lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
-    for tok_item in (feat_cfg(key).get("token_map") or []):
-        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
-            lbl = lbl.replace(tok_item[0], tok_item[1])
-    return re.sub(r"__CE_\d+_[^_]+__", "", lbl).strip()
-
 def feat_custom_id(key):
     ceid = feat_cfg(key).get("custom_emoji_id")
     if ceid:
@@ -535,6 +509,56 @@ def feat_custom_id(key):
         if isinstance(item, (list, tuple)) and len(item) >= 3 and item[2]:
             return str(item[2]).strip()
     return None
+
+def feat_plain_button_text(key, user_name=None):
+    """
+    Returns clean button text WITHOUT any default/fallback emoji characters
+    when a custom/premium emoji ID is set (prevents double/triple emoji bug).
+    """
+    f = feat_cfg(key)
+    raw_lbl = f.get("label", "")
+    if user_name is not None:
+        raw_lbl = raw_lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
+
+    has_ceid = bool(feat_custom_id(key))
+    for tok_item in (f.get("token_map") or []):
+        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
+            raw_lbl = raw_lbl.replace(tok_item[0], "" if has_ceid else tok_item[1])
+
+    raw_lbl = re.sub(r"__CE_\d+_[^_]+__", "", raw_lbl).strip()
+    emo = (f.get("emoji") or "").strip()
+
+    if has_ceid:
+        if emo and raw_lbl.startswith(emo):
+            raw_lbl = raw_lbl[len(emo):].strip()
+        return raw_lbl.strip()
+
+    if emo and not raw_lbl.startswith(emo):
+        return f"{emo} {raw_lbl}".strip()
+    return raw_lbl.strip()
+
+def feat_emoji(key):
+    return (feat_cfg(key).get("emoji") or "").strip()
+
+def feat_label(key, user_name=None):
+    """
+    Returns clean label WITHOUT custom emoji fallback characters if custom_emoji_id exists.
+    """
+    f = feat_cfg(key)
+    lbl = f.get("label", "")
+    if user_name is not None:
+        lbl = lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
+
+    has_ceid = bool(feat_custom_id(key))
+    for tok_item in (f.get("token_map") or []):
+        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
+            lbl = lbl.replace(tok_item[0], "" if has_ceid else tok_item[1])
+
+    lbl = re.sub(r"__CE_\d+_[^_]+__", "", lbl).strip()
+    emo = (f.get("emoji") or "").strip()
+    if has_ceid and emo and lbl.startswith(emo):
+        lbl = lbl[len(emo):].strip()
+    return lbl.strip()
 
 def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra_feat_keys=None):
     btn_kwargs = {"text": text}
@@ -1393,6 +1417,8 @@ def build_all_plan_emoji_bindings(durations_list=None):
     return bindings
 
 def format_inline_plan_prefix(df):
+    if df.get("custom_emoji_id"):
+        return ""
     emo = (df.get("emoji") or "").strip()
     return f"{emo} " if emo else ""
 
@@ -1444,7 +1470,7 @@ def send_ios_loaders_inline(chat_id):
             for _, dur, _ in plans
         )
         stock_tag = f"Stock: {total_stock}" if total_stock > 0 else "Out Of Stock"
-        prefix = f"{lf['emoji']} " if lf.get("emoji") else ""
+        prefix = format_inline_plan_prefix(lf)
         l_lbl = feat_label(loader_key) or loader_name
         markup.add(
             build_inline_button(
@@ -1768,7 +1794,7 @@ def handle_generate_key_callback(call):
             df = dur_feat(d)
             df_key = DURATION_FEATURE_KEYS.get(d)
             cb_d = d.replace(" ", "_")
-            pref = f"{df['emoji']} " if df.get("emoji") else ""
+            pref = format_inline_plan_prefix(df)
             d_lbl = feat_label(df_key, d) if df_key else df["label"]
             markup.add(
                 build_inline_button(
@@ -2415,7 +2441,7 @@ def handle_admin_state_input(message):
                 for d in get_android_durations():
                     df = dur_feat(d)
                     df_key = DURATION_FEATURE_KEYS.get(d)
-                    pref = f"{df['emoji']} " if df.get("emoji") else ""
+                    pref = format_inline_plan_prefix(df)
                     markup.add(build_inline_button(f"{pref}{df['label']}", callback_data=f"admindur_android_{d.replace(' ', '_')}", feat_key=df_key))
                 send_formatted_with_custom_emojis(message.chat.id, feat_text("add_key"), parse_mode="Markdown", reply_markup=markup)
             elif sub_action == "delete_key":
@@ -2427,7 +2453,7 @@ def handle_admin_state_input(message):
                 for d in get_android_durations():
                     df = dur_feat(d)
                     df_key = DURATION_FEATURE_KEYS.get(d)
-                    pref = f"{df['emoji']} " if df.get("emoji") else ""
+                    pref = format_inline_plan_prefix(df)
                     markup.add(build_inline_button(f"{pref}{df['label']}", callback_data=f"admstock_android_{d.replace(' ', '_')}", feat_key=df_key))
                 send_formatted_with_custom_emojis(message.chat.id, feat_text("stock_mgr"), parse_mode="Markdown", reply_markup=markup)
             return
@@ -2448,7 +2474,7 @@ def handle_admin_state_input(message):
                 for d in get_ios_durations():
                     df = dur_feat(d)
                     df_key = DURATION_FEATURE_KEYS.get(d)
-                    pref = f"{df['emoji']} " if df.get("emoji") else ""
+                    pref = format_inline_plan_prefix(df)
                     markup.add(build_inline_button(f"{pref}{df['label']}", callback_data=f"admindur_ios_{d.replace(' ', '_')}", feat_key=df_key))
                 send_formatted_with_custom_emojis(message.chat.id, feat_text("add_key"), parse_mode="Markdown", reply_markup=markup)
             elif sub_action == "delete_key":
@@ -2460,7 +2486,7 @@ def handle_admin_state_input(message):
                 for d in get_ios_durations():
                     df = dur_feat(d)
                     df_key = DURATION_FEATURE_KEYS.get(d)
-                    pref = f"{df['emoji']} " if df.get("emoji") else ""
+                    pref = format_inline_plan_prefix(df)
                     markup.add(build_inline_button(f"{pref}{df['label']}", callback_data=f"admstock_ios_{d.replace(' ', '_')}", feat_key=df_key))
                 send_formatted_with_custom_emojis(message.chat.id, feat_text("stock_mgr"), parse_mode="Markdown", reply_markup=markup)
             return
@@ -2521,7 +2547,7 @@ def handle_admin_state_input(message):
         all_durs = list(dict.fromkeys(get_android_durations() + get_ios_durations() + list(DURATION_FEATURE_KEYS.keys())))
         for d in all_durs:
             df = dur_feat(d)
-            pref = f"{df['emoji']} " if df.get("emoji") else ""
+            pref = format_inline_plan_prefix(df)
             if text.lower() in [f"{pref}{df['label']}".strip().lower(), d.lower(), df["label"].lower()]:
                 matched_dur = d
                 break
@@ -2699,7 +2725,7 @@ def handle_admin_duration_inline(call):
     df = dur_feat(duration)
 
     user_states[ADMIN_ID] = {"type": "waiting_key_method", "platform": platform, "duration": duration}
-    pref = f"{df['emoji']} " if df.get("emoji") else ""
+    pref = format_inline_plan_prefix(df)
     send_formatted_with_custom_emojis(
         call.message.chat.id,
         f"{feat_text('add_key')}\n{pref}{df['label']}",
@@ -2729,7 +2755,7 @@ def handle_admin_stock_inline(call):
 
     toast_ok(call, "toast_stock_loaded")
     keys_text_list = [f"{idx}. `{k_doc['license_key']}`" for idx, k_doc in enumerate(unused_keys, 1)]
-    pref = f"{df['emoji']} " if df.get("emoji") else ""
+    pref = format_inline_plan_prefix(df)
     chunk_size = 30
     for i in range(0, total_count, chunk_size):
         chunk = keys_text_list[i:i + chunk_size]
@@ -2799,7 +2825,7 @@ def handle_main_reply_menu(message):
             license_key = key["license_key"]
             assigned_at = key.get("assigned_at", current_time)
             date_str = time.strftime("%d-%m-%Y %H:%M", time.localtime(assigned_at))
-            pref = f"{df['emoji']} " if df.get("emoji") else ""
+            pref = format_inline_plan_prefix(df)
             markup = types.InlineKeyboardMarkup(row_width=2)
             markup.add(
                 build_copy_key_button(license_key),
@@ -2881,7 +2907,7 @@ def handle_ios_plan_selection(call):
         if (emo, ceid) not in extra_bindings:
             extra_bindings.append((emo, ceid))
 
-    l_pref = f"{lf['emoji']} " if lf.get("emoji") else ""
+    l_pref = format_inline_plan_prefix(lf)
     l_lbl = feat_label(loader_key) or loader_title
 
     markup = types.InlineKeyboardMarkup(row_width=1)
@@ -2994,13 +3020,13 @@ def handle_plan(call):
         lf = ios_loader_feat(lkey)
         duration = "_".join(parts[4:-1]).replace("_", " ")
         df = dur_feat(duration)
-        l_pref = f"{lf['emoji']} " if lf.get("emoji") else ""
-        d_pref = f"{df['emoji']} " if df.get("emoji") else ""
+        l_pref = format_inline_plan_prefix(lf)
+        d_pref = format_inline_plan_prefix(df)
         plan_display = f"{l_pref}{lf['label']} • {d_pref}{df['label']}"
     else:
         duration = "_".join(parts[2:-1]).replace("_", " ")
         df = dur_feat(duration)
-        d_pref = f"{df['emoji']} " if df.get("emoji") else ""
+        d_pref = format_inline_plan_prefix(df)
         plan_display = f"{d_pref}{df['label']}"
 
     unused_cnt = keys_collection.count_documents(
