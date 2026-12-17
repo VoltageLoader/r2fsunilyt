@@ -38,11 +38,14 @@ OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
 DEFAULT_QR_TEXT_TEMPLATE = (
-    "{qr_emoji} Pay ₹{amount}\n"
-    "├ Platform: {platform}\n"
-    "├ Plan: {plan}\n"
-    "└ Upi: {upi_id}\n\n"
-    "{qr_emoji} Send Screenshot (Qr valid for 5 minutes)"
+    "🌟💰🌟 PAYMENT DETAILS\n\n"
+    "💰 AMOUNT: ₹{amount}\n"
+    "⚡ PLATFORM: {platform}\n"
+    "📦 PLAN: {plan}\n"
+    '🏦 UPI ID: "{upi_id}"\n\n'
+    "✅SEND PAYMENT SCREENSHOT HERE FOR VERIFICATION⬇️\n\n"
+    "⏳ QR CODE VALID FOR 5 MINUTES.\n"
+    "⚡ COMPLETE YOUR PAYMENT BEFORE IT EXPIRES.⚡"
 )
 
 DEFAULT_ANDROID_PLANS = [
@@ -129,7 +132,6 @@ DEFAULT_FEATURES = {
     "change_qr": {"label": "Change Upi Qr", "emoji": "🖼️", "custom_emoji_id": None},
     "custom_qr": {"label": "Generate Custom Qr", "emoji": "🎨", "custom_emoji_id": None},
     "edit_qr_text": {"label": "Edit Qr Text", "emoji": "✏️", "custom_emoji_id": None},
-    "edit_qr_emoji": {"label": "Edit Qr Emoji", "emoji": "✨", "custom_emoji_id": None},
     "reset_qr": {"label": "Reset Qr", "emoji": "🔄", "custom_emoji_id": None},
     "add_single": {"label": "Add Single Key", "emoji": "➕", "custom_emoji_id": None},
     "add_bulk": {"label": "Add Bulk Keys", "emoji": "📦", "custom_emoji_id": None},
@@ -148,7 +150,7 @@ RELATED_FEATURE_GROUPS = {
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
     "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
-    "qr": ["change_qr", "custom_qr", "edit_qr_text", "edit_qr_emoji", "reset_qr"],
+    "qr": ["change_qr", "custom_qr", "edit_qr_text", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
 }
 
@@ -444,6 +446,81 @@ def extract_custom_emoji_ids_from_message(message):
             results.append((emo_char or "✦", str(ent.custom_emoji_id)))
     return results
 
+def extract_custom_emoji_tokens_from_message(message):
+    """Extract every custom_emoji occurrence in exact order as (token_str, custom_emoji_id)."""
+    tokens = []
+    text_source = message.text or message.caption or ""
+    ents = list(message.entities or []) + list(message.caption_entities or [])
+    sorted_ents = sorted(
+        [e for e in ents if e.type == "custom_emoji" and e.custom_emoji_id],
+        key=lambda e: e.offset,
+    )
+    utf16_bytes = text_source.encode("utf-16-le")
+    for idx, ent in enumerate(sorted_ents):
+        start_byte = ent.offset * 2
+        end_byte = (ent.offset + ent.length) * 2
+        emo_char = utf16_bytes[start_byte:end_byte].decode("utf-16-le", errors="ignore") or "✦"
+        token_str = f"__CE_{idx}_{ent.custom_emoji_id}__"
+        tokens.append({
+            "index": idx,
+            "emo_char": emo_char,
+            "custom_emoji_id": str(ent.custom_emoji_id),
+            "token": token_str,
+            "offset": ent.offset,
+            "length": ent.length,
+        })
+    return tokens
+
+def build_template_from_message_with_tokens(message):
+    """Convert message text into a template where each custom emoji is stored with its exact custom_emoji_id."""
+    text_source = message.text or message.caption or ""
+    tokens = extract_custom_emoji_tokens_from_message(message)
+    if not tokens:
+        return text_source, []
+
+    utf16_bytes = text_source.encode("utf-16-le")
+    pieces = []
+    last_byte = 0
+    for tk in tokens:
+        s_byte = tk["offset"] * 2
+        e_byte = (tk["offset"] + tk["length"]) * 2
+        if s_byte >= last_byte and e_byte <= len(utf16_bytes):
+            pieces.append(utf16_bytes[last_byte:s_byte].decode("utf-16-le", errors="ignore"))
+            pieces.append(tk["token"])
+            last_byte = e_byte
+    if last_byte < len(utf16_bytes):
+        pieces.append(utf16_bytes[last_byte:].decode("utf-16-le", errors="ignore"))
+
+    template_with_tokens = "".join(pieces)
+    token_map = [(tk["token"], tk["emo_char"], tk["custom_emoji_id"]) for tk in tokens]
+    return template_with_tokens, token_map
+
+def render_template_and_entities(template_str, token_map=None, context_vars=None):
+    """Render template with context variables and custom emoji tokens into (plain_text, entities_list)."""
+    rendered = template_str or ""
+    if context_vars:
+        for k, v in context_vars.items():
+            rendered = rendered.replace(f"{{{k}}}", str(v))
+
+    entities = []
+    for tok_item in (token_map or []):
+        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 3:
+            tok_str, emo_char, ceid = tok_item[0], tok_item[1], str(tok_item[2])
+            while tok_str in rendered:
+                idx_char = rendered.find(tok_str)
+                prefix_units = len(rendered[:idx_char].encode("utf-16-le")) // 2
+                emo_units = len(emo_char.encode("utf-16-le")) // 2
+                rendered = rendered[:idx_char] + emo_char + rendered[idx_char + len(tok_str):]
+                entities.append(
+                    types.MessageEntity(
+                        type="custom_emoji",
+                        offset=prefix_units,
+                        length=emo_units,
+                        custom_emoji_id=ceid,
+                    )
+                )
+    return rendered, entities
+
 def collect_all_feature_bindings(extra_bindings=None):
     bindings = []
     seen = set()
@@ -501,11 +578,12 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, reply_
         reply_markup=reply_markup,
     )
 
-def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, reply_markup=None):
+def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None):
     all_bindings = collect_all_feature_bindings(emoji_bindings)
-    if all_bindings and caption:
-        clean_caption = caption.replace("*", "").replace("`", "")
-        rebuilt_entities = []
+    clean_caption = (caption or "").replace("*", "").replace("`", "")
+    rebuilt_entities = list(extra_entities or [])
+
+    if all_bindings and clean_caption:
         utf16_clean = clean_caption.encode("utf-16-le")
         for emo_str, ceid in all_bindings:
             if not emo_str or not ceid:
@@ -528,11 +606,12 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
                     )
                 search_pos_bytes = idx + len(emo_utf16)
 
+    if rebuilt_entities:
         return bot.send_photo(
             chat_id=chat_id,
             photo=photo,
             caption=clean_caption,
-            caption_entities=rebuilt_entities if rebuilt_entities else None,
+            caption_entities=rebuilt_entities,
             reply_markup=reply_markup,
         )
 
@@ -544,95 +623,60 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
     )
 
 # ============================================================
-# CUSTOM QR EMOJI & QR TEXT CONFIG HELPERS
+# CUSTOM QR TEXT + MULTIPLE PREMIUM EMOJIS CONFIG HELPERS
 # ============================================================
 def get_qr_config():
-    qr_feat = feat_cfg("qr")
     cfg = {
-        "emoji": qr_feat.get("emoji") or "⚡",
-        "custom_emoji_id": qr_feat.get("custom_emoji_id"),
         "text_template": DEFAULT_QR_TEXT_TEMPLATE,
+        "token_map": [],
     }
     try:
         doc = loaders_collection.find_one({"loader_key": "qr_custom_config"})
         if doc:
-            if isinstance(doc.get("emoji"), str) and doc["emoji"].strip():
-                cfg["emoji"] = doc["emoji"].strip()
-            if "custom_emoji_id" in doc:
-                cid = str(doc["custom_emoji_id"]).strip() if doc.get("custom_emoji_id") else None
-                cfg["custom_emoji_id"] = cid if cid else None
             if isinstance(doc.get("text_template"), str) and doc["text_template"].strip():
                 cfg["text_template"] = doc["text_template"]
+            if isinstance(doc.get("token_map"), list):
+                cfg["token_map"] = doc["token_map"]
     except Exception:
         pass
     return cfg
 
-def set_qr_emoji_config(emoji_char=None, custom_emoji_id=None, clear_ceid=False):
-    current = get_qr_config()
-    new_emo = emoji_char.strip() if (emoji_char and emoji_char.strip()) else current["emoji"]
-    if clear_ceid:
-        new_ceid = None
-    elif custom_emoji_id is not None:
-        cleaned = str(custom_emoji_id).strip()
-        new_ceid = cleaned if cleaned else None
-    else:
-        new_ceid = current["custom_emoji_id"]
-
+def set_qr_text_and_emojis(template_str, token_map=None):
     loaders_collection.update_one(
         {"loader_key": "qr_custom_config"},
         {
             "$set": {
-                "emoji": new_emo,
-                "custom_emoji_id": new_ceid,
+                "text_template": template_str,
+                "token_map": token_map or [],
             }
         },
-        upsert=True,
-    )
-    update_feature_config(
-        "qr",
-        emoji=new_emo,
-        custom_emoji_id=new_ceid,
-        clear_custom_emoji=clear_ceid,
-    )
-
-def set_qr_text_template(template_str):
-    loaders_collection.update_one(
-        {"loader_key": "qr_custom_config"},
-        {"$set": {"text_template": template_str}},
         upsert=True,
     )
 
 def reset_qr_customization():
     loaders_collection.delete_one({"loader_key": "qr_custom_config"})
     loaders_collection.delete_one({"loader_key": "static_upi_qr"})
-    update_feature_config("qr", emoji="⚡", clear_custom_emoji=True)
 
 def build_qr_caption(amount, platform, plan_display):
     qcfg = get_qr_config()
-    q_emo = qcfg["emoji"]
-    tmpl = qcfg["text_template"]
-    try:
-        rendered = tmpl.format(
-            qr_emoji=q_emo,
-            amount=amount,
-            platform=format_first_cap(platform),
-            plan=plan_display,
-            upi_id=UPI_ID,
-            upi_name=UPI_NAME,
-            owner=OWNER_USERNAME,
-        )
-    except Exception:
-        rendered = (
-            f"{q_emo} Pay ₹{amount}\n"
-            f"├ Platform: {format_first_cap(platform)}\n"
-            f"├ Plan: {plan_display}\n"
-            f"└ Upi: {UPI_ID}\n\n"
-            f"{q_emo} Send Screenshot (Qr valid for 5 minutes)"
-        )
+    ctx = {
+        "amount": amount,
+        "platform": format_first_cap(platform),
+        "plan": plan_display,
+        "upi_id": UPI_ID,
+        "upi_name": UPI_NAME,
+        "owner": OWNER_USERNAME,
+    }
+    rendered, custom_ents = render_template_and_entities(
+        qcfg["text_template"],
+        token_map=qcfg.get("token_map") or [],
+        context_vars=ctx,
+    )
     bindings = []
-    if qcfg.get("custom_emoji_id"):
-        bindings.append((q_emo, qcfg["custom_emoji_id"]))
-    return rendered, bindings
+    for item in (qcfg.get("token_map") or []):
+        if isinstance(item, (list, tuple)) and len(item) >= 3:
+            bindings.append((item[1], str(item[2])))
+    return rendered, bindings, custom_ents
 
 def build_copy_key_button(license_key):
     try:
@@ -883,7 +927,7 @@ def get_manager_platform_keyboard():
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "edit_qr_text", "edit_qr_emoji", "reset_qr", "back"])
+    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "edit_qr_text", "reset_qr", "back"])
     return markup
 
 def get_delete_options_reply_keyboard():
@@ -1124,7 +1168,7 @@ def handle_platform_back(message):
         state = user_states[user_id]
         st_type = state.get("type")
 
-        if st_type in ["waiting_upi_qr_photo", "waiting_custom_qr_amount", "waiting_qr_text_input", "waiting_qr_emoji_input"]:
+        if st_type in ["waiting_upi_qr_photo", "waiting_custom_qr_amount", "waiting_qr_text_input"]:
             user_states[ADMIN_ID] = {"type": "qr_manager"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
@@ -1368,13 +1412,12 @@ def super_admin_panel(message):
 def sa_qr_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "qr_manager"}
     qcfg = get_qr_config()
-    ce_txt = f"`{qcfg['custom_emoji_id']}`" if qcfg.get("custom_emoji_id") else "`None`"
+    ce_count = len(qcfg.get("token_map") or [])
+    preview_txt, preview_binds, preview_ents = build_qr_caption(35, "android", "💵 5 Hour")
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"*{feat_text('qr')}*\n"
-        f"├ Emoji: {qcfg['emoji']} (Id: {ce_txt})\n"
-        f"└ Custom Text:\n`{qcfg['text_template']}`",
-        emoji_bindings=[(qcfg["emoji"], qcfg["custom_emoji_id"])] if qcfg.get("custom_emoji_id") else None,
+        f"*{feat_text('qr')}* (Premium Emojis Saved: `{ce_count}`)\n\n*Current QR Preview:*\n{preview_txt}",
+        emoji_bindings=preview_binds,
         parse_mode="Markdown",
         reply_markup=get_qr_manager_reply_keyboard(),
     )
@@ -1791,21 +1834,9 @@ def handle_admin_state_input(message):
             send_formatted_with_custom_emojis(
                 message.chat.id,
                 f"*{feat_text('edit_qr_text')}*\n"
-                f"नया QR Text भेजें। आप ये placeholders भी इस्तेमाल कर सकते हैं:\n"
-                f"`{{qr_emoji}}`, `{{amount}}`, `{{platform}}`, `{{plan}}`, `{{upi_id}}`, `{{upi_name}}`\n\n"
-                f"*Current Text:*\n`{qcfg['text_template']}`",
-                parse_mode="Markdown",
-                reply_markup=get_back_reply_keyboard(),
-            )
-        elif qr_act == "edit_qr_emoji":
-            qcfg = get_qr_config()
-            user_states[ADMIN_ID] = {"type": "waiting_qr_emoji_input"}
-            send_formatted_with_custom_emojis(
-                message.chat.id,
-                f"*{feat_text('edit_qr_emoji')}*\n"
-                f"QR caption के लिए **Premium Emoji**, normal emoji, या Emoji ID भेजें:\n"
-                f"Current: {qcfg['emoji']} (`{qcfg.get('custom_emoji_id') or 'None'}`)",
-                emoji_bindings=[(qcfg["emoji"], qcfg["custom_emoji_id"])] if qcfg.get("custom_emoji_id") else None,
+                f"जो भी text और जितनी भी **Premium Emojis** लिखकर भेजेंगे, वैसा का वैसा पूरा सेव हो जाएगा!\n"
+                f"(Optional placeholders: `{{amount}}`, `{{platform}}`, `{{plan}}`, `{{upi_id}}`, `{{upi_name}}`)\n\n"
+                f"*Current Saved Template:*\n`{qcfg['text_template']}`",
                 parse_mode="Markdown",
                 reply_markup=get_back_reply_keyboard(),
             )
@@ -1813,78 +1844,30 @@ def handle_admin_state_input(message):
             reset_qr_customization()
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"*{feat_text('reset_qr')} Done (QR Photo, Text & Emoji Reset)*",
+                f"*{feat_text('reset_qr')} Done (QR Photo, Text & Premium Emojis Reset)*",
                 parse_mode="Markdown",
                 reply_markup=get_qr_manager_reply_keyboard(),
             )
         return
 
     if action_type == "waiting_qr_text_input":
-        if not text:
+        if not text and not extract_custom_emoji_tokens_from_message(message):
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{feat_emoji('edit_qr_text')} *कृपया QR के लिए Text भेजें*",
+                f"{feat_emoji('edit_qr_text')} *कृपया QR के लिए Text / Premium Emoji भेजें*",
                 parse_mode="Markdown",
                 reply_markup=get_back_reply_keyboard(),
             )
             return
-        extracted = extract_custom_emoji_ids_from_message(message)
-        if extracted:
-            emo_char, ceid = extracted[0]
-            set_qr_emoji_config(emoji_char=emo_char, custom_emoji_id=ceid)
-        set_qr_text_template(text)
+        tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
+        set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        preview_txt, preview_binds = build_qr_caption(100, "android", "1 Day")
+        preview_txt, preview_binds, preview_ents = build_qr_caption(35, "android", "💵 5 Hour")
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('edit_qr_text')} *QR Text Saved! Preview:*\n\n{preview_txt}",
+            f"{feat_emoji('edit_qr_text')} Saved (`{len(token_map)}` Premium Emojis)\n\n{preview_txt}",
             emoji_bindings=preview_binds,
-            parse_mode="Markdown",
             reply_markup=get_qr_manager_reply_keyboard(),
-        )
-        return
-
-    if action_type == "waiting_qr_emoji_input":
-        extracted = extract_custom_emoji_ids_from_message(message)
-        if extracted:
-            emo_char, ceid = extracted[0]
-            set_qr_emoji_config(emoji_char=emo_char, custom_emoji_id=ceid)
-            user_states[ADMIN_ID] = {"type": "qr_manager"}
-            send_formatted_with_custom_emojis(
-                message.chat.id,
-                f"{emo_char} *QR Custom Emoji Saved!*\nEmoji: {emo_char} | Id: `{ceid}`",
-                emoji_bindings=[(emo_char, ceid)],
-                reply_markup=get_qr_manager_reply_keyboard(),
-            )
-            return
-
-        if text.isdigit():
-            qcfg = get_qr_config()
-            set_qr_emoji_config(emoji_char=qcfg["emoji"], custom_emoji_id=text)
-            user_states[ADMIN_ID] = {"type": "qr_manager"}
-            send_formatted_with_custom_emojis(
-                message.chat.id,
-                f"{qcfg['emoji']} *QR Custom Emoji Id Saved:* `{text}`",
-                emoji_bindings=[(qcfg["emoji"], text)],
-                reply_markup=get_qr_manager_reply_keyboard(),
-            )
-            return
-
-        if text:
-            set_qr_emoji_config(emoji_char=text, custom_emoji_id=None, clear_ceid=True)
-            user_states[ADMIN_ID] = {"type": "qr_manager"}
-            send_formatted_with_custom_emojis(
-                message.chat.id,
-                f"{text} *QR Emoji Updated To:* {text}",
-                reply_markup=get_qr_manager_reply_keyboard(),
-            )
-            return
-
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            f"{feat_emoji('edit_qr_emoji')} *कृपया Premium Emoji या Emoji भेजें*",
-            parse_mode="Markdown",
-            reply_markup=get_back_reply_keyboard(),
         )
         return
 
@@ -2104,12 +2087,13 @@ def handle_admin_state_input(message):
             unique_tr = f"R2FCUST{int(time.time())}"
             upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
             qr_payload = build_qr_payload(upi_url, f"custom_{amount}")
-            cap_txt, cap_binds = build_qr_caption(amount, "custom", f"Custom ₹{amount}")
+            cap_txt, cap_binds, cap_ents = build_qr_caption(amount, "custom", f"Custom ₹{amount}")
             send_photo_with_custom_emojis(
                 message.chat.id,
                 photo=qr_payload,
                 caption=cap_txt,
                 emoji_bindings=cap_binds,
+                extra_entities=cap_ents,
             )
         except Exception:
             send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('custom_qr')} *Invalid Amount*", parse_mode="Markdown")
@@ -2508,7 +2492,7 @@ def handle_plan(call):
     static_qr_doc = loaders_collection.find_one({"loader_key": "static_upi_qr"})
     unique_tr = f"R2F{order_id}{int(current_time)}"
     upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
-    caption_text, qr_bindings = build_qr_caption(amount, platform, plan_display)
+    caption_text, qr_bindings, qr_custom_ents = build_qr_caption(amount, platform, plan_display)
     sent_msg = None
     try:
         if static_qr_doc and "file_id" in static_qr_doc:
@@ -2517,6 +2501,7 @@ def handle_plan(call):
                 photo=static_qr_doc["file_id"],
                 caption=caption_text,
                 emoji_bindings=qr_bindings,
+                extra_entities=qr_custom_ents,
                 reply_markup=get_payment_reply_keyboard(),
             )
         else:
@@ -2526,6 +2511,7 @@ def handle_plan(call):
                 photo=qr_payload,
                 caption=caption_text,
                 emoji_bindings=qr_bindings,
+                extra_entities=qr_custom_ents,
                 reply_markup=get_payment_reply_keyboard(),
             )
     except Exception as e:
