@@ -421,10 +421,24 @@ def ios_loader_feat(loader_key):
     fkey = IOS_LOADER_FEATURE_KEYS.get(loader_key, "ios")
     return feat_cfg(fkey)
 
+def is_order_cancel_text(text):
+    cleaned = (text or "").strip().lower()
+    if not cleaned:
+        return False
+    if cleaned == "order cancel" or "order cancel" in cleaned:
+        return True
+    cfg = feat_cfg("order_cancel")
+    lbl = format_first_cap(cfg.get("label", "Order Cancel")).lower()
+    emo = (cfg.get("emoji") or "").strip().lower()
+    full_btn = f"{emo} {lbl}".strip()
+    return cleaned in {lbl, full_btn}
+
 def find_feature_key_by_button_text(text):
     cleaned = (text or "").strip()
     if not cleaned:
         return None
+    if is_order_cancel_text(cleaned):
+        return "order_cancel"
     features = get_features()
     for k, cfg in features.items():
         lbl = format_first_cap(cfg["label"])
@@ -447,7 +461,6 @@ def extract_custom_emoji_ids_from_message(message):
     return results
 
 def extract_custom_emoji_tokens_from_message(message):
-    """Extract every custom_emoji occurrence in exact order as (token_str, custom_emoji_id)."""
     tokens = []
     text_source = message.text or message.caption or ""
     ents = list(message.entities or []) + list(message.caption_entities or [])
@@ -472,7 +485,6 @@ def extract_custom_emoji_tokens_from_message(message):
     return tokens
 
 def build_template_from_message_with_tokens(message):
-    """Convert message text into a template where each custom emoji is stored with its exact custom_emoji_id."""
     text_source = message.text or message.caption or ""
     tokens = extract_custom_emoji_tokens_from_message(message)
     if not tokens:
@@ -496,7 +508,6 @@ def build_template_from_message_with_tokens(message):
     return template_with_tokens, token_map
 
 def render_template_and_entities(template_str, token_map=None, context_vars=None):
-    """Render template with context variables and custom emoji tokens into (plain_text, entities_list)."""
     rendered = template_str or ""
     if context_vars:
         for k, v in context_vars.items():
@@ -835,7 +846,7 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
             if st and st.get("order_id") == order_id:
                 if st.get("qr_msg_id"):
                     target_qr_id = st["qr_msg_id"]
-                del user_states[user_id]
+                user_states.pop(user_id, None)
 
             if target_qr_id:
                 try:
@@ -960,6 +971,48 @@ def get_payment_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     add_line_by_line_rows(markup, ["order_cancel"])
     return markup
+
+# ============================================================
+# PRIORITY ORDER CANCEL HANDLER (WORKS IN ANY STATE)
+# ============================================================
+@bot.message_handler(
+    func=lambda message: is_order_cancel_text(message.text),
+    content_types=["text"],
+)
+def handle_cancel_button(message):
+    user_id = message.from_user.id
+    if is_blocked(user_id):
+        return
+
+    state = user_states.pop(user_id, None) or {}
+    qr_msg_id = state.get("qr_msg_id")
+    if qr_msg_id:
+        try:
+            bot.delete_message(message.chat.id, qr_msg_id)
+        except Exception:
+            pass
+
+    order_id = state.get("order_id")
+    if order_id is not None:
+        try:
+            orders_collection.delete_one({"id": order_id, "user_id": user_id})
+        except Exception:
+            try:
+                orders_collection.delete_one({"id": order_id})
+            except Exception:
+                pass
+    else:
+        try:
+            orders_collection.delete_many({"user_id": user_id, "status": {"$in": ["pending", "pending_admin"]}})
+        except Exception:
+            pass
+
+    send_formatted_with_custom_emojis(
+        message.chat.id,
+        f"*{feat_text('order_cancel')}*",
+        parse_mode="Markdown",
+        reply_markup=get_main_menu_keyboard(user_id),
+    )
 
 # ============================================================
 # INLINE PLAN SENDERS & LIVE STOCK / PRICE LIST (WITH PREMIUM EMOJIS)
@@ -1179,18 +1232,18 @@ def handle_platform_back(message):
             return
 
         if st_type in ["waiting_feat_edit_choice", "waiting_feat_new_name", "waiting_feat_new_emoji", "waiting_feat_custom_emoji_id"]:
-            del user_states[ADMIN_ID]
+            user_states.pop(ADMIN_ID, None)
             sa_feature_editor_handler(message)
             return
 
         if st_type in ["waiting_plan_new_price", "waiting_plan_new_duration"]:
             group_key = state.get("group_key", "android")
-            del user_states[ADMIN_ID]
+            user_states.pop(ADMIN_ID, None)
             send_plan_group_panel(message.chat.id, group_key)
             return
 
         if st_type in ["gen_key_menu", "waiting_gen_key_count"]:
-            del user_states[ADMIN_ID]
+            user_states.pop(ADMIN_ID, None)
             send_formatted_with_custom_emojis(
                 message.chat.id,
                 f"*{feat_text('main_menu')}*",
@@ -1221,7 +1274,7 @@ def handle_platform_back(message):
             return
 
         if st_type in ["qr_manager", "loader_manager", "feature_editor", "plan_editor"]:
-            del user_states[ADMIN_ID]
+            user_states.pop(ADMIN_ID, None)
             send_formatted_with_custom_emojis(
                 message.chat.id,
                 f"*{feat_text('super_admin')}*",
@@ -1230,13 +1283,12 @@ def handle_platform_back(message):
             )
             return
 
-    if user_id in user_states:
-        if "qr_msg_id" in user_states[user_id] and user_states[user_id]["qr_msg_id"]:
-            try:
-                bot.delete_message(message.chat.id, user_states[user_id]["qr_msg_id"])
-            except Exception:
-                pass
-        del user_states[user_id]
+    old_st = user_states.pop(user_id, None) or {}
+    if old_st.get("qr_msg_id"):
+        try:
+            bot.delete_message(message.chat.id, old_st["qr_msg_id"])
+        except Exception:
+            pass
 
     send_formatted_with_custom_emojis(
         message.chat.id,
@@ -1262,7 +1314,7 @@ def handle_platform_choice_button(message):
     fkey = find_feature_key_by_button_text(message.text)
 
     if st_type == "purchase_platform":
-        del user_states[user_id]
+        user_states.pop(user_id, None)
         if fkey == "android":
             send_android_plans_inline(message.chat.id)
         elif fkey == "ios":
@@ -1270,7 +1322,7 @@ def handle_platform_choice_button(message):
         return
 
     if st_type == "setup_platform":
-        del user_states[user_id]
+        user_states.pop(user_id, None)
         target_link = get_setup_link(fkey)
         plat_title = feat_text("android") if fkey == "android" else feat_text("ios")
         markup = types.InlineKeyboardMarkup(row_width=1)
@@ -1702,7 +1754,7 @@ def handle_admin_state_input(message):
         cnt = min(int(digits), 50)
         plat = state["platform"]
         dur = state["duration"]
-        del user_states[ADMIN_ID]
+        user_states.pop(ADMIN_ID, None)
         created_keys = create_and_store_keys(plat, dur, cnt)
         df = dur_feat(dur)
         keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
@@ -1727,7 +1779,7 @@ def handle_admin_state_input(message):
         gk = state["group_key"]
         pid = state["plan_id"]
         update_plan_config(gk, pid, amount=new_amt)
-        del user_states[ADMIN_ID]
+        user_states.pop(ADMIN_ID, None)
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"{feat_emoji('plan_editor')} *Price Updated:* `₹{new_amt}`",
@@ -1744,7 +1796,7 @@ def handle_admin_state_input(message):
         gk = state["group_key"]
         pid = state["plan_id"]
         update_plan_config(gk, pid, duration=new_dur)
-        del user_states[ADMIN_ID]
+        user_states.pop(ADMIN_ID, None)
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"{feat_emoji('plan_editor')} *Time Updated:* `{new_dur}`",
@@ -1858,7 +1910,7 @@ def handle_admin_state_input(message):
         tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        preview_txt, preview_binds, preview_ents = build_qr_caption(35, "android", "💵 5 Hour")
+        preview_txt, preview_binds, _ = build_qr_caption(35, "android", "💵 5 Hour")
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"{feat_emoji('edit_qr_text')} Saved (`{len(token_map)}` Premium Emojis)\n\n{preview_txt}",
@@ -2096,7 +2148,7 @@ def handle_admin_state_input(message):
         return
 
     if text.startswith("/"):
-        del user_states[user_id]
+        user_states.pop(user_id, None)
         return
 
     if action_type == "waiting_single_key":
@@ -2246,9 +2298,7 @@ def handle_main_reply_menu(message):
     if is_blocked(user_id):
         return
 
-    if user_id in user_states:
-        del user_states[user_id]
-
+    user_states.pop(user_id, None)
     action = find_feature_key_by_button_text(message.text)
 
     if action == "purchase":
@@ -2403,8 +2453,7 @@ def handle_support_chat_messages(message):
     text = (message.text or "").strip()
     btn_key = find_feature_key_by_button_text(text)
     if btn_key == "back":
-        if user_id in user_states:
-            del user_states[user_id]
+        user_states.pop(user_id, None)
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"*{feat_text('main_menu')}*",
@@ -2541,7 +2590,7 @@ def handle_plan(call):
 @bot.message_handler(
     func=lambda message:
         message.from_user.id in user_states
-        and user_states[message.from_user.id]["type"] == "plan",
+        and user_states[message.from_user.id].get("type") == "plan",
     content_types=["text", "photo"],
 )
 def handle_user_payment_input(message):
@@ -2549,36 +2598,40 @@ def handle_user_payment_input(message):
     if is_blocked(user_id):
         return
 
-    state = user_states[user_id]
+    state = user_states.get(user_id)
+    if not state:
+        return
+
     if message.text:
         text = message.text.strip()
-        if find_feature_key_by_button_text(text) == "order_cancel" or "ORDER CANCEL" in text.upper():
+        if is_order_cancel_text(text):
             handle_cancel_button(message)
             return
         if find_feature_key_by_button_text(text) == "back" or text.startswith("/"):
-            if user_id in user_states and "qr_msg_id" in user_states[user_id] and user_states[user_id]["qr_msg_id"]:
+            old_st = user_states.pop(user_id, None) or {}
+            if old_st.get("qr_msg_id"):
                 try:
-                    bot.delete_message(message.chat.id, user_states[user_id]["qr_msg_id"])
+                    bot.delete_message(message.chat.id, old_st["qr_msg_id"])
                 except Exception:
                     pass
-            del user_states[user_id]
             return
         send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('qr')} *Send Screenshot*", parse_mode="Markdown", reply_markup=get_payment_reply_keyboard())
         return
 
     if message.photo:
-        order_id = state["order_id"]
-        platform = state["platform"]
-        duration = state["duration"]
+        order_id = state.get("order_id")
+        platform = state.get("platform", "android")
+        duration = state.get("duration", "1 Day")
         plan_display = state.get("plan_display", duration)
-        amount = state["amount"]
-        orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending_admin"}})
-        if "qr_msg_id" in state and state["qr_msg_id"]:
+        amount = state.get("amount", 0)
+        if order_id is not None:
+            orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending_admin"}})
+        if state.get("qr_msg_id"):
             try:
                 bot.delete_message(message.chat.id, state["qr_msg_id"])
             except Exception:
                 pass
-        del user_states[user_id]
+        user_states.pop(user_id, None)
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"{feat_emoji('dur_1d')} *Verifying Payment*",
@@ -2726,43 +2779,6 @@ def admin_approval_callback(call):
             pass
 
 # ============================================================
-# CANCEL ORDER
-# ============================================================
-@bot.message_handler(
-    func=lambda message:
-        find_feature_key_by_button_text(message.text) == "order_cancel"
-        or "ORDER CANCEL" in (message.text or "").upper()
-)
-def handle_cancel_button(message):
-    user_id = message.from_user.id
-    if is_blocked(user_id):
-        return
-
-    if user_id not in user_states:
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            f"*{feat_text('main_menu')}*",
-            parse_mode="Markdown",
-            reply_markup=get_main_menu_keyboard(user_id),
-        )
-        return
-    state = user_states[user_id]
-    order_id = state["order_id"]
-    if "qr_msg_id" in state and state["qr_msg_id"]:
-        try:
-            bot.delete_message(message.chat.id, state["qr_msg_id"])
-        except Exception:
-            pass
-    orders_collection.delete_one({"id": order_id})
-    del user_states[user_id]
-    send_formatted_with_custom_emojis(
-        message.chat.id,
-        f"*{feat_text('order_cancel')}*",
-        parse_mode="Markdown",
-        reply_markup=get_main_menu_keyboard(user_id),
-    )
-
-# ============================================================
 # COPY KEY FALLBACK & RESET KEY
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("copykey_"))
@@ -2790,7 +2806,10 @@ def handle_reset_key(call):
 # CATCH-ALL: FORWARD USER MESSAGES TO ADMIN
 # ============================================================
 @bot.message_handler(
-    func=lambda message: message.from_user.id != ADMIN_ID and message.from_user.id not in user_states,
+    func=lambda message:
+        message.from_user.id != ADMIN_ID
+        and message.from_user.id not in user_states
+        and not is_order_cancel_text(message.text),
     content_types=["text", "photo", "document", "video", "audio", "voice"],
 )
 def forward_user_messages_to_admin_catchall(message):
