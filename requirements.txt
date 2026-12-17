@@ -1,4 +1,5 @@
-pyTelegramBotAPI
+
+pyTelegramBotAPI>=4.30.0
 Flask
 pymongo
 dnspython
