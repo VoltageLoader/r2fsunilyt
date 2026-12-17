@@ -108,6 +108,15 @@ DEFAULT_FEATURES = {
     "win_ios": {"label": "Win Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "aurix_ios": {"label": "Aurix Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
+    # Purchase Key / Plan word templates (editable)
+    "plan_btn_android": {"label": "{duration} - ₹{amount} ({stock})", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "plan_btn_ios": {"label": "{loader} • {duration} - ₹{amount} ({stock})", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "ios_loader_btn": {"label": "{loader} ({stock})", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "stock_label": {"label": "Stock: {count}", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "out_of_stock_label": {"label": "Out Of Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "plan_title_android": {"label": "{android} - {purchase}", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "plan_title_ios": {"label": "{ios} - {purchase}", "emoji": "", "custom_emoji_id": None, "token_map": []},
+
     "dur_5h": {"label": "5 Hour", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "dur_1d": {"label": "1 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "dur_2d": {"label": "2 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -129,9 +138,9 @@ DEFAULT_FEATURES = {
     "reset_qr": {"label": "Reset Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_single": {"label": "Add Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_bulk": {"label": "Add Bulk Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_single": {"label": "Delete Single Key", "emoji": "", "token_map": []},
-    "del_all": {"label": "Delete All Keys", "emoji": "", "token_map": []},
-    "del_platform": {"label": "Delete Platform Keys", "emoji": "", "token_map": []},
+    "del_single": {"label": "Delete Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "del_all": {"label": "Delete All Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "del_platform": {"label": "Delete Platform Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "contact_owner": {"label": "Contact Owner", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "order_cancel": {"label": "Order Cancel", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -173,25 +182,28 @@ DEFAULT_FEATURES = {
 FEATURE_EDITOR_GRID_KEYS = [
     "welcome_msg", "purchase_header",
     "main_menu", "purchase",
-    "my_keys", "how_to_buy",
-    "setup", "live_stock",
-    "support", "super_admin",
-    "broadcast", "gen_key",
-    "android", "ios",
-    "win_ios", "aurix_ios",
-    "dur_5h", "dur_1d",
-    "dur_2d", "dur_7d",
-    "dur_30d", "qr",
-    "manager", "feature_editor",
-    "plan_editor", "upload_link",
-    "add_key", "delete_key",
-    "stock_mgr", "change_qr",
-    "custom_qr", "edit_qr_text",
-    "reset_qr", "add_single",
-    "add_bulk", "del_single",
-    "del_all", "del_platform",
-    "contact_owner", "order_cancel",
-    "back",
+    "plan_title_android", "plan_title_ios",
+    "plan_btn_android", "plan_btn_ios",
+    "ios_loader_btn", "stock_label",
+    "out_of_stock_label", "my_keys",
+    "how_to_buy", "setup",
+    "live_stock", "support",
+    "super_admin", "broadcast",
+    "gen_key", "android",
+    "ios", "win_ios",
+    "aurix_ios", "dur_5h",
+    "dur_1d", "dur_2d",
+    "dur_7d", "dur_30d",
+    "qr", "manager",
+    "feature_editor", "plan_editor",
+    "upload_link", "add_key",
+    "delete_key", "stock_mgr",
+    "change_qr", "custom_qr",
+    "edit_qr_text", "reset_qr",
+    "add_single", "add_bulk",
+    "del_single", "del_all",
+    "del_platform", "contact_owner",
+    "order_cancel", "back",
     "toast_store_opened", "toast_setup_ready",
     "toast_plans_loaded", "toast_qr_ready",
     "toast_out_stock", "toast_gateway_error",
@@ -211,10 +223,10 @@ FEATURE_EDITOR_GRID_KEYS = [
 ]
 
 RELATED_FEATURE_GROUPS = {
-    "purchase": ["purchase_header", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
+    "purchase": ["purchase_header", "plan_title_android", "plan_title_ios", "plan_btn_android", "plan_btn_ios", "ios_loader_btn", "stock_label", "out_of_stock_label", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "live_stock": ["stock_label", "out_of_stock_label", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "android": ["plan_title_android", "plan_btn_android", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "ios": ["plan_title_ios", "plan_btn_ios", "ios_loader_btn", "win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
     "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
     "qr": ["change_qr", "custom_qr", "edit_qr_text", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
@@ -511,10 +523,6 @@ def feat_custom_id(key):
     return None
 
 def feat_plain_button_text(key, user_name=None):
-    """
-    Returns clean button text WITHOUT any default/fallback emoji characters
-    when a custom/premium emoji ID is set (prevents double/triple emoji bug).
-    """
     f = feat_cfg(key)
     raw_lbl = f.get("label", "")
     if user_name is not None:
@@ -541,9 +549,6 @@ def feat_emoji(key):
     return (feat_cfg(key).get("emoji") or "").strip()
 
 def feat_label(key, user_name=None):
-    """
-    Returns clean label WITHOUT custom emoji fallback characters if custom_emoji_id exists.
-    """
     f = feat_cfg(key)
     lbl = f.get("label", "")
     if user_name is not None:
@@ -559,6 +564,12 @@ def feat_label(key, user_name=None):
     if has_ceid and emo and lbl.startswith(emo):
         lbl = lbl[len(emo):].strip()
     return lbl.strip()
+
+def format_feature_template(key, **kwargs):
+    tpl = feat_label(key)
+    for k, v in kwargs.items():
+        tpl = tpl.replace(f"{{{k}}}", str(v))
+    return tpl.strip()
 
 def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra_feat_keys=None):
     btn_kwargs = {"text": text}
@@ -1432,9 +1443,18 @@ def send_android_plans_inline(chat_id):
         stock_count = keys_collection.count_documents(
             {"platform": "android", "duration": duration, "status": "unused"}
         )
-        stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
+        stock_tag = (
+            format_feature_template("stock_label", count=stock_count)
+            if stock_count > 0
+            else feat_label("out_of_stock_label")
+        )
         dur_lbl = feat_label(df_key, duration) if df_key else df["label"]
-        button_title = f"{format_inline_plan_prefix(df)}{dur_lbl} - ₹{amount} ({stock_tag})"
+        button_title = format_feature_template(
+            "plan_btn_android",
+            duration=dur_lbl,
+            amount=amount,
+            stock=stock_tag,
+        )
         cb_duration = duration.replace(" ", "_")
         markup.add(
             build_inline_button(
@@ -1443,9 +1463,14 @@ def send_android_plans_inline(chat_id):
                 feat_key=df_key,
             )
         )
+    title_txt = format_feature_template(
+        "plan_title_android",
+        android=feat_text("android"),
+        purchase=feat_text("purchase"),
+    )
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('android')} - {feat_text('purchase')}",
+        title_txt,
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
@@ -1469,19 +1494,28 @@ def send_ios_loaders_inline(chat_id):
             )
             for _, dur, _ in plans
         )
-        stock_tag = f"Stock: {total_stock}" if total_stock > 0 else "Out Of Stock"
-        prefix = format_inline_plan_prefix(lf)
+        stock_tag = (
+            format_feature_template("stock_label", count=total_stock)
+            if total_stock > 0
+            else feat_label("out_of_stock_label")
+        )
         l_lbl = feat_label(loader_key) or loader_name
+        btn_txt = format_feature_template("ios_loader_btn", loader=l_lbl, stock=stock_tag)
         markup.add(
             build_inline_button(
-                f"{prefix}{l_lbl} ({stock_tag})",
+                btn_txt,
                 callback_data=f"ios_plan_{loader_key}",
                 feat_key=loader_key,
             )
         )
+    title_txt = format_feature_template(
+        "plan_title_ios",
+        ios=feat_text("ios"),
+        purchase=feat_text("purchase"),
+    )
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('ios')} - {feat_text('purchase')}",
+        title_txt,
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
@@ -1498,7 +1532,11 @@ def send_live_stock_and_prices(chat_id):
         cnt = keys_collection.count_documents(
             {"platform": "android", "duration": duration, "status": "unused"}
         )
-        status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
+        status_txt = (
+            format_feature_template("stock_label", count=cnt)
+            if cnt > 0
+            else feat_label("out_of_stock_label")
+        )
         prefix = f"{df['emoji']} " if df.get("emoji") else ""
         lines.append(f"{prefix}{df['label']} - ₹{amount} ({status_txt})")
 
@@ -1518,7 +1556,11 @@ def send_live_stock_and_prices(chat_id):
             cnt = keys_collection.count_documents(
                 {"platform": "ios", "duration": duration, "status": "unused"}
             )
-            status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
+            status_txt = (
+                format_feature_template("stock_label", count=cnt)
+                if cnt > 0
+                else feat_label("out_of_stock_label")
+            )
             d_pref = f"{df['emoji']} " if df.get("emoji") else ""
             lines.append(f"  {d_pref}{df['label']} - ₹{amount} ({status_txt})")
 
@@ -2016,8 +2058,6 @@ def handle_plan_editor_callback(call):
 def send_feature_edit_panel(chat_id, fkey):
     if fkey not in DEFAULT_FEATURES:
         return
-    feats = get_features()
-    curr = feats[fkey]
     user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
 
     related_keys = RELATED_FEATURE_GROUPS.get(fkey, [])
@@ -2046,8 +2086,9 @@ def send_feature_edit_panel(chat_id, fkey):
     send_formatted_with_custom_emojis(
         chat_id,
         f"{feat_text('feature_editor')}\n"
-        f"├ `{fkey}` → {rendered_curr}\n"
-        f"└ Emoji Id: {cid_txt}",
+        f"├ Key: `{fkey}`\n"
+        f"├ Text: {rendered_curr}\n"
+        f"└ Emoji ID: {cid_txt}",
         emoji_bindings=[(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if e.custom_emoji_id],
         parse_mode="Markdown",
         reply_markup=markup,
@@ -2066,7 +2107,7 @@ def sa_feature_editor_handler(message):
         pair = ordered_keys[i:i + 2]
         row_btns = []
         for k in pair:
-            btn_lbl = feat_plain_button_text(k)
+            btn_lbl = feat_plain_button_text(k) or k
             if len(btn_lbl) > 36:
                 btn_lbl = btn_lbl[:33] + "..."
             row_btns.append(
@@ -2075,9 +2116,16 @@ def sa_feature_editor_handler(message):
         markup.row(*row_btns)
 
     markup.add(types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"))
+
+    summary_lines = [f"{feat_text('feature_editor')}\n"]
+    for k in ["purchase", "plan_title_android", "plan_title_ios", "plan_btn_android", "plan_btn_ios", "ios_loader_btn", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"]:
+        if k in feats:
+            cid = feat_custom_id(k) or "None"
+            summary_lines.append(f"• `{k}`: {feat_label(k)} | ID: `{cid}`")
+
     send_formatted_with_custom_emojis(
         message.chat.id,
-        feat_text("feature_editor"),
+        "\n".join(summary_lines),
         parse_mode="Markdown",
         reply_markup=markup,
     )
@@ -2113,7 +2161,7 @@ def handle_edit_feature_callback(call):
         user_states[ADMIN_ID] = {"type": "waiting_feat_new_name", "feat_key": fkey}
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"`{curr['label']}`",
+            f"Key: `{fkey}`\nCurrent: `{curr['label']}`",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
         )
@@ -2126,7 +2174,7 @@ def handle_edit_feature_callback(call):
         user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            curr["label"],
+            f"Key: `{fkey}`\n{curr['label']}",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
         )
@@ -2245,9 +2293,9 @@ def handle_admin_state_input(message):
         extra_b = [(tk[1], tk[2]) for tk in t_map]
         send_formatted_with_custom_emojis(
             message.chat.id,
-            preview_txt,
+            f"Saved `{fkey}` → {preview_txt}",
             emoji_bindings=extra_b,
-            reply_markup=get_main_menu_keyboard(user_id),
+            reply_markup=get_super_admin_reply_keyboard(),
         )
         return
 
@@ -2276,7 +2324,7 @@ def handle_admin_state_input(message):
             user_states[ADMIN_ID] = {"type": "feature_editor"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{emo_char} {clean_base} (`{ceid}`)",
+                f"Saved `{fkey}` → {clean_base} | Emoji ID: `{ceid}`",
                 emoji_bindings=[(emo_char, ceid)],
                 reply_markup=get_super_admin_reply_keyboard(),
             )
@@ -2303,7 +2351,7 @@ def handle_admin_state_input(message):
             user_states[ADMIN_ID] = {"type": "feature_editor"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{emo_char} {clean_base} (`{text}`)",
+                f"Saved `{fkey}` → {clean_base} | Emoji ID: `{text}`",
                 emoji_bindings=[(emo_char, text)],
                 reply_markup=get_super_admin_reply_keyboard(),
             )
@@ -2324,7 +2372,7 @@ def handle_admin_state_input(message):
             user_states[ADMIN_ID] = {"type": "feature_editor"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                new_lbl,
+                f"Saved `{fkey}` → {new_lbl}",
                 reply_markup=get_super_admin_reply_keyboard(),
             )
             return
@@ -2917,8 +2965,18 @@ def handle_ios_plan_selection(call):
         stock_count = keys_collection.count_documents(
             {"platform": "ios", "duration": duration, "status": "unused"}
         )
-        stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
-        btn_text = f"{format_inline_plan_prefix(df)}{l_lbl} • {df['label']} - ₹{amount} ({stock_tag})"
+        stock_tag = (
+            format_feature_template("stock_label", count=stock_count)
+            if stock_count > 0
+            else feat_label("out_of_stock_label")
+        )
+        btn_text = format_feature_template(
+            "plan_btn_ios",
+            loader=l_lbl,
+            duration=df["label"],
+            amount=amount,
+            stock=stock_tag,
+        )
         cb_dur = duration.replace(" ", "_")
         markup.add(
             build_inline_button(
@@ -2998,7 +3056,7 @@ def handle_delete_my_key(call):
             pass
 
 # ============================================================
-# HANDLE PLAN (QR ONLY — NO LINK / NO EXTRA MESSAGE)
+# HANDLE PLAN (QR ONLY — FAMGATEWAY API)
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -3036,7 +3094,7 @@ def handle_plan(call):
         toast_ok(call, "toast_out_stock")
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"Out Of Stock ({platform} • {df['label']})",
+            f"{feat_label('out_of_stock_label')} ({platform} • {df['label']})",
             parse_mode="Markdown",
         )
         return
