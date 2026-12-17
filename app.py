@@ -384,13 +384,6 @@ def find_feature_key_by_button_text(text):
             return k
     return None
 
-def try_delete_user_click_message(message):
-    try:
-        if message and message.chat and message.message_id:
-            bot.delete_message(message.chat.id, message.message_id)
-    except Exception:
-        pass
-
 def extract_custom_emoji_ids_from_message(message):
     results = []
     text_source = message.text or message.caption or ""
@@ -1004,18 +997,8 @@ def handle_platform_choice_button(message):
     del user_states[user_id]
     if fkey == "android":
         send_android_plans_inline(message.chat.id)
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            f"{feat_emoji('purchase')} Tap a plan above:",
-            reply_markup=get_main_menu_keyboard(user_id),
-        )
     elif fkey == "ios":
         send_ios_loaders_inline(message.chat.id)
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            f"{feat_emoji('purchase')} Choose a product above:",
-            reply_markup=get_main_menu_keyboard(user_id),
-        )
 
 # ============================================================
 # BROADCAST FEATURE HANDLER (ADMIN)
