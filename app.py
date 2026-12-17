@@ -1,6 +1,8 @@
 import io
 import os
+import random
 import re
+import string
 import threading
 import time
 import urllib.parse
@@ -109,6 +111,7 @@ DEFAULT_FEATURES = {
     "manager": {"label": "Loader Manager", "emoji": "📂", "custom_emoji_id": None},
     "feature_editor": {"label": "Feature Editor", "emoji": "🛠️", "custom_emoji_id": None},
     "plan_editor": {"label": "Plan & Price Editor", "emoji": "💰", "custom_emoji_id": None},
+    "gen_key": {"label": "Generate Key", "emoji": "⚡", "custom_emoji_id": None},
     "upload_link": {"label": "Upload Setup Link", "emoji": "🔗", "custom_emoji_id": None},
     "add_key": {"label": "Add Key", "emoji": "🔑", "custom_emoji_id": None},
     "delete_key": {"label": "Delete Key", "emoji": "🗑️", "custom_emoji_id": None},
@@ -134,7 +137,7 @@ RELATED_FEATURE_GROUPS = {
     "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
-    "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
+    "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "gen_key", "broadcast"],
     "qr": ["change_qr", "custom_qr", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
 }
@@ -290,6 +293,40 @@ def get_ios_durations():
             if p["duration"] not in seen:
                 seen.append(p["duration"])
     return seen or ["1 Day", "7 Day", "30 Day"]
+
+# ============================================================
+# KEY GENERATOR HELPER (ANDROID & IOS)
+# ============================================================
+def generate_unique_license_key(platform):
+    prefix = "R2F-AND" if platform == "android" else "R2F-IOS"
+    alphabet = string.ascii_uppercase + string.digits
+    for _ in range(50):
+        part1 = "".join(random.choices(alphabet, k=5))
+        part2 = "".join(random.choices(alphabet, k=5))
+        candidate = f"{prefix}-{part1}-{part2}"
+        if not keys_collection.find_one({"license_key": candidate}):
+            return candidate
+    suffix = "".join(random.choices(alphabet, k=8))
+    return f"{prefix}-{suffix}-{int(time.time()) % 1000}"
+
+def create_and_store_keys(platform, duration, count=1):
+    created = []
+    for _ in range(max(1, min(int(count), 50))):
+        key_str = generate_unique_license_key(platform)
+        new_id = get_next_id("keys")
+        try:
+            keys_collection.insert_one({
+                "id": new_id,
+                "platform": platform,
+                "duration": duration,
+                "license_key": key_str,
+                "status": "unused",
+                "assigned_to": None,
+            })
+            created.append(key_str)
+        except DuplicateKeyError:
+            continue
+    return created
 
 # ============================================================
 # DYNAMIC FEATURE SYSTEM (AUTO PREMIUM EMOJI EVERYWHERE)
@@ -656,9 +693,14 @@ def get_purchase_platform_keyboard():
     add_line_by_line_rows(markup, ["android", "ios", "back"])
     return markup
 
+def get_setup_platform_keyboard():
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    add_line_by_line_rows(markup, ["android", "ios", "back"])
+    return markup
+
 def get_super_admin_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"])
+    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "gen_key", "back"])
     return markup
 
 def get_unified_loader_manager_keyboard():
@@ -935,6 +977,16 @@ def handle_platform_back(message):
             send_plan_group_panel(message.chat.id, group_key)
             return
 
+        if st_type in ["gen_key_menu", "waiting_gen_key_count"]:
+            del user_states[ADMIN_ID]
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"*{feat_text('super_admin')}*",
+                parse_mode="Markdown",
+                reply_markup=get_super_admin_reply_keyboard(),
+            )
+            return
+
         if st_type in [
             "waiting_loader_action_platform",
             "waiting_setup_link_input",
@@ -982,7 +1034,7 @@ def handle_platform_back(message):
     )
 
 # ============================================================
-# PURCHASE PLATFORM SELECTION (ANDROID / IOS)
+# PLATFORM SELECTION (PURCHASE / SETUP) - ANDROID & IOS
 # ============================================================
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) in ["android", "ios"])
 def handle_platform_choice_button(message):
@@ -990,15 +1042,30 @@ def handle_platform_choice_button(message):
     if is_blocked(user_id):
         return
     state = user_states.get(user_id, {})
-    if state.get("type") != "purchase_platform":
+    st_type = state.get("type")
+    fkey = find_feature_key_by_button_text(message.text)
+
+    if st_type == "purchase_platform":
+        del user_states[user_id]
+        if fkey == "android":
+            send_android_plans_inline(message.chat.id)
+        elif fkey == "ios":
+            send_ios_loaders_inline(message.chat.id)
         return
 
-    fkey = find_feature_key_by_button_text(message.text)
-    del user_states[user_id]
-    if fkey == "android":
-        send_android_plans_inline(message.chat.id)
-    elif fkey == "ios":
-        send_ios_loaders_inline(message.chat.id)
+    if st_type == "setup_platform":
+        del user_states[user_id]
+        target_link = get_setup_link(fkey)
+        plat_title = feat_text("android") if fkey == "android" else feat_text("ios")
+        markup = types.InlineKeyboardMarkup(row_width=1)
+        markup.add(types.InlineKeyboardButton(f"{plat_title} Setup Link", url=target_link))
+        send_formatted_with_custom_emojis(
+            message.chat.id,
+            f"Join our Official Channel and complete your setup to get started!\n\n{target_link}",
+            reply_markup=markup,
+            parse_mode="Markdown",
+        )
+        return
 
 # ============================================================
 # BROADCAST FEATURE HANDLER (ADMIN)
@@ -1014,7 +1081,7 @@ def broadcast_prompt(message):
     )
 
 # ============================================================
-# SUPER ADMIN PANEL, MANAGERS & PLAN/PRICE EDITOR
+# SUPER ADMIN PANEL, GENERATE KEY, MANAGERS & PLAN/PRICE EDITOR
 # ============================================================
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
 def super_admin_panel(message):
@@ -1028,6 +1095,97 @@ def super_admin_panel(message):
         parse_mode="Markdown",
         reply_markup=get_super_admin_reply_keyboard(),
     )
+
+def send_generate_key_home(chat_id):
+    user_states[ADMIN_ID] = {"type": "gen_key_menu"}
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.add(
+        types.InlineKeyboardButton(f"{feat_text('android')}", callback_data="genkey_plat_android"),
+        types.InlineKeyboardButton(f"{feat_text('ios')}", callback_data="genkey_plat_ios"),
+    )
+    send_formatted_with_custom_emojis(
+        chat_id,
+        f"*{feat_text('gen_key')}*\nPlatform चुनें (Android / Ios):",
+        parse_mode="Markdown",
+        reply_markup=markup,
+    )
+
+@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "gen_key")
+def sa_generate_key_handler(message):
+    send_generate_key_home(message.chat.id)
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("genkey_"))
+def handle_generate_key_callback(call):
+    if call.from_user.id != ADMIN_ID:
+        bot.answer_callback_query(call.id)
+        return
+    bot.answer_callback_query(call.id)
+    payload = call.data.replace("genkey_", "", 1)
+
+    if payload == "home":
+        send_generate_key_home(call.message.chat.id)
+        return
+
+    if payload.startswith("plat_"):
+        plat = payload.replace("plat_", "", 1)
+        durs = get_android_durations() if plat == "android" else get_ios_durations()
+        markup = types.InlineKeyboardMarkup(row_width=2)
+        for d in durs:
+            df = dur_feat(d)
+            cb_d = d.replace(" ", "_")
+            markup.add(
+                types.InlineKeyboardButton(
+                    f"{format_inline_plan_emoji(df)} {df['label']} (1 Key)",
+                    callback_data=f"genkey_make_{plat}_{cb_d}_1",
+                ),
+                types.InlineKeyboardButton(
+                    f"{format_inline_plan_emoji(df)} {df['label']} (Custom)",
+                    callback_data=f"genkey_askcnt_{plat}_{cb_d}",
+                ),
+            )
+        markup.add(types.InlineKeyboardButton("Back To Platform", callback_data="genkey_home"))
+        send_formatted_with_custom_emojis(
+            call.message.chat.id,
+            f"*{feat_text('gen_key')} — {format_first_cap(plat)}*\nDuration चुनें:",
+            emoji_bindings=build_all_plan_emoji_bindings(durs),
+            parse_mode="Markdown",
+            reply_markup=markup,
+        )
+        return
+
+    if payload.startswith("askcnt_"):
+        rest = payload.replace("askcnt_", "", 1)
+        plat = "android" if rest.startswith("android_") else "ios"
+        dur = rest[len(plat) + 1:].replace("_", " ")
+        user_states[ADMIN_ID] = {"type": "waiting_gen_key_count", "platform": plat, "duration": dur}
+        send_formatted_with_custom_emojis(
+            call.message.chat.id,
+            f"*{feat_text('gen_key')} ({format_first_cap(plat)} • {dur})*\nकितनी keys generate करनी हैं? (1 से 50 तक नंबर भेजें):",
+            parse_mode="Markdown",
+            reply_markup=get_back_reply_keyboard(),
+        )
+        return
+
+    if payload.startswith("make_"):
+        rest = payload.replace("make_", "", 1)
+        plat = "android" if rest.startswith("android_") else "ios"
+        tail = rest[len(plat) + 1:]
+        last_us = tail.rfind("_")
+        dur = tail[:last_us].replace("_", " ")
+        cnt = int(tail[last_us + 1:])
+        created_keys = create_and_store_keys(plat, dur, cnt)
+        df = dur_feat(dur)
+        keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
+        send_formatted_with_custom_emojis(
+            call.message.chat.id,
+            f"*{feat_text('gen_key')} Done*\n"
+            f"├ Platform: *{format_first_cap(plat)}*\n"
+            f"├ Duration: *{df['emoji']} {df['label']}*\n"
+            f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
+            emoji_bindings=build_duration_emoji_bindings(dur),
+            parse_mode="Markdown",
+            reply_markup=get_super_admin_reply_keyboard(),
+        )
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
@@ -1313,6 +1471,30 @@ def handle_admin_state_input(message):
 
     if find_feature_key_by_button_text(text) == "back":
         handle_platform_back(message)
+        return
+
+    if action_type == "waiting_gen_key_count":
+        digits = re.sub(r"[^\d]", "", text)
+        if not digits or int(digits) <= 0:
+            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('gen_key')} *Valid Number भेजें (जैसे `1` या `5`)*", parse_mode="Markdown")
+            return
+        cnt = min(int(digits), 50)
+        plat = state["platform"]
+        dur = state["duration"]
+        del user_states[ADMIN_ID]
+        created_keys = create_and_store_keys(plat, dur, cnt)
+        df = dur_feat(dur)
+        keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
+        send_formatted_with_custom_emojis(
+            message.chat.id,
+            f"*{feat_text('gen_key')} Done*\n"
+            f"├ Platform: *{format_first_cap(plat)}*\n"
+            f"├ Duration: *{df['emoji']} {df['label']}*\n"
+            f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
+            emoji_bindings=build_duration_emoji_bindings(dur),
+            parse_mode="Markdown",
+            reply_markup=get_super_admin_reply_keyboard(),
+        )
         return
 
     if action_type == "waiting_plan_new_price":
@@ -1863,19 +2045,11 @@ def handle_main_reply_menu(message):
         return
 
     if action == "setup":
-        android_url = get_setup_link("android")
-        ios_url = get_setup_link("ios")
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(
-            types.InlineKeyboardButton(f"{feat_text('android')} Setup Link", url=android_url),
-            types.InlineKeyboardButton(f"{feat_text('ios')} Setup Link", url=ios_url),
-        )
+        user_states[user_id] = {"type": "setup_platform"}
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_text('setup')} Links\n"
-            f"• {feat_text('android')}: {android_url}\n"
-            f"• {feat_text('ios')}: {ios_url}",
-            reply_markup=markup,
+            f"*{feat_text('setup')}*",
+            reply_markup=get_setup_platform_keyboard(),
             parse_mode="Markdown",
         )
         return
