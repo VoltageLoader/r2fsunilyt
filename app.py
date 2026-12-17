@@ -67,51 +67,51 @@ IOS_DURATIONS = ["1 Day", "7 Day", "30 Day"]
 # ALL EDITABLE FEATURES (EVERY SINGLE OPTION & PLACE)
 # ============================================================
 DEFAULT_FEATURES = {
-    # Main Menu (4 left, 4 right)
-    "purchase": {"label": "PURCHASE KEY", "emoji": "✦", "custom_emoji_id": None},
-    "my_keys": {"label": "MY KEYS", "emoji": "✦", "custom_emoji_id": None},
-    "support": {"label": "CONTACT SUPPORT", "emoji": "✦", "custom_emoji_id": None},
-    "setup": {"label": "SETUP", "emoji": "✦", "custom_emoji_id": None},
-    "live_stock": {"label": "LIVE STOCK", "emoji": "✦", "custom_emoji_id": None},
-    "how_to_buy": {"label": "HOW TO BUY", "emoji": "✦", "custom_emoji_id": None},
-    "super_admin": {"label": "SUPER ADMIN", "emoji": "✦", "custom_emoji_id": None},
-    "broadcast": {"label": "BROADCAST", "emoji": "✦", "custom_emoji_id": None},
+    # Main Menu (Ordered 1 to 6 + Admin 7 & 8)
+    "purchase": {"label": "PURCHASE KEY", "emoji": "🛒", "custom_emoji_id": None},
+    "my_keys": {"label": "MY KEYS", "emoji": "🔑", "custom_emoji_id": None},
+    "how_to_buy": {"label": "HOW TO BUY", "emoji": "📖", "custom_emoji_id": None},
+    "setup": {"label": "SETUP", "emoji": "🔗", "custom_emoji_id": None},
+    "live_stock": {"label": "LIVE STOCK", "emoji": "📦", "custom_emoji_id": None},
+    "support": {"label": "CONTACT SUPPORT", "emoji": "💬", "custom_emoji_id": None},
+    "super_admin": {"label": "SUPER ADMIN", "emoji": "👑", "custom_emoji_id": None},
+    "broadcast": {"label": "BROADCAST", "emoji": "📢", "custom_emoji_id": None},
 
     # Platforms & iOS Products
-    "android": {"label": "ANDROID", "emoji": "✦", "custom_emoji_id": None},
-    "ios": {"label": "iOS", "emoji": "✦", "custom_emoji_id": None},
-    "win_ios": {"label": "WIN iOS", "emoji": "✦", "custom_emoji_id": None},
-    "aurix_ios": {"label": "AURIX iOS", "emoji": "✦", "custom_emoji_id": None},
+    "android": {"label": "ANDROID", "emoji": "🤖", "custom_emoji_id": None},
+    "ios": {"label": "iOS", "emoji": "🍏", "custom_emoji_id": None},
+    "win_ios": {"label": "WIN iOS", "emoji": "🍏", "custom_emoji_id": None},
+    "aurix_ios": {"label": "AURIX iOS", "emoji": "🍏", "custom_emoji_id": None},
 
     # Durations
-    "dur_5h": {"label": "5 HOUR", "emoji": "✦", "custom_emoji_id": None},
-    "dur_1d": {"label": "1 DAY", "emoji": "✦", "custom_emoji_id": None},
-    "dur_2d": {"label": "2 DAY", "emoji": "✦", "custom_emoji_id": None},
-    "dur_7d": {"label": "7 DAY", "emoji": "✦", "custom_emoji_id": None},
-    "dur_30d": {"label": "30 DAY", "emoji": "✦", "custom_emoji_id": None},
+    "dur_5h": {"label": "5 HOUR", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_1d": {"label": "1 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_2d": {"label": "2 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_7d": {"label": "7 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_30d": {"label": "30 DAY", "emoji": "⏳", "custom_emoji_id": None},
 
     # Super Admin & Managers
-    "qr": {"label": "QR CODE MANAGER", "emoji": "✦", "custom_emoji_id": None},
-    "manager": {"label": "LOADER MANAGER", "emoji": "✦", "custom_emoji_id": None},
-    "feature_editor": {"label": "FEATURE EDITOR", "emoji": "✦", "custom_emoji_id": None},
-    "upload_link": {"label": "UPLOAD SETUP LINK", "emoji": "✦", "custom_emoji_id": None},
-    "add_key": {"label": "ADD KEY", "emoji": "✦", "custom_emoji_id": None},
-    "delete_key": {"label": "DELETE KEY", "emoji": "✦", "custom_emoji_id": None},
-    "stock_mgr": {"label": "STOCK", "emoji": "✦", "custom_emoji_id": None},
+    "qr": {"label": "QR CODE MANAGER", "emoji": "⚡", "custom_emoji_id": None},
+    "manager": {"label": "LOADER MANAGER", "emoji": "📂", "custom_emoji_id": None},
+    "feature_editor": {"label": "FEATURE EDITOR", "emoji": "🛠️", "custom_emoji_id": None},
+    "upload_link": {"label": "UPLOAD SETUP LINK", "emoji": "🔗", "custom_emoji_id": None},
+    "add_key": {"label": "ADD KEY", "emoji": "🔑", "custom_emoji_id": None},
+    "delete_key": {"label": "DELETE KEY", "emoji": "🗑️", "custom_emoji_id": None},
+    "stock_mgr": {"label": "STOCK", "emoji": "📦", "custom_emoji_id": None},
 
     # Sub-actions & Notices
-    "change_qr": {"label": "CHANGE UPI QR", "emoji": "✦", "custom_emoji_id": None},
-    "custom_qr": {"label": "GENERATE CUSTOM QR", "emoji": "✦", "custom_emoji_id": None},
-    "reset_qr": {"label": "RESET QR", "emoji": "✦", "custom_emoji_id": None},
-    "add_single": {"label": "ADD SINGLE KEY", "emoji": "✦", "custom_emoji_id": None},
-    "add_bulk": {"label": "ADD BULK KEYS", "emoji": "✦", "custom_emoji_id": None},
-    "del_single": {"label": "DELETE SINGLE KEY", "emoji": "✦", "custom_emoji_id": None},
-    "del_all": {"label": "DELETE ALL KEYS", "emoji": "✦", "custom_emoji_id": None},
-    "del_platform": {"label": "DELETE ALL PLATFORM KEYS", "emoji": "✦", "custom_emoji_id": None},
-    "contact_owner": {"label": "CONTACT OWNER", "emoji": "✦", "custom_emoji_id": None},
-    "order_cancel": {"label": "ORDER CANCEL", "emoji": "✦", "custom_emoji_id": None},
-    "main_menu": {"label": "MAIN MENU", "emoji": "✦", "custom_emoji_id": None},
-    "back": {"label": "BACK", "emoji": "✦", "custom_emoji_id": None},
+    "change_qr": {"label": "CHANGE UPI QR", "emoji": "🖼️", "custom_emoji_id": None},
+    "custom_qr": {"label": "GENERATE CUSTOM QR", "emoji": "🎨", "custom_emoji_id": None},
+    "reset_qr": {"label": "RESET QR", "emoji": "🔄", "custom_emoji_id": None},
+    "add_single": {"label": "ADD SINGLE KEY", "emoji": "➕", "custom_emoji_id": None},
+    "add_bulk": {"label": "ADD BULK KEYS", "emoji": "📦", "custom_emoji_id": None},
+    "del_single": {"label": "DELETE SINGLE KEY", "emoji": "🗑️", "custom_emoji_id": None},
+    "del_all": {"label": "DELETE ALL KEYS", "emoji": "🗑️", "custom_emoji_id": None},
+    "del_platform": {"label": "DELETE ALL PLATFORM KEYS", "emoji": "💥", "custom_emoji_id": None},
+    "contact_owner": {"label": "CONTACT OWNER", "emoji": "📞", "custom_emoji_id": None},
+    "order_cancel": {"label": "ORDER CANCEL", "emoji": "❌", "custom_emoji_id": None},
+    "main_menu": {"label": "MAIN MENU", "emoji": "🧭", "custom_emoji_id": None},
+    "back": {"label": "BACK", "emoji": "🔙", "custom_emoji_id": None},
 }
 
 RELATED_FEATURE_GROUPS = {
@@ -275,9 +275,16 @@ def find_feature_key_by_button_text(text):
     features = get_features()
     for k, cfg in features.items():
         full_btn = f"{cfg['emoji']} {cfg['label']}".strip()
-        if cleaned == full_btn or cleaned.upper() == cfg["label"].upper():
+        if cleaned in [full_btn, cfg["label"]] or cleaned.upper() == cfg["label"].upper():
             return k
     return None
+
+def try_delete_user_click_message(message):
+    try:
+        if message and message.chat and message.message_id:
+            bot.delete_message(message.chat.id, message.message_id)
+    except Exception:
+        pass
 
 def extract_custom_emoji_ids_from_message(message):
     results = []
@@ -495,84 +502,102 @@ def send_timeout_failed_message(chat_id, user_id, order_id):
         print(f"TIMEOUT WORKER ERROR: {e}")
 
 # ============================================================
-# KEYBOARDS (4 ONE SIDE, 4 OTHER SIDE / BALANCED 2-COL FRAME)
+# KEYBOARDS (BOT API 9.4 icon_custom_emoji_id + LINE-BY-LINE)
 # ============================================================
-def add_balanced_rows(markup, keys_list, cols=2):
-    for i in range(0, len(keys_list), cols):
-        row_keys = keys_list[i:i + cols]
-        markup.row(*(types.KeyboardButton(feat_text(k)) for k in row_keys))
+def build_reply_keyboard_button(feat_key):
+    f = feat_cfg(feat_key)
+    custom_id = f.get("custom_emoji_id")
+    if custom_id:
+        try:
+            return types.KeyboardButton(
+                text=f["label"],
+                icon_custom_emoji_id=str(custom_id),
+            )
+        except TypeError:
+            btn = types.KeyboardButton(text=f"{f['emoji']} {f['label']}".strip())
+            try:
+                btn.icon_custom_emoji_id = str(custom_id)
+            except Exception:
+                pass
+            return btn
+    return types.KeyboardButton(
+        text=f"{f['emoji']} {f['label']}".strip()
+    )
+
+def add_line_by_line_rows(markup, keys_list):
+    for k in keys_list:
+        button = build_reply_keyboard_button(k)
+        markup.row(button)
 
 def get_main_menu_keyboard(user_id=None):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     main_keys = [
-        "purchase", "my_keys",
-        "support", "setup",
-        "live_stock", "how_to_buy",
+        "purchase",
+        "my_keys",
+        "how_to_buy",
+        "setup",
+        "live_stock",
+        "support",
     ]
     if user_id == ADMIN_ID:
         main_keys.extend(["super_admin", "broadcast"])
-    add_balanced_rows(markup, main_keys, cols=2)
+    add_line_by_line_rows(markup, main_keys)
     return markup
 
 def get_purchase_platform_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["android", "ios"], cols=2)
-    markup.row(types.KeyboardButton(feat_text("back")))
+    add_line_by_line_rows(markup, ["android", "ios", "back"])
     return markup
 
 def get_super_admin_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["qr", "manager", "feature_editor", "back"], cols=2)
+    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "back"])
     return markup
 
 def get_unified_loader_manager_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr"], cols=2)
-    markup.row(types.KeyboardButton(feat_text("back")))
+    add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"])
     return markup
 
 def get_manager_platform_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["android", "ios"], cols=2)
-    markup.row(types.KeyboardButton(feat_text("back")))
+    add_line_by_line_rows(markup, ["android", "ios", "back"])
     return markup
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["change_qr", "custom_qr", "reset_qr", "back"], cols=2)
+    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "reset_qr", "back"])
     return markup
 
 def get_delete_options_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["del_single", "del_all", "del_platform", "back"], cols=2)
+    add_line_by_line_rows(markup, ["del_single", "del_all", "del_platform", "back"])
     return markup
 
 def get_durations_reply_keyboard(durations):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     d_keys = [DURATION_FEATURE_KEYS[d] for d in durations if d in DURATION_FEATURE_KEYS]
-    add_balanced_rows(markup, d_keys, cols=2)
-    markup.row(types.KeyboardButton(feat_text("back")))
+    add_line_by_line_rows(markup, d_keys + ["back"])
     return markup
 
 def get_key_method_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["add_single", "add_bulk"], cols=2)
-    markup.row(types.KeyboardButton(feat_text("back")))
+    add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"])
     return markup
 
 def get_support_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_balanced_rows(markup, ["contact_owner", "back"], cols=2)
+    add_line_by_line_rows(markup, ["contact_owner", "back"])
     return markup
 
 def get_back_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton(feat_text("back")))
+    add_line_by_line_rows(markup, ["back"])
     return markup
 
 def get_payment_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    markup.row(types.KeyboardButton(feat_text("order_cancel")))
+    add_line_by_line_rows(markup, ["order_cancel"])
     return markup
 
 # ============================================================
@@ -663,6 +688,8 @@ def send_welcome(message):
     if is_blocked(user_id):
         return
 
+    try_delete_user_click_message(message)
+
     if user_id in user_states:
         del user_states[user_id]
     users_collection.update_one(
@@ -724,6 +751,8 @@ def handle_platform_back(message):
     user_id = message.from_user.id
     if is_blocked(user_id):
         return
+
+    try_delete_user_click_message(message)
 
     if user_id == ADMIN_ID and user_id in user_states:
         state = user_states[user_id]
@@ -802,6 +831,8 @@ def handle_platform_choice_button(message):
     if state.get("type") != "purchase_platform":
         return
 
+    try_delete_user_click_message(message)
+
     fkey = find_feature_key_by_button_text(message.text)
     del user_states[user_id]
     if fkey == "android":
@@ -824,6 +855,7 @@ def handle_platform_choice_button(message):
 # ============================================================
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "broadcast")
 def broadcast_prompt(message):
+    try_delete_user_click_message(message)
     user_states[ADMIN_ID] = {"type": "waiting_broadcast_message"}
     send_formatted_with_custom_emojis(
         message.chat.id,
@@ -837,6 +869,7 @@ def broadcast_prompt(message):
 # ============================================================
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
 def super_admin_panel(message):
+    try_delete_user_click_message(message)
     if message.from_user.id != ADMIN_ID:
         send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} ACCESS DENIED", parse_mode="Markdown")
         return
@@ -849,6 +882,7 @@ def super_admin_panel(message):
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
+    try_delete_user_click_message(message)
     user_states[ADMIN_ID] = {"type": "qr_manager"}
     send_formatted_with_custom_emojis(
         message.chat.id,
@@ -859,6 +893,7 @@ def sa_qr_manager_handler(message):
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "manager")
 def sa_loader_manager_handler(message):
+    try_delete_user_click_message(message)
     user_states[ADMIN_ID] = {"type": "loader_manager"}
     send_formatted_with_custom_emojis(
         message.chat.id,
@@ -912,6 +947,7 @@ def send_feature_edit_panel(chat_id, fkey):
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
 def sa_feature_editor_handler(message):
+    try_delete_user_click_message(message)
     user_states[ADMIN_ID] = {"type": "feature_editor"}
     feats = get_features()
     summary_lines = []
@@ -1020,6 +1056,7 @@ def handle_admin_state_input(message):
         return
 
     if action_type == "waiting_feat_new_name":
+        try_delete_user_click_message(message)
         if not text:
             send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('feature_editor')} *PLEASE SEND A NAME*", parse_mode="Markdown")
             return
@@ -1036,6 +1073,7 @@ def handle_admin_state_input(message):
         return
 
     if action_type in ["waiting_feat_custom_emoji_id", "waiting_feat_new_emoji"]:
+        try_delete_user_click_message(message)
         fkey = state["feat_key"]
         extracted = extract_custom_emoji_ids_from_message(message)
         if extracted:
@@ -1084,6 +1122,8 @@ def handle_admin_state_input(message):
 
     if action_type == "qr_manager":
         qr_act = find_feature_key_by_button_text(text)
+        if qr_act in ["change_qr", "custom_qr", "reset_qr"]:
+            try_delete_user_click_message(message)
         if qr_act == "change_qr":
             user_states[ADMIN_ID] = {"type": "waiting_upi_qr_photo"}
             send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('change_qr')}*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
@@ -1100,6 +1140,8 @@ def handle_admin_state_input(message):
 
     if action_type == "loader_manager":
         mgr_action = find_feature_key_by_button_text(text)
+        if mgr_action in ["upload_link", "add_key", "delete_key", "stock_mgr"]:
+            try_delete_user_click_message(message)
         if mgr_action == "upload_link":
             user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "upload_setup_link"}
             send_formatted_with_custom_emojis(
@@ -1137,6 +1179,8 @@ def handle_admin_state_input(message):
     if action_type == "waiting_loader_action_platform":
         sub_action = state["sub_action"]
         plat_fkey = find_feature_key_by_button_text(text)
+        if plat_fkey in ["android", "ios"]:
+            try_delete_user_click_message(message)
         if plat_fkey == "android":
             if sub_action == "upload_setup_link":
                 curr = get_setup_link("android")
@@ -1216,6 +1260,8 @@ def handle_admin_state_input(message):
     if action_type == "delete_menu_choice":
         platform = state["platform"]
         del_act = find_feature_key_by_button_text(text)
+        if del_act in ["del_single", "del_all", "del_platform"]:
+            try_delete_user_click_message(message)
         if del_act == "del_single":
             user_states[ADMIN_ID] = {"type": "waiting_delete_single_key", "platform": platform}
             send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('del_single')}*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
@@ -1246,6 +1292,7 @@ def handle_admin_state_input(message):
                 matched_dur = d
                 break
         if matched_dur:
+            try_delete_user_click_message(message)
             res = keys_collection.delete_many({"platform": platform, "duration": matched_dur})
             send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('del_all')} *TIER WIPED* (`{res.deleted_count}`)", parse_mode="Markdown")
         return
@@ -1254,6 +1301,8 @@ def handle_admin_state_input(message):
         platform = state["platform"]
         duration = state["duration"]
         add_act = find_feature_key_by_button_text(text)
+        if add_act in ["add_single", "add_bulk"]:
+            try_delete_user_click_message(message)
         if add_act == "add_single":
             user_states[ADMIN_ID] = {"type": "waiting_single_key", "platform": platform, "duration": duration}
             send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('add_single')}*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
@@ -1448,10 +1497,10 @@ def handle_admin_stock_inline(call):
     func=lambda message: find_feature_key_by_button_text(message.text) in [
         "purchase",
         "my_keys",
-        "support",
+        "how_to_buy",
         "setup",
         "live_stock",
-        "how_to_buy",
+        "support",
     ]
 )
 def handle_main_reply_menu(message):
@@ -1459,19 +1508,12 @@ def handle_main_reply_menu(message):
     if is_blocked(user_id):
         return
 
+    try_delete_user_click_message(message)
+
     if user_id in user_states:
         del user_states[user_id]
 
     action = find_feature_key_by_button_text(message.text)
-
-    if action == "how_to_buy":
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            get_how_to_buy_text(),
-            reply_markup=get_main_menu_keyboard(user_id),
-            parse_mode="Markdown",
-        )
-        return
 
     if action == "purchase":
         user_states[user_id] = {"type": "purchase_platform"}
@@ -1521,6 +1563,15 @@ def handle_main_reply_menu(message):
                 reply_markup=markup,
                 parse_mode="Markdown",
             )
+        return
+
+    if action == "how_to_buy":
+        send_formatted_with_custom_emojis(
+            message.chat.id,
+            get_how_to_buy_text(),
+            reply_markup=get_main_menu_keyboard(user_id),
+            parse_mode="Markdown",
+        )
         return
 
     if action == "setup":
@@ -1612,6 +1663,7 @@ def handle_support_chat_messages(message):
     text = (message.text or "").strip()
     btn_key = find_feature_key_by_button_text(text)
     if btn_key == "back":
+        try_delete_user_click_message(message)
         if user_id in user_states:
             del user_states[user_id]
         send_formatted_with_custom_emojis(
@@ -1622,6 +1674,7 @@ def handle_support_chat_messages(message):
         )
         return
     if btn_key == "contact_owner":
+        try_delete_user_click_message(message)
         markup = types.InlineKeyboardMarkup()
         markup.add(types.InlineKeyboardButton(f"{feat_text('contact_owner')}", url=f"https://t.me/{OWNER_USERNAME}"))
         send_formatted_with_custom_emojis(
@@ -1767,6 +1820,7 @@ def handle_user_payment_input(message):
             handle_cancel_button(message)
             return
         if find_feature_key_by_button_text(text) == "back" or text.startswith("/"):
+            try_delete_user_click_message(message)
             if user_id in user_states and "qr_msg_id" in user_states[user_id] and user_states[user_id]["qr_msg_id"]:
                 try:
                     bot.delete_message(message.chat.id, user_states[user_id]["qr_msg_id"])
@@ -1933,6 +1987,8 @@ def handle_cancel_button(message):
     user_id = message.from_user.id
     if is_blocked(user_id):
         return
+
+    try_delete_user_click_message(message)
 
     if user_id not in user_states:
         send_formatted_with_custom_emojis(
