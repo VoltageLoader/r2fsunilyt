@@ -677,15 +677,13 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         "upi_id": upi_vpa or UPI_ID,
         "upi_name": UPI_NAME,
         "owner": OWNER_USERNAME,
-        "order_id": order_ref,
+        "order_id": "",
     }
     rendered, custom_ents = render_template_and_entities(
         qcfg["text_template"],
         token_map=qcfg.get("token_map") or [],
         context_vars=ctx,
     )
-    if order_ref and "ORDER ID:" not in rendered.upper():
-        rendered = f"{rendered}\n🆔 ORDER ID: `{order_ref}`"
     bindings = []
     for item in (qcfg.get("token_map") or []):
         if isinstance(item, (list, tuple)) and len(item) >= 3:
@@ -954,18 +952,15 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
             pass
 
     license_key = assigned_key["license_key"]
-    utr_val = (payment_info or {}).get("utr") or ""
-    utr_line = f"\n├ *UTR:* `{utr_val}`" if utr_val else ""
-
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
 
     send_formatted_with_custom_emojis(
         user_id,
-        f"{feat_emoji('my_keys')} *Payment Auto-Verified & Approved*\n"
+        f"{feat_emoji('my_keys')} *Payment Approved*\n"
         f"├ *Platform:* *{format_first_cap(platform)}*\n"
         f"├ *Plan:* *{plan_display}*\n"
-        f"├ *Key:* `{license_key}`{utr_line}\n\n"
+        f"└ *Key:* `{license_key}`\n\n"
         f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
@@ -1001,8 +996,7 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
             if ok:
                 send_formatted_with_custom_emojis(
                     ADMIN_ID,
-                    f"{feat_emoji('my_keys')} *Auto Approved*\n"
-                    f"├ Order: `{gateway_order_id}`\n"
+                    f"{feat_emoji('my_keys')} *Payment Approved*\n"
                     f"├ User: `{user_id}`\n"
                     f"└ Key: `{result}`",
                     parse_mode="Markdown",
@@ -2317,7 +2311,6 @@ def handle_admin_state_input(message):
                 payable_amt,
                 "custom",
                 f"Custom ₹{amount}",
-                order_ref=fg_order["gateway_order_id"],
                 upi_vpa=fg_order.get("upi_id") or UPI_ID,
             )
             send_photo_with_custom_emojis(
@@ -2734,7 +2727,6 @@ def handle_plan(call):
     gateway_order_id = fg_order["gateway_order_id"]
     payable_amount = fg_order["payable_amount"]
     qr_url = fg_order.get("qr_url")
-    checkout_url = fg_order.get("checkout_url")
     upi_intent = fg_order.get("upi_intent")
     gw_upi_id = fg_order.get("upi_id") or UPI_ID
 
@@ -2757,13 +2749,8 @@ def handle_plan(call):
         payable_amount,
         platform,
         plan_display,
-        order_ref=gateway_order_id,
         upi_vpa=gw_upi_id,
     )
-
-    inline_pay_markup = types.InlineKeyboardMarkup(row_width=1)
-    if checkout_url:
-        inline_pay_markup.add(types.InlineKeyboardButton("💳 Open Checkout / Pay", url=checkout_url))
 
     sent_msg = None
     try:
@@ -2777,20 +2764,19 @@ def handle_plan(call):
             caption=caption_text,
             emoji_bindings=qr_bindings,
             extra_entities=qr_custom_ents,
-            reply_markup=inline_pay_markup if checkout_url else None,
+            reply_markup=None,
         )
         send_formatted_with_custom_emojis(
             chat_id=call.message.chat.id,
-            text=f"{feat_emoji('dur_1d')} *Waiting For Auto Payment Verification...*",
+            text=f"{feat_emoji('dur_1d')} *Waiting For Payment Approval...*",
             parse_mode="Markdown",
             reply_markup=get_payment_reply_keyboard(),
         )
     except Exception as e:
         print(f"QR SEND ERROR: {e}")
-        fallback_txt = f"{caption_text}\n{checkout_url or upi_intent or ''}".strip()
         sent_msg = send_formatted_with_custom_emojis(
             chat_id=call.message.chat.id,
-            text=fallback_txt,
+            text=caption_text,
             emoji_bindings=qr_bindings + build_duration_emoji_bindings(duration),
             reply_markup=get_payment_reply_keyboard(),
         )
@@ -2852,7 +2838,7 @@ def handle_user_payment_input(message):
 
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"{feat_emoji('dur_1d')} *Auto Payment Verification Active (No SS / No UTR Needed)*",
+        f"{feat_emoji('dur_1d')} *Waiting For Payment Approval (No SS / No UTR Needed)*",
         parse_mode="Markdown",
         reply_markup=get_payment_reply_keyboard(),
     )
@@ -2998,10 +2984,12 @@ def handle_reset_key(call):
 # CATCH-ALL: FORWARD USER MESSAGES TO ADMIN
 # ============================================================
 @bot.message_handler(
-    func=lambda message:
+    func=lambda message: (
         message.from_user.id != ADMIN_ID
         and message.from_user.id not in user_states
-        and not is_order_cancel_text(message.text),
+        and not is_order_cancel_text(message.text)
+        and find_feature_key_by_button_text(message.text) is None
+    ),
     content_types=["text", "photo", "document", "video", "audio", "voice"],
 )
 def forward_user_messages_to_admin_catchall(message):
