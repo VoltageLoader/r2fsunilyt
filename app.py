@@ -350,9 +350,88 @@ def create_and_store_keys(platform, duration, count=1):
     return created
 
 # ============================================================
-# DYNAMIC FEATURE SYSTEM (WITH 60s IN-MEMORY CACHE)
+# DYNAMIC FEATURE SYSTEM + AUTO-SYNC + AUTO-SAVE TO APP.PY
 # ============================================================
 _FEATURES_CACHE = {"data": None, "expires_at": 0.0}
+
+def save_feature_to_app_py(fkey, label=None, emoji=None, custom_emoji_id=None, clear_custom_emoji=False):
+    """Bot me set kiye gaye feature emoji/name/custom_emoji_id ko app.py me auto-save karta hai."""
+    try:
+        file_path = os.path.abspath(__file__)
+        with open(file_path, "r", encoding="utf-8") as f:
+            source = f.read()
+
+        pattern = re.compile(
+            rf'(\s*"{re.escape(fkey)}"\s*:\s*\{{)(.*?)(\n\s*\}},)',
+            re.DOTALL,
+        )
+        match = pattern.search(source)
+        if not match:
+            return False
+
+        header, body, footer = match.group(1), match.group(2), match.group(3)
+
+        if label is not None and str(label).strip():
+            safe_lbl = format_first_cap(str(label)).replace("\\", "\\\\").replace('"', '\\"')
+            if re.search(r'"label"\s*:', body):
+                body = re.sub(r'("label"\s*:\s*)".*?"', rf'\1"{safe_lbl}"', body, count=1)
+            else:
+                body += f',\n        "label": "{safe_lbl}"'
+
+        if emoji is not None:
+            safe_emo = str(emoji).strip().replace("\\", "\\\\").replace('"', '\\"')
+            if re.search(r'"emoji"\s*:', body):
+                body = re.sub(r'("emoji"\s*:\s*)".*?"', rf'\1"{safe_emo}"', body, count=1)
+            else:
+                body += f',\n        "emoji": "{safe_emo}"'
+
+        if clear_custom_emoji:
+            ce_val = "None"
+        elif custom_emoji_id is not None:
+            cleaned_id = str(custom_emoji_id).strip().replace("\\", "\\\\").replace('"', '\\"')
+            ce_val = f'"{cleaned_id}"' if cleaned_id else "None"
+        else:
+            ce_val = None
+
+        if ce_val is not None:
+            if re.search(r'"custom_emoji_id"\s*:', body):
+                body = re.sub(
+                    r'("custom_emoji_id"\s*:\s*)(".*?"|None)',
+                    rf'\g<1>{ce_val}',
+                    body,
+                    count=1,
+                )
+            else:
+                body += f',\n        "custom_emoji_id": {ce_val}'
+
+        updated_source = source[: match.start()] + header + body + footer + source[match.end() :]
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write(updated_source)
+        return True
+    except Exception as e:
+        print(f"AUTO SAVE TO APP.PY ERROR ({fkey}): {e}")
+        return False
+
+def sync_app_config_to_db():
+    """app.py me set kiye gaye emojis, names aur plans ko startup par auto-sync karta hai."""
+    try:
+        fresh_features = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
+        settings_collection.update_one(
+            {"_id": "custom_features"},
+            {"$set": {"features": fresh_features}},
+            upsert=True,
+        )
+        _FEATURES_CACHE["data"] = fresh_features
+        _FEATURES_CACHE["expires_at"] = time.time() + 60.0
+
+        fresh_plans = get_default_plans_map()
+        settings_collection.update_one(
+            {"_id": "custom_plans"},
+            {"$set": {"plans": fresh_plans}},
+            upsert=True,
+        )
+    except Exception as e:
+        print(f"CONFIG SYNC ERROR: {e}")
 
 def get_features(force_refresh=False):
     now = time.time()
@@ -403,6 +482,13 @@ def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, cle
         upsert=True,
     )
     _FEATURES_CACHE["expires_at"] = 0.0
+    save_feature_to_app_py(
+        key,
+        label=label,
+        emoji=emoji,
+        custom_emoji_id=custom_emoji_id,
+        clear_custom_emoji=clear_custom_emoji,
+    )
 
 def reset_all_features():
     reset_map = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
@@ -412,6 +498,14 @@ def reset_all_features():
         upsert=True,
     )
     _FEATURES_CACHE["expires_at"] = 0.0
+    for k, v in reset_map.items():
+        save_feature_to_app_py(
+            k,
+            label=v.get("label"),
+            emoji=v.get("emoji"),
+            custom_emoji_id=v.get("custom_emoji_id"),
+            clear_custom_emoji=(v.get("custom_emoji_id") is None),
+        )
 
 def feat_cfg(key):
     default_item = DEFAULT_FEATURES.get(key, {"label": format_first_cap(key.replace("_", " ")), "emoji": "", "custom_emoji_id": None})
@@ -830,12 +924,10 @@ def build_qr_payload(upi_url, tag="qr", panel_title="UPI QR", amount_val=None, q
         canvas = Image.new("RGB", (card_w, card_h), (12, 17, 29))
         draw = ImageDraw.Draw(canvas)
 
-        # Subtle top glow & outer frame
-        _draw_rounded_rect(canvas_draw := draw, (14, 14, card_w - 14, card_h - 14), radius=24, fill=(17, 24, 39), outline=(44, 59, 88), width=2)
+        _draw_rounded_rect(draw, (14, 14, card_w - 14, card_h - 14), radius=24, fill=(17, 24, 39), outline=(44, 59, 88), width=2)
 
-        # Top header box (Selected Panel + Price)
         header_box = (30, 30, card_w - 30, 118)
-        _draw_rounded_rect(canvas_draw, header_box, radius=14, fill=(22, 31, 51), outline=(56, 76, 115), width=2)
+        _draw_rounded_rect(draw, header_box, radius=14, fill=(22, 31, 51), outline=(56, 76, 115), width=2)
 
         font_title = _load_font(20, bold=True)
         font_price = _load_font(23, bold=True)
@@ -853,46 +945,38 @@ def build_qr_payload(upi_url, tag="qr", panel_title="UPI QR", amount_val=None, q
         else:
             price_str = "UPI PAYMENT"
 
-        canvas_draw.text((48, 44), clean_panel[:34], fill=(226, 234, 248), font=font_title)
-        canvas_draw.text((48, 76), price_str, fill=(248, 250, 252), font=font_price)
+        draw.text((48, 44), clean_panel[:34], fill=(226, 234, 248), font=font_title)
+        draw.text((48, 76), price_str, fill=(248, 250, 252), font=font_price)
 
-        # Right pill badge
         badge_txt = "UPI QR"
-        b_left, b_top, b_right, b_bottom = canvas_draw.textbbox((0, 0), badge_txt, font=font_badge)
+        b_left, b_top, b_right, b_bottom = draw.textbbox((0, 0), badge_txt, font=font_badge)
         bw = (b_right - b_left) + 22
         bh = (b_bottom - b_top) + 10
         bx1 = card_w - 46
         bx0 = bx1 - bw
         by0 = 44
         by1 = by0 + bh
-        _draw_rounded_rect(canvas_draw, (bx0, by0, bx1, by1), radius=bh // 2, fill=(16, 140, 74))
-        canvas_draw.text((bx0 + 11, by0 + 4), badge_txt, fill=(236, 253, 245), font=font_badge)
+        _draw_rounded_rect(draw, (bx0, by0, bx1, by1), radius=bh // 2, fill=(16, 140, 74))
+        draw.text((bx0 + 11, by0 + 4), badge_txt, fill=(236, 253, 245), font=font_badge)
 
-        # White QR container box
         qr_box = (30, 134, card_w - 30, 586)
-        _draw_rounded_rect(canvas_draw, qr_box, radius=18, fill=(255, 255, 255), outline=(99, 102, 241), width=3)
+        _draw_rounded_rect(draw, qr_box, radius=18, fill=(255, 255, 255), outline=(99, 102, 241), width=3)
 
-        # Corner brackets inside white box (matching reference screenshot)
         br_color = (92, 77, 219)
         br_len = 28
         br_thick = 5
         inset = 14
         qx0, qy0, qx1, qy1 = qr_box[0] + inset, qr_box[1] + inset, qr_box[2] - inset, qr_box[3] - inset
 
-        # Top-left
-        canvas_draw.line([(qx0, qy0), (qx0 + br_len, qy0)], fill=br_color, width=br_thick)
-        canvas_draw.line([(qx0, qy0), (qx0, qy0 + br_len)], fill=br_color, width=br_thick)
-        # Top-right
-        canvas_draw.line([(qx1 - br_len, qy0), (qx1, qy0)], fill=br_color, width=br_thick)
-        canvas_draw.line([(qx1, qy0), (qx1, qy0 + br_len)], fill=br_color, width=br_thick)
-        # Bottom-left
-        canvas_draw.line([(qx0, qy1 - br_len), (qx0, qy1)], fill=br_color, width=br_thick)
-        canvas_draw.line([(qx0, qy1), (qx0 + br_len, qy1)], fill=br_color, width=br_thick)
-        # Bottom-right
-        canvas_draw.line([(qx1 - br_len, qy1), (qx1, qy1)], fill=br_color, width=br_thick)
-        canvas_draw.line([(qx1, qy1 - br_len), (qx1, qy1)], fill=br_color, width=br_thick)
+        draw.line([(qx0, qy0), (qx0 + br_len, qy0)], fill=br_color, width=br_thick)
+        draw.line([(qx0, qy0), (qx0, qy0 + br_len)], fill=br_color, width=br_thick)
+        draw.line([(qx1 - br_len, qy0), (qx1, qy0)], fill=br_color, width=br_thick)
+        draw.line([(qx1, qy0), (qx1, qy0 + br_len)], fill=br_color, width=br_thick)
+        draw.line([(qx0, qy1 - br_len), (qx0, qy1)], fill=br_color, width=br_thick)
+        draw.line([(qx0, qy1), (qx0 + br_len, qy1)], fill=br_color, width=br_thick)
+        draw.line([(qx1 - br_len, qy1), (qx1, qy1)], fill=br_color, width=br_thick)
+        draw.line([(qx1, qy1 - br_len), (qx1, qy1)], fill=br_color, width=br_thick)
 
-        # Render QR inside white box
         qr_area_size = 380
         qr_x = (card_w - qr_area_size) // 2
         qr_y = (qr_box[1] + qr_box[3] - qr_area_size) // 2
@@ -908,7 +992,7 @@ def build_qr_payload(upi_url, tag="qr", panel_title="UPI QR", amount_val=None, q
                         y_a = int(round(qr_y + r * cell))
                         x_b = int(round(qr_x + (c + 1) * cell))
                         y_b = int(round(qr_y + (r + 1) * cell))
-                        canvas_draw.rectangle([x_a, y_a, x_b, y_b], fill=(12, 16, 26))
+                        draw.rectangle([x_a, y_a, x_b, y_b], fill=(12, 16, 26))
         elif isinstance(matrix_or_img, Image.Image):
             resized = matrix_or_img.resize((qr_area_size, qr_area_size), Image.Resampling.NEAREST).convert("RGB")
             canvas.paste(resized, (qr_x, qr_y))
@@ -916,15 +1000,13 @@ def build_qr_payload(upi_url, tag="qr", panel_title="UPI QR", amount_val=None, q
             raw_qr = qrcode.make(upi_url).convert("RGB").resize((qr_area_size, qr_area_size), Image.Resampling.NEAREST)
             canvas.paste(raw_qr, (qr_x, qr_y))
 
-        # Bottom status bar
         footer_box = (30, 600, card_w - 30, 634)
-        _draw_rounded_rect(canvas_draw, footer_box, radius=10, fill=(21, 29, 48), outline=(44, 59, 88), width=1)
+        _draw_rounded_rect(draw, footer_box, radius=10, fill=(21, 29, 48), outline=(44, 59, 88), width=1)
         footer_txt = "GPAY  |  PHONEPE  |  PAYTM  |  BHIM  |  AUTO VERIFY"
-        f_left, f_top, f_right, f_bottom = canvas_draw.textbbox((0, 0), footer_txt, font=font_footer)
+        f_left, f_top, f_right, f_bottom = draw.textbbox((0, 0), footer_txt, font=font_footer)
         fx = (card_w - (f_right - f_left)) // 2
-        fy = footer_box[0]
         fy = (footer_box[1] + footer_box[3] - (f_bottom - f_top)) // 2
-        canvas_draw.text((fx, fy), footer_txt, fill=(148, 163, 184), font=font_footer)
+        draw.text((fx, fy), footer_txt, fill=(148, 163, 184), font=font_footer)
 
         bio = io.BytesIO()
         canvas.save(bio, format="PNG")
@@ -2195,7 +2277,7 @@ def handle_admin_state_input(message):
         c_prefix = f"{curr['emoji']} " if curr.get("emoji") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{c_prefix}*{fkey}* name updated to: *{curr['label']}*",
+            f"{c_prefix}*{fkey}* name updated & saved to app.py: *{curr['label']}*",
             parse_mode="Markdown",
             reply_markup=get_main_menu_keyboard(user_id),
         )
@@ -2211,7 +2293,7 @@ def handle_admin_state_input(message):
             user_states[ADMIN_ID] = {"type": "feature_editor"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{emo_char} *{curr['label']}* (`{fkey}`) ke liye premium emoji auto-set ho gaya!\nId: `{ceid}`",
+                f"{emo_char} *{curr['label']}* (`{fkey}`) ke liye premium emoji set & app.py me save ho gaya!\nId: `{ceid}`",
                 emoji_bindings=[(emo_char, ceid)],
                 reply_markup=get_super_admin_reply_keyboard(),
             )
@@ -2224,7 +2306,7 @@ def handle_admin_state_input(message):
             c_prefix = f"{curr['emoji']} " if curr.get("emoji") else ""
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{c_prefix}*{fkey}* Custom Emoji Id set to `{text}` for *{curr['label']}*",
+                f"{c_prefix}*{fkey}* Custom Emoji Id set `{text}` & saved to app.py for *{curr['label']}*",
                 parse_mode="Markdown",
                 reply_markup=get_super_admin_reply_keyboard(),
             )
@@ -2237,7 +2319,7 @@ def handle_admin_state_input(message):
             c_prefix = f"{curr['emoji']} " if curr.get("emoji") else ""
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{c_prefix}*{fkey}* emoji updated to: *{curr['label']}*",
+                f"{c_prefix}*{fkey}* emoji updated & saved to app.py: *{curr['label']}*",
                 parse_mode="Markdown",
                 reply_markup=get_super_admin_reply_keyboard(),
             )
@@ -3305,6 +3387,7 @@ def run_flask():
 # START BOT
 # ============================================================
 if __name__ == "__main__":
+    sync_app_config_to_db()
     threading.Thread(target=run_flask, daemon=True).start()
 
     try:
