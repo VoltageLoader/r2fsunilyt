@@ -8,6 +8,7 @@ import time
 import urllib.parse
 
 from flask import Flask
+import requests
 import telebot
 from telebot import types
 from pymongo import MongoClient, ASCENDING
@@ -25,6 +26,10 @@ except Exception:
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
+# Fam API Config (Render Environment Variables me FAM_API_KEY aur FAM_STATUS_URL set karein)
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "Fam_afae613af1115aaf7af8cf12706c9c42690f4d94").strip()
+FAM_STATUS_URL = os.environ.get("FAM_STATUS_URL", "").strip()
+
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
 
@@ -32,8 +37,8 @@ if not MONGODB_URI:
     raise ValueError("MONGODB_URI ENVIRONMENT VARIABLE IS NOT SET")
 
 ADMIN_ID = 6795305850
-UPI_ID = "8905094188@ybl"
-UPI_NAME = "NEXA CYBER"
+UPI_ID = "r2fsunilyt@fam"
+UPI_NAME = "R2FSUNILYT"
 OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
@@ -43,7 +48,7 @@ DEFAULT_QR_TEXT_TEMPLATE = (
     "⚡ PLATFORM: {platform}\n"
     "📦 PLAN: {plan}\n"
     '🏦 UPI ID: "{upi_id}"\n\n'
-    "✅SEND PAYMENT SCREENSHOT HERE FOR VERIFICATION⬇️\n\n"
+    "⚡ AUTO VERIFICATION ACTIVE (NO SS / NO UTR NEEDED)\n"
     "⏳ QR CODE VALID FOR 5 MINUTES.\n"
     "⚡ COMPLETE YOUR PAYMENT BEFORE IT EXPIRES.⚡"
 )
@@ -94,7 +99,6 @@ def get_raw_user_name(user_obj):
 # ALL EDITABLE FEATURES (FIRST LETTER CAPITAL, REST SMALL)
 # ============================================================
 DEFAULT_FEATURES = {
-    # Main Menu (Ordered 1 to 6 + Admin 7, 8 & 9)
     "purchase": {"label": "Purchase Key", "emoji": "🛒", "custom_emoji_id": None},
     "my_keys": {"label": "My Keys", "emoji": "🔑", "custom_emoji_id": None},
     "how_to_buy": {"label": "How To Buy", "emoji": "📖", "custom_emoji_id": None},
@@ -105,20 +109,17 @@ DEFAULT_FEATURES = {
     "broadcast": {"label": "Broadcast", "emoji": "📢", "custom_emoji_id": None},
     "gen_key": {"label": "Generate Key", "emoji": "⚡", "custom_emoji_id": None},
 
-    # Platforms & Ios Products
     "android": {"label": "Android", "emoji": "🤖", "custom_emoji_id": None},
     "ios": {"label": "Ios", "emoji": "🍏", "custom_emoji_id": None},
     "win_ios": {"label": "Win Ios", "emoji": "🍏", "custom_emoji_id": None},
     "aurix_ios": {"label": "Aurix Ios", "emoji": "🍏", "custom_emoji_id": None},
 
-    # Durations
     "dur_5h": {"label": "5 Hour", "emoji": "⏳", "custom_emoji_id": None},
     "dur_1d": {"label": "1 Day", "emoji": "⏳", "custom_emoji_id": None},
     "dur_2d": {"label": "2 Day", "emoji": "⏳", "custom_emoji_id": None},
     "dur_7d": {"label": "7 Day", "emoji": "⏳", "custom_emoji_id": None},
     "dur_30d": {"label": "30 Day", "emoji": "⏳", "custom_emoji_id": None},
 
-    # Super Admin & Managers
     "qr": {"label": "Qr Code Manager", "emoji": "⚡", "custom_emoji_id": None},
     "manager": {"label": "Loader Manager", "emoji": "📂", "custom_emoji_id": None},
     "feature_editor": {"label": "Feature Editor", "emoji": "🛠️", "custom_emoji_id": None},
@@ -128,7 +129,6 @@ DEFAULT_FEATURES = {
     "delete_key": {"label": "Delete Key", "emoji": "🗑️", "custom_emoji_id": None},
     "stock_mgr": {"label": "Stock", "emoji": "📦", "custom_emoji_id": None},
 
-    # Sub-actions & Notices
     "change_qr": {"label": "Change Upi Qr", "emoji": "🖼️", "custom_emoji_id": None},
     "custom_qr": {"label": "Generate Custom Qr", "emoji": "🎨", "custom_emoji_id": None},
     "edit_qr_text": {"label": "Edit Qr Text", "emoji": "✏️", "custom_emoji_id": None},
@@ -221,7 +221,7 @@ except Exception as e:
     raise RuntimeError(f"MONGODB CONNECTION FAILED: {e}")
 
 # ============================================================
-# DYNAMIC PLANS (PRICE & DURATION EDITABLE FROM BOT)
+# DYNAMIC PLANS
 # ============================================================
 def get_default_plans_map():
     return {
@@ -307,7 +307,7 @@ def get_ios_durations():
     return seen or ["1 Day", "7 Day", "30 Day"]
 
 # ============================================================
-# KEY GENERATOR HELPER (ANDROID & IOS)
+# KEY GENERATOR HELPER
 # ============================================================
 def generate_unique_license_key(platform):
     prefix = "R2F-AND" if platform == "android" else "R2F-IOS"
@@ -341,7 +341,7 @@ def create_and_store_keys(platform, duration, count=1):
     return created
 
 # ============================================================
-# DYNAMIC FEATURE SYSTEM (AUTO PREMIUM EMOJI EVERYWHERE)
+# DYNAMIC FEATURE SYSTEM
 # ============================================================
 def get_features():
     features = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
@@ -703,8 +703,8 @@ def get_how_to_buy_text():
         f"Select your platform ({feat_label('android')} / {feat_label('ios')}).\n\n"
         "Choose your preferred plan.\n\n"
         f"Scan the {feat_label('qr')} code and pay the exact amount within 5 minutes.\n\n"
-        "Send your payment screenshot for verification.\n\n"
-        "After Admin approval, your License Key will be delivered directly to your Telegram chat.\n\n"
+        "Payment completes and verifies automatically — no screenshot or UTR needed.\n\n"
+        "Once verified, your License Key is delivered automatically to your Telegram chat.\n\n"
         f"Need Help? {feat_text('contact_owner')}: @{OWNER_USERNAME}"
     )
 
@@ -757,7 +757,7 @@ def build_qr_payload(upi_url, tag="qr"):
     return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
 
 # ============================================================
-# HELPER: SETUP LINKS (FIXED FOR ANDROID & IOS)
+# HELPER: SETUP LINKS
 # ============================================================
 def get_setup_link(platform):
     plat_key = f"setup_link_{(platform or 'android').strip().lower()}"
@@ -832,6 +832,156 @@ def forward_message_to_admin(message):
         admin_reply_map[sent_forward.message_id] = user_id
     except Exception as e:
         print(f"ERROR FORWARDING MESSAGE TO ADMIN: {e}")
+
+# ============================================================
+# AUTO PAYMENT VERIFICATION & KEY DELIVERY (NO SS / NO UTR)
+# ============================================================
+def is_payment_confirmed_by_fam_api(order_doc):
+    if not FAM_API_KEY or not FAM_STATUS_URL:
+        return False
+
+    order_ref = order_doc.get("tr_ref") or str(order_doc["id"])
+    expected_amount = float(order_doc.get("amount", 0) or 0)
+
+    headers = {
+        "Authorization": f"Bearer {FAM_API_KEY}",
+        "x-api-key": FAM_API_KEY,
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "order_id": order_ref,
+        "tr_ref": order_ref,
+        "upi_id": UPI_ID,
+        "amount": expected_amount,
+    }
+
+    try:
+        resp = requests.post(FAM_STATUS_URL, headers=headers, json=payload, timeout=10)
+        if resp.status_code != 200:
+            resp = requests.get(
+                FAM_STATUS_URL,
+                headers={"Authorization": f"Bearer {FAM_API_KEY}", "x-api-key": FAM_API_KEY},
+                params={"order_id": order_ref, "tr_ref": order_ref},
+                timeout=10,
+            )
+        if resp.status_code != 200:
+            return False
+
+        body = resp.json()
+        data_obj = body.get("data") if isinstance(body.get("data"), dict) else body
+        raw_status = str(
+            data_obj.get("status")
+            or data_obj.get("payment_status")
+            or data_obj.get("txn_status")
+            or body.get("status")
+            or ""
+        ).upper()
+        paid_val = (
+            data_obj.get("amount")
+            or data_obj.get("paid_amount")
+            or data_obj.get("txn_amount")
+            or 0
+        )
+        paid_amount = float(paid_val or 0)
+
+        is_paid = raw_status in {"SUCCESS", "PAID", "COMPLETED", "CAPTURED", "VERIFIED"}
+        amount_ok = (paid_amount <= 0) or (int(round(paid_amount)) >= int(expected_amount))
+        return is_paid and amount_ok
+    except Exception as e:
+        print(f"FAM AUTO VERIFY ERROR: {e}")
+        return False
+
+def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None):
+    locked_order = orders_collection.find_one_and_update(
+        {"id": order_id, "status": "pending"},
+        {"$set": {"status": "processing"}},
+        return_document=True,
+    )
+    if not locked_order:
+        return False, "already_handled"
+
+    user_id = locked_order["user_id"]
+    platform = locked_order.get("platform", "android")
+    duration = locked_order["duration"]
+    plan_display = locked_order.get("plan_display", duration)
+
+    key_row = keys_collection.find_one(
+        {"platform": platform, "duration": duration, "status": "unused"},
+        {"id": 1, "license_key": 1},
+    )
+    if not key_row:
+        orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending"}})
+        return False, "out_of_stock"
+
+    assigned_key = keys_collection.find_one_and_update(
+        {"id": key_row["id"], "status": "unused"},
+        {"$set": {"status": "used", "assigned_to": user_id, "assigned_at": time.time()}},
+        return_document=True,
+    )
+    if not assigned_key:
+        orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending"}})
+        return False, "key_taken"
+
+    orders_collection.update_one({"id": order_id}, {"$set": {"status": "approved"}})
+
+    st = user_states.get(user_id)
+    target_qr_id = qr_msg_id or (st.get("qr_msg_id") if st and st.get("order_id") == order_id else None)
+    target_chat_id = chat_id or user_id
+    if st and st.get("order_id") == order_id:
+        user_states.pop(user_id, None)
+
+    if target_qr_id:
+        try:
+            bot.delete_message(target_chat_id, target_qr_id)
+        except Exception:
+            pass
+
+    license_key = assigned_key["license_key"]
+    key_markup = types.InlineKeyboardMarkup(row_width=1)
+    key_markup.add(build_copy_key_button(license_key))
+
+    send_formatted_with_custom_emojis(
+        user_id,
+        f"{feat_emoji('my_keys')} *Payment Auto-Verified & Approved*\n"
+        f"├ *Platform:* *{format_first_cap(platform)}*\n"
+        f"├ *Plan:* *{plan_display}*\n"
+        f"└ *Key:* `{license_key}`\n\n"
+        f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
+        emoji_bindings=build_duration_emoji_bindings(duration),
+        parse_mode="Markdown",
+        reply_markup=key_markup,
+    )
+
+    setup_url = get_setup_link(platform)
+    setup_markup = types.InlineKeyboardMarkup(row_width=1)
+    setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link", url=setup_url))
+    send_formatted_with_custom_emojis(
+        user_id,
+        f"{feat_text('setup')}\n{setup_url}",
+        parse_mode="Markdown",
+        reply_markup=setup_markup,
+    )
+    return True, license_key
+
+def auto_payment_poller(chat_id, user_id, order_id, qr_msg_id=None):
+    deadline = time.time() + 300
+    while time.time() < deadline:
+        time.sleep(6)
+        row = orders_collection.find_one({"id": order_id})
+        if not row or row.get("status") != "pending":
+            return
+        if is_payment_confirmed_by_fam_api(row):
+            ok, result = auto_fulfill_order(order_id, chat_id=chat_id, qr_msg_id=qr_msg_id)
+            if ok:
+                send_formatted_with_custom_emojis(
+                    ADMIN_ID,
+                    f"{feat_emoji('my_keys')} *Auto Approved*\n"
+                    f"├ Order: `#{order_id}`\n"
+                    f"├ User: `{user_id}`\n"
+                    f"└ Key: `{result}`",
+                    parse_mode="Markdown",
+                )
+            return
 
 # ============================================================
 # BACKGROUND WORKER (AUTO DELETE EXPIRED QR AFTER 5 MIN)
@@ -1015,7 +1165,7 @@ def handle_cancel_button(message):
     )
 
 # ============================================================
-# INLINE PLAN SENDERS & LIVE STOCK / PRICE LIST (WITH PREMIUM EMOJIS)
+# INLINE PLAN SENDERS & LIVE STOCK / PRICE LIST
 # ============================================================
 def build_duration_emoji_bindings(duration_str):
     bindings = []
@@ -1148,7 +1298,7 @@ def send_live_stock_and_prices(chat_id):
     )
 
 # ============================================================
-# START COMMAND (MINIMAL WELCOME TO <EXACT USER NAME>)
+# START COMMAND
 # ============================================================
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
@@ -1298,7 +1448,7 @@ def handle_platform_back(message):
     )
 
 # ============================================================
-# PLATFORM SELECTION (PURCHASE / SETUP) - ANDROID & IOS
+# PLATFORM SELECTION (PURCHASE / SETUP)
 # ============================================================
 @bot.message_handler(
     func=lambda message:
@@ -1480,7 +1630,6 @@ def sa_loader_manager_handler(message):
         reply_markup=get_unified_loader_manager_keyboard(),
     )
 
-# --- PLAN & PRICE EDITOR ---
 def send_plan_editor_home(chat_id):
     user_states[ADMIN_ID] = {"type": "plan_editor"}
     pm = get_all_plans()
@@ -1599,7 +1748,6 @@ def handle_plan_editor_callback(call):
             reply_markup=get_back_reply_keyboard(),
         )
 
-# --- FEATURE EDITOR ---
 def send_feature_edit_panel(chat_id, fkey):
     if fkey not in DEFAULT_FEATURES:
         return
@@ -2497,7 +2645,7 @@ def handle_delete_my_key(call):
             pass
 
 # ============================================================
-# HANDLE PLAN (PURCHASE) - ANDROID & IOS
+# HANDLE PLAN (AUTO QR + AUTO PAYMENT VERIFICATION)
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -2524,8 +2672,10 @@ def handle_plan(call):
 
     current_time = time.time()
     order_id = get_next_id("orders")
+    unique_tr = f"R2F{order_id}{int(current_time)}"
     orders_collection.insert_one({
         "id": order_id,
+        "tr_ref": unique_tr,
         "user_id": user_id,
         "platform": platform,
         "duration": duration,
@@ -2535,7 +2685,6 @@ def handle_plan(call):
         "status": "pending",
     })
     static_qr_doc = loaders_collection.find_one({"loader_key": "static_upi_qr"})
-    unique_tr = f"R2F{order_id}{int(current_time)}"
     upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
     caption_text, qr_bindings, qr_custom_ents = build_qr_caption(amount, platform, plan_display)
     sent_msg = None
@@ -2571,6 +2720,7 @@ def handle_plan(call):
     user_states[user_id] = {
         "type": "plan",
         "order_id": order_id,
+        "tr_ref": unique_tr,
         "platform": platform,
         "duration": duration,
         "plan_display": plan_display,
@@ -2579,13 +2729,18 @@ def handle_plan(call):
         "qr_msg_id": qr_msg_id,
     }
     threading.Thread(
+        target=auto_payment_poller,
+        args=(call.message.chat.id, user_id, order_id, qr_msg_id),
+        daemon=True,
+    ).start()
+    threading.Thread(
         target=send_timeout_failed_message,
         args=(call.message.chat.id, user_id, order_id, qr_msg_id),
         daemon=True,
     ).start()
 
 # ============================================================
-# HANDLE SCREENSHOT
+# AUTO PAYMENT MODE: NO SCREENSHOT / NO UTR REQUIRED
 # ============================================================
 @bot.message_handler(
     func=lambda message:
@@ -2615,55 +2770,13 @@ def handle_user_payment_input(message):
                 except Exception:
                     pass
             return
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('qr')} *Send Screenshot*", parse_mode="Markdown", reply_markup=get_payment_reply_keyboard())
-        return
 
-    if message.photo:
-        order_id = state.get("order_id")
-        platform = state.get("platform", "android")
-        duration = state.get("duration", "1 Day")
-        plan_display = state.get("plan_display", duration)
-        amount = state.get("amount", 0)
-        if order_id is not None:
-            orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending_admin"}})
-        if state.get("qr_msg_id"):
-            try:
-                bot.delete_message(message.chat.id, state["qr_msg_id"])
-            except Exception:
-                pass
-        user_states.pop(user_id, None)
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            f"{feat_emoji('dur_1d')} *Verifying Payment*",
-            emoji_bindings=build_duration_emoji_bindings(duration),
-            parse_mode="Markdown",
-            reply_markup=get_main_menu_keyboard(user_id),
-        )
-        markup = types.InlineKeyboardMarkup(row_width=2)
-        markup.add(
-            types.InlineKeyboardButton("Approve", callback_data=f"adm_yes_{order_id}"),
-            types.InlineKeyboardButton("Reject", callback_data=f"adm_no_{order_id}"),
-        )
-        user_info = message.from_user
-        username_str = f"@{user_info.username}" if user_info.username else "NO USERNAME"
-        first_name = get_raw_user_name(user_info)
-        admin_text = (
-            f"{feat_emoji('purchase')} New Payment\n"
-            f"├ User: {first_name} ({username_str})\n"
-            f"├ Id: {user_id}\n"
-            f"├ Platform: {format_first_cap(platform)}\n"
-            f"├ Plan: {plan_display}\n"
-            f"└ Amount: ₹{amount}"
-        )
-        try:
-            bot.send_photo(
-                ADMIN_ID,
-                photo=message.photo[-1].file_id,
-                caption=admin_text,
-                reply_markup=markup,
-            )
-        except Exception:
-            pass
+    send_formatted_with_custom_emojis(
+        message.chat.id,
+        f"{feat_emoji('dur_1d')} *Auto Payment Verification Active (No SS / No UTR Needed)*",
+        parse_mode="Markdown",
+        reply_markup=get_payment_reply_keyboard(),
+    )
 
 # ============================================================
 # ADMIN YES / NO CALLBACK
