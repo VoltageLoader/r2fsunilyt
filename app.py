@@ -64,7 +64,7 @@ ANDROID_DURATIONS = [dur for _, dur, _ in ANDROID_PLANS]
 IOS_DURATIONS = ["1 Day", "7 Day", "30 Day"]
 
 # ============================================================
-# EDITABLE FEATURES (NAME + FALLBACK EMOJI + CUSTOM EMOJI ID)
+# ALL EDITABLE FEATURES (NAME + FALLBACK EMOJI + CUSTOM EMOJI ID)
 # ============================================================
 DEFAULT_FEATURES = {
     "purchase": {"label": "PURCHASE KEY", "emoji": "🛒", "custom_emoji_id": None},
@@ -75,9 +75,13 @@ DEFAULT_FEATURES = {
     "how_to_buy": {"label": "HOW TO BUY", "emoji": "📖", "custom_emoji_id": None},
     "android": {"label": "ANDROID", "emoji": "🤖", "custom_emoji_id": None},
     "ios": {"label": "iOS", "emoji": "🍏", "custom_emoji_id": None},
+    "dur_5h": {"label": "5 HOUR", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_1d": {"label": "1 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_2d": {"label": "2 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_7d": {"label": "7 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_30d": {"label": "30 DAY", "emoji": "⏳", "custom_emoji_id": None},
     "super_admin": {"label": "SUPER ADMIN", "emoji": "👑", "custom_emoji_id": None},
     "broadcast": {"label": "BROADCAST", "emoji": "📢", "custom_emoji_id": None},
-    "back": {"label": "BACK", "emoji": "🔙", "custom_emoji_id": None},
     "manager": {"label": "LOADER MANAGER", "emoji": "📂", "custom_emoji_id": None},
     "qr": {"label": "QR CODE MANAGER", "emoji": "⚡", "custom_emoji_id": None},
     "feature_editor": {"label": "FEATURE EDITOR", "emoji": "🛠️", "custom_emoji_id": None},
@@ -85,11 +89,16 @@ DEFAULT_FEATURES = {
     "add_key": {"label": "ADD KEY", "emoji": "🔑", "custom_emoji_id": None},
     "delete_key": {"label": "DELETE KEY", "emoji": "🗑️", "custom_emoji_id": None},
     "stock_mgr": {"label": "STOCK", "emoji": "📦", "custom_emoji_id": None},
-    "dur_5h": {"label": "5 HOUR", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_1d": {"label": "1 DAY", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_2d": {"label": "2 DAY", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_7d": {"label": "7 DAY", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_30d": {"label": "30 DAY", "emoji": "⏳", "custom_emoji_id": None},
+    "back": {"label": "BACK", "emoji": "🔙", "custom_emoji_id": None},
+}
+
+RELATED_FEATURE_GROUPS = {
+    "purchase": ["android", "ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "live_stock": ["android", "ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "ios": ["dur_1d", "dur_7d", "dur_30d"],
+    "super_admin": ["qr", "manager", "feature_editor", "broadcast"],
+    "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "android", "ios"],
 }
 
 DURATION_FEATURE_KEYS = {
@@ -154,7 +163,7 @@ except Exception as e:
     raise RuntimeError(f"MONGODB CONNECTION FAILED: {e}")
 
 # ============================================================
-# DYNAMIC FEATURE SYSTEM (NAME + EMOJI + CUSTOM EMOJI ID)
+# DYNAMIC FEATURE SYSTEM (AUTO CUSTOM EMOJI + ID)
 # ============================================================
 def get_features():
     features = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
@@ -253,36 +262,10 @@ def extract_custom_emoji_ids_from_message(message):
 
 def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, reply_markup=None, parse_mode=None):
     """
-    emoji_bindings: list of tuples (emoji_str, custom_emoji_id)
-    Automatically creates UTF-16 custom_emoji entities for matching emoji occurrences.
+    Automatically attaches UTF-16 custom_emoji entities for any feature with a saved custom_emoji_id.
     """
-    entities = []
-    if emoji_bindings and text:
-        utf16_full = text.encode("utf-16-le")
-        for emo_str, ceid in emoji_bindings:
-            if not emo_str or not ceid:
-                continue
-            emo_utf16 = emo_str.encode("utf-16-le")
-            emo_len_units = len(emo_utf16) // 2
-            search_pos_bytes = 0
-            while True:
-                idx = utf16_full.find(emo_utf16, search_pos_bytes)
-                if idx == -1:
-                    break
-                if idx % 2 == 0:
-                    offset_units = idx // 2
-                    entities.append(
-                        types.MessageEntity(
-                            type="custom_emoji",
-                            offset=offset_units,
-                            length=emo_len_units,
-                            custom_emoji_id=str(ceid),
-                        )
-                    )
-                search_pos_bytes = idx + len(emo_utf16)
-
-    if entities:
-        # Strip markdown asterisks if sending plain text with custom_emoji entities so offsets match cleanly
+    has_active_binding = any(bool(emo and ceid) for emo, ceid in (emoji_bindings or []))
+    if has_active_binding and text:
         clean_text = text.replace("*", "").replace("`", "")
         rebuilt_entities = []
         utf16_clean = clean_text.encode("utf-16-le")
@@ -467,125 +450,104 @@ def send_timeout_failed_message(chat_id, user_id, order_id):
         print(f"TIMEOUT WORKER ERROR: {e}")
 
 # ============================================================
-# KEYBOARDS (DYNAMIC NAME + FALLBACK EMOJI)
+# KEYBOARDS (4 ONE SIDE, 4 OTHER SIDE / BALANCED 2-COL FRAME)
 # ============================================================
+def add_balanced_rows(markup, keys_list, cols=2):
+    for i in range(0, len(keys_list), cols):
+        row_keys = keys_list[i:i + cols]
+        markup.row(*(types.KeyboardButton(feat_text(k)) for k in row_keys))
+
 def get_main_menu_keyboard(user_id=None):
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
-        types.KeyboardButton(feat_text("purchase")),
-        types.KeyboardButton(feat_text("my_keys")),
-    )
-    markup.add(
-        types.KeyboardButton(feat_text("support")),
-        types.KeyboardButton(feat_text("setup")),
-    )
-    markup.add(
-        types.KeyboardButton(feat_text("live_stock")),
-    )
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    main_keys = [
+        "purchase", "my_keys",
+        "support", "setup",
+        "live_stock", "how_to_buy",
+    ]
     if user_id == ADMIN_ID:
-        markup.add(
-            types.KeyboardButton(feat_text("super_admin")),
-            types.KeyboardButton(feat_text("broadcast")),
-        )
-    markup.add(
-        types.KeyboardButton(feat_text("how_to_buy")),
-    )
+        main_keys.extend(["super_admin", "broadcast"])
+    add_balanced_rows(markup, main_keys, cols=2)
     return markup
 
 def get_purchase_platform_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
-        types.KeyboardButton(feat_text("android")),
-        types.KeyboardButton(feat_text("ios")),
-    )
-    markup.add(types.KeyboardButton(feat_text("back")))
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    add_balanced_rows(markup, ["android", "ios"], cols=2)
+    markup.row(types.KeyboardButton(feat_text("back")))
     return markup
 
 def get_super_admin_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
-        types.KeyboardButton(feat_text("qr")),
-        types.KeyboardButton(feat_text("manager")),
-    )
-    markup.add(
-        types.KeyboardButton(feat_text("feature_editor")),
-        types.KeyboardButton(feat_text("back")),
-    )
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    add_balanced_rows(markup, ["qr", "manager", "feature_editor", "back"], cols=2)
     return markup
 
 def get_unified_loader_manager_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
-        types.KeyboardButton(feat_text("upload_link")),
-        types.KeyboardButton(feat_text("add_key")),
-        types.KeyboardButton(feat_text("delete_key")),
-        types.KeyboardButton(feat_text("stock_mgr")),
-        types.KeyboardButton(feat_text("back")),
-    )
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    add_balanced_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr"], cols=2)
+    markup.row(types.KeyboardButton(feat_text("back")))
     return markup
 
 def get_manager_platform_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
-        types.KeyboardButton(feat_text("android")),
-        types.KeyboardButton(feat_text("ios")),
-    )
-    markup.add(types.KeyboardButton(feat_text("back")))
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    add_balanced_rows(markup, ["android", "ios"], cols=2)
+    markup.row(types.KeyboardButton(feat_text("back")))
     return markup
 
 def get_qr_manager_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(
         types.KeyboardButton("🖼️ CHANGE UPI QR"),
         types.KeyboardButton("🎨 GENERATE CUSTOM QR"),
+    )
+    markup.row(
         types.KeyboardButton("🔄 RESET QR"),
         types.KeyboardButton(feat_text("back")),
     )
     return markup
 
 def get_delete_options_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
-    markup.add(
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(
         types.KeyboardButton("🗑️ DELETE SINGLE KEY"),
         types.KeyboardButton("🗑️ DELETE ALL KEYS"),
+    )
+    markup.row(
         types.KeyboardButton("💥 DELETE ALL PLATFORM KEYS"),
         types.KeyboardButton(feat_text("back")),
     )
     return markup
 
 def get_durations_reply_keyboard(durations):
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    for d in durations:
-        df = dur_feat(d)
-        markup.add(types.KeyboardButton(f"{df['emoji']} {df['label']}"))
-    markup.add(types.KeyboardButton(feat_text("back")))
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    d_keys = [DURATION_FEATURE_KEYS[d] for d in durations if d in DURATION_FEATURE_KEYS]
+    add_balanced_rows(markup, d_keys, cols=2)
+    markup.row(types.KeyboardButton(feat_text("back")))
     return markup
 
 def get_key_method_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
-    markup.add(
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(
         types.KeyboardButton("➕ ADD SINGLE KEY"),
         types.KeyboardButton("📦 ADD BULK KEYS"),
-        types.KeyboardButton(feat_text("back")),
     )
+    markup.row(types.KeyboardButton(feat_text("back")))
     return markup
 
 def get_support_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    markup.add(
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(
         types.KeyboardButton("📞 CONTACT OWNER"),
         types.KeyboardButton(feat_text("back")),
     )
     return markup
 
 def get_back_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
-    markup.add(types.KeyboardButton(feat_text("back")))
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton(feat_text("back")))
     return markup
 
 def get_payment_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
-    markup.add(types.KeyboardButton("❌ ORDER CANCEL"))
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    markup.row(types.KeyboardButton("❌ ORDER CANCEL"))
     return markup
 
 # ============================================================
@@ -867,7 +829,7 @@ def broadcast_prompt(message):
     )
 
 # ============================================================
-# SUPER ADMIN PANEL, MANAGERS & FULL FEATURE EDITOR
+# SUPER ADMIN PANEL, MANAGERS & AUTO CUSTOM EMOJI EDITOR
 # ============================================================
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
 def super_admin_panel(message):
@@ -901,14 +863,57 @@ def sa_loader_manager_handler(message):
         reply_markup=get_unified_loader_manager_keyboard(),
     )
 
+def send_feature_edit_panel(chat_id, fkey):
+    if fkey not in DEFAULT_FEATURES:
+        return
+    feats = get_features()
+    curr = feats[fkey]
+    user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
+
+    related_keys = RELATED_FEATURE_GROUPS.get(fkey, [])
+    related_lines = []
+    for rk in related_keys:
+        rc = feats[rk]
+        cid_txt = f"`{rc['custom_emoji_id']}`" if rc.get("custom_emoji_id") else "`None`"
+        related_lines.append(f"  • {rc['emoji']} *{rc['label']}* (`{rk}`) → ID: {cid_txt}")
+
+    related_block = ""
+    if related_lines:
+        related_block = "\n\n*Related Options (Tap to set Emoji):*\n" + "\n".join(related_lines)
+
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.add(
+        types.InlineKeyboardButton("🧹 CLEAR EMOJI ID", callback_data=f"editfeat_clear_ceid_{fkey}"),
+        types.InlineKeyboardButton("✏️ CHANGE NAME", callback_data=f"editfeat_mode_name_{fkey}"),
+    )
+    for rk in related_keys:
+        rc = feats[rk]
+        markup.add(
+            types.InlineKeyboardButton(
+                f"🎯 {rc['emoji']} {rc['label']}",
+                callback_data=f"editfeat_mode_ceid_{rk}",
+            )
+        )
+    markup.add(types.InlineKeyboardButton("⬅️ ALL FEATURES", callback_data="editfeat_back_list"))
+
+    bot.send_message(
+        chat_id,
+        f"🛠️ *FEATURE:* {curr['emoji']} *{curr['label']}* (`{fkey}`)\n"
+        f"├ *Saved Emoji ID:* `{curr.get('custom_emoji_id') or 'None'}`\n"
+        f"└ *Action:* Abhi seedha **Premium Emoji** bhejein — ID apne aap lag jayegi!"
+        f"{related_block}",
+        parse_mode="Markdown",
+        reply_markup=markup,
+    )
+
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
 def sa_feature_editor_handler(message):
     user_states[ADMIN_ID] = {"type": "feature_editor"}
     feats = get_features()
     summary_lines = []
     for k, v in feats.items():
-        ce_status = f" | ID: `{v['custom_emoji_id']}`" if v.get("custom_emoji_id") else ""
-        summary_lines.append(f"• `{k}` → {v['emoji']} *{v['label']}*{ce_status}")
+        ce_status = f" → `{v['custom_emoji_id']}`" if v.get("custom_emoji_id") else ""
+        summary_lines.append(f"• {v['emoji']} *{v['label']}* (`{k}`){ce_status}")
 
     markup = types.InlineKeyboardMarkup(row_width=2)
     for k, v in feats.items():
@@ -919,8 +924,7 @@ def sa_feature_editor_handler(message):
     bot.send_message(
         message.chat.id,
         f"*{feat_text('feature_editor')}*\n"
-        f"• Bot ko koi bhi custom emoji bhej kar uska ID nikal sakte hain.\n"
-        f"• Feature chunein aur *Name*, *Emoji*, ya *Custom Emoji ID* set karein:\n\n"
+        f"Kisi bhi feature par click karein aur seedha **Premium Emoji** bhejein — ID khud lag jayegi:\n\n"
         + "\n".join(summary_lines),
         parse_mode="Markdown",
         reply_markup=markup,
@@ -933,6 +937,11 @@ def handle_edit_feature_callback(call):
         return
 
     payload = call.data.replace("editfeat_", "", 1)
+    if payload == "back_list":
+        bot.answer_callback_query(call.id, "📋 ALL FEATURES")
+        sa_feature_editor_handler(call.message)
+        return
+
     if payload == "reset_all":
         reset_all_features()
         user_states[ADMIN_ID] = {"type": "feature_editor"}
@@ -958,29 +967,14 @@ def handle_edit_feature_callback(call):
         )
         return
 
-    if payload.startswith("mode_emoji_"):
-        fkey = payload.replace("mode_emoji_", "", 1)
-        curr = get_features().get(fkey, DEFAULT_FEATURES[fkey])
-        user_states[ADMIN_ID] = {"type": "waiting_feat_new_emoji", "feat_key": fkey}
-        bot.answer_callback_query(call.id, "✨ SEND NEW EMOJI")
-        bot.send_message(
-            call.message.chat.id,
-            f"✨ Send new **EMOJI** for `{fkey}` ({curr['label']}):\nCurrent: {curr['emoji']}",
-            parse_mode="Markdown",
-            reply_markup=get_back_reply_keyboard(),
-        )
-        return
-
     if payload.startswith("mode_ceid_"):
         fkey = payload.replace("mode_ceid_", "", 1)
         curr = get_features().get(fkey, DEFAULT_FEATURES[fkey])
         user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
-        bot.answer_callback_query(call.id, "🆔 SEND CUSTOM EMOJI ID")
+        bot.answer_callback_query(call.id, "✨ SEND PREMIUM EMOJI")
         bot.send_message(
             call.message.chat.id,
-            f"🆔 *{fkey}* ({curr['emoji']} {curr['label']}) ke liye:\n"
-            f"• **Custom Emoji ID** (numeric) bhejein, YA\n"
-            f"• Seedha **Custom Emoji** bhej kar ID nikal sakte hain.\n"
+            f"✨ *{curr['emoji']} {curr['label']}* (`{fkey}`) ke liye seedha **Premium Emoji** bhejein — ID khud set ho jayegi:\n"
             f"Current ID: `{curr.get('custom_emoji_id') or 'None'}`",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
@@ -990,14 +984,8 @@ def handle_edit_feature_callback(call):
     if payload.startswith("clear_ceid_"):
         fkey = payload.replace("clear_ceid_", "", 1)
         update_feature_config(fkey, clear_custom_emoji=True)
-        user_states[ADMIN_ID] = {"type": "feature_editor"}
-        bot.answer_callback_query(call.id, "🧹 CUSTOM EMOJI ID CLEARED", show_alert=True)
-        bot.send_message(
-            call.message.chat.id,
-            f"🧹 *{fkey}* custom emoji ID cleared.",
-            parse_mode="Markdown",
-            reply_markup=get_super_admin_reply_keyboard(),
-        )
+        bot.answer_callback_query(call.id, "🧹 EMOJI ID CLEARED", show_alert=True)
+        send_feature_edit_panel(call.message.chat.id, fkey)
         return
 
     fkey = payload
@@ -1005,27 +993,8 @@ def handle_edit_feature_callback(call):
         bot.answer_callback_query(call.id, "⚠️ INVALID", show_alert=True)
         return
 
-    curr = get_features()[fkey]
-    user_states[ADMIN_ID] = {"type": "waiting_feat_edit_choice", "feat_key": fkey}
-    bot.answer_callback_query(call.id, "🛠️ SELECT OPTION")
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.add(
-        types.InlineKeyboardButton("✏️ CHANGE NAME", callback_data=f"editfeat_mode_name_{fkey}"),
-        types.InlineKeyboardButton("✨ CHANGE EMOJI", callback_data=f"editfeat_mode_emoji_{fkey}"),
-    )
-    markup.add(
-        types.InlineKeyboardButton("🆔 SET CUSTOM EMOJI ID", callback_data=f"editfeat_mode_ceid_{fkey}"),
-        types.InlineKeyboardButton("🧹 CLEAR CUSTOM ID", callback_data=f"editfeat_clear_ceid_{fkey}"),
-    )
-    bot.send_message(
-        call.message.chat.id,
-        f"🛠️ *EDIT FEATURE:* `{fkey}`\n"
-        f"├ *Current Name:* `{curr['label']}`\n"
-        f"├ *Current Emoji:* {curr['emoji']}\n"
-        f"└ *Custom Emoji ID:* `{curr.get('custom_emoji_id') or 'None'}`",
-        parse_mode="Markdown",
-        reply_markup=markup,
-    )
+    bot.answer_callback_query(call.id, "🛠️ SEND PREMIUM EMOJI")
+    send_feature_edit_panel(call.message.chat.id, fkey)
 
 # ============================================================
 # ADMIN REPLY MENU TEXT ROUTING & STATE INPUT
@@ -1062,76 +1031,49 @@ def handle_admin_state_input(message):
         )
         return
 
-    if action_type == "waiting_feat_new_emoji":
-        extracted = extract_custom_emoji_ids_from_message(message)
-        if extracted:
-            emo_char, ceid = extracted[0]
-            fkey = state["feat_key"]
-            update_feature_config(fkey, emoji=emo_char, custom_emoji_id=ceid)
-            user_states[ADMIN_ID] = {"type": "feature_editor"}
-            bot.send_message(
-                message.chat.id,
-                f"✅ *{fkey}* updated with custom emoji {emo_char} (ID: `{ceid}`)",
-                parse_mode="Markdown",
-                reply_markup=get_super_admin_reply_keyboard(),
-            )
-            return
-        if not text:
-            bot.reply_to(message, "✨ *PLEASE SEND AN EMOJI*", parse_mode="Markdown")
-            return
-        fkey = state["feat_key"]
-        update_feature_config(fkey, emoji=text)
-        curr = get_features()[fkey]
-        user_states[ADMIN_ID] = {"type": "feature_editor"}
-        bot.send_message(
-            message.chat.id,
-            f"✅ *{fkey}* emoji updated to: {curr['emoji']} *{curr['label']}*",
-            parse_mode="Markdown",
-            reply_markup=get_super_admin_reply_keyboard(),
-        )
-        return
-
-    if action_type == "waiting_feat_custom_emoji_id":
+    if action_type in ["waiting_feat_custom_emoji_id", "waiting_feat_new_emoji"]:
         fkey = state["feat_key"]
         extracted = extract_custom_emoji_ids_from_message(message)
         if extracted:
             emo_char, ceid = extracted[0]
             update_feature_config(fkey, emoji=emo_char, custom_emoji_id=ceid)
+            curr = get_features()[fkey]
+            user_states[ADMIN_ID] = {"type": "feature_editor"}
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"✅ {curr['label']} ({fkey}) ke liye premium emoji {emo_char} auto-set ho gaya!\nID: {ceid}",
+                emoji_bindings=[(emo_char, ceid)],
+                reply_markup=get_super_admin_reply_keyboard(),
+            )
+            return
+
+        if text.isdigit():
+            update_feature_config(fkey, custom_emoji_id=text)
+            curr = get_features()[fkey]
             user_states[ADMIN_ID] = {"type": "feature_editor"}
             bot.send_message(
                 message.chat.id,
-                f"✅ *{fkey}* Custom Emoji ID set to `{ceid}` (Fallback: {emo_char})",
+                f"✅ *{fkey}* Custom Emoji ID set to `{text}` for {curr['emoji']} *{curr['label']}*",
                 parse_mode="Markdown",
                 reply_markup=get_super_admin_reply_keyboard(),
             )
             return
 
-        if not text.isdigit():
-            bot.reply_to(
-                message,
-                "⚠️ Valid numeric *Custom Emoji ID* bhejein ya custom emoji send karein.",
+        if text:
+            update_feature_config(fkey, emoji=text)
+            curr = get_features()[fkey]
+            user_states[ADMIN_ID] = {"type": "feature_editor"}
+            bot.send_message(
+                message.chat.id,
+                f"✅ *{fkey}* emoji updated to: {curr['emoji']} *{curr['label']}*",
                 parse_mode="Markdown",
+                reply_markup=get_super_admin_reply_keyboard(),
             )
             return
 
-        update_feature_config(fkey, custom_emoji_id=text)
-        curr = get_features()[fkey]
-        user_states[ADMIN_ID] = {"type": "feature_editor"}
-        bot.send_message(
-            message.chat.id,
-            f"✅ *{fkey}* Custom Emoji ID set to `{text}` for {curr['emoji']} *{curr['label']}*",
-            parse_mode="Markdown",
-            reply_markup=get_super_admin_reply_keyboard(),
-        )
-        return
-
-    # If admin sends a custom emoji anywhere in state, show its ID immediately
-    extracted_any = extract_custom_emoji_ids_from_message(message)
-    if extracted_any and action_type not in ["waiting_broadcast_message", "waiting_single_key", "waiting_bulk_keys"]:
-        id_lines = [f"• {emo} → `{cid}`" for emo, cid in extracted_any]
         bot.reply_to(
             message,
-            "🆔 *EXTRACTED CUSTOM EMOJI IDs:*\n" + "\n".join(id_lines),
+            "✨ Kripya **Premium Emoji** bhejein — ID apne aap lag jayegi.",
             parse_mode="Markdown",
         )
         return
@@ -1440,8 +1382,7 @@ def handle_admin_custom_emoji_extractor(message):
     lines = [f"• {emo} → `{cid}`" for emo, cid in extracted]
     bot.reply_to(
         message,
-        "🆔 *CUSTOM EMOJI IDs FOUND:*\n" + "\n".join(lines) + "\n\n"
-        "In IDs ko *Feature Editor* → *Set Custom Emoji ID* mein daal kar use karein.",
+        "🆔 *CUSTOM EMOJI IDs FOUND:*\n" + "\n".join(lines),
         parse_mode="Markdown",
     )
 
@@ -1518,11 +1459,15 @@ def handle_main_reply_menu(message):
     action = find_feature_key_by_button_text(message.text)
 
     if action == "how_to_buy":
-        bot.send_message(
+        bindings = []
+        if feat_custom_id("how_to_buy"):
+            bindings.append((feat_emoji("how_to_buy"), feat_custom_id("how_to_buy")))
+        send_formatted_with_custom_emojis(
             message.chat.id,
             get_how_to_buy_text(),
-            parse_mode="Markdown",
+            emoji_bindings=bindings,
             reply_markup=get_main_menu_keyboard(user_id),
+            parse_mode="Markdown",
         )
         return
 
@@ -1531,6 +1476,10 @@ def handle_main_reply_menu(message):
         bindings = []
         if feat_custom_id("purchase"):
             bindings.append((feat_emoji("purchase"), feat_custom_id("purchase")))
+        if feat_custom_id("android"):
+            bindings.append((feat_emoji("android"), feat_custom_id("android")))
+        if feat_custom_id("ios"):
+            bindings.append((feat_emoji("ios"), feat_custom_id("ios")))
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"{feat_text('purchase')} — Products\nChoose a platform below:",
@@ -1647,8 +1596,13 @@ def handle_ios_plan_selection(call):
     loader_title, plans = IOS_LOADER_PLANS[loader_key]
 
     markup = types.InlineKeyboardMarkup(row_width=1)
+    bindings = []
+    if feat_custom_id("ios"):
+        bindings.append((feat_emoji("ios"), feat_custom_id("ios")))
     for _, duration, amount in plans:
         df = dur_feat(duration)
+        if df.get("custom_emoji_id"):
+            bindings.append((df["emoji"], df["custom_emoji_id"]))
         stock_count = keys_collection.count_documents(
             {"platform": "ios", "duration": duration, "status": "unused"}
         )
@@ -1661,9 +1615,6 @@ def handle_ios_plan_selection(call):
                 callback_data=f"plan_ios_{loader_key}_{cb_dur}_{amount}",
             )
         )
-    bindings = []
-    if feat_custom_id("ios"):
-        bindings.append((feat_emoji("ios"), feat_custom_id("ios")))
     send_formatted_with_custom_emojis(
         call.message.chat.id,
         f"{feat_emoji('ios')} {loader_title}\nSelect a duration / plan:",
