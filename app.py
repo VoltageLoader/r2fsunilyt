@@ -26,9 +26,9 @@ except Exception:
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
-# Fam API Config (Render Environment Variables me FAM_API_KEY aur FAM_STATUS_URL set karein)
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "Fam_afae613af1115aaf7af8cf12706c9c42690f4d94").strip()
-FAM_STATUS_URL = os.environ.get("FAM_STATUS_URL", "").strip()
+# FamGateway API Config ("FAMPE API KEY" ki jagah apni API key paste karein)
+FAMGATEWAY_BASE_URL = "https://famgateway.in"
+FAM_API_KEY = os.environ.get("fam_bf363d2dcbdc43ca63e8fcefdc5e886a133d09f3", "FAMPE API KEY").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -668,21 +668,24 @@ def reset_qr_customization():
     loaders_collection.delete_one({"loader_key": "qr_custom_config"})
     loaders_collection.delete_one({"loader_key": "static_upi_qr"})
 
-def build_qr_caption(amount, platform, plan_display):
+def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_ID):
     qcfg = get_qr_config()
     ctx = {
         "amount": amount,
         "platform": format_first_cap(platform),
         "plan": plan_display,
-        "upi_id": UPI_ID,
+        "upi_id": upi_vpa or UPI_ID,
         "upi_name": UPI_NAME,
         "owner": OWNER_USERNAME,
+        "order_id": order_ref,
     }
     rendered, custom_ents = render_template_and_entities(
         qcfg["text_template"],
         token_map=qcfg.get("token_map") or [],
         context_vars=ctx,
     )
+    if order_ref and "ORDER ID:" not in rendered.upper():
+        rendered = f"{rendered}\n🆔 ORDER ID: `{order_ref}`"
     bindings = []
     for item in (qcfg.get("token_map") or []):
         if isinstance(item, (list, tuple)) and len(item) >= 3:
@@ -755,6 +758,75 @@ def build_qr_payload(upi_url, tag="qr"):
         bio.name = f"{tag}.png"
         return bio
     return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
+
+# ============================================================
+# FAMGATEWAY API CLIENT (CREATE ORDER + VERIFY PAYMENT)
+# ============================================================
+def _fam_headers():
+    return {
+        "Content-Type": "application/json",
+        "X-Api-Key": FAM_API_KEY,
+        "Authorization": f"Bearer {FAM_API_KEY}",
+    }
+
+def famgateway_create_order(amount, customer_name="User"):
+    if not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
+        raise RuntimeError("FAM_API_KEY set nahi hai. 'FAMPE API KEY' ki jagah apni API key dalein.")
+
+    url = f"{FAMGATEWAY_BASE_URL}/api/create-order"
+    payload = {
+        "api_key": FAM_API_KEY,
+        "amount": float(amount),
+        "customer_name": str(customer_name or "User"),
+    }
+    resp = requests.post(url, headers=_fam_headers(), json=payload, timeout=12)
+    print(f"[FAMGATEWAY CREATE] status={resp.status_code} body={resp.text[:500]}")
+    resp.raise_for_status()
+
+    body = resp.json()
+    d = body.get("data") if isinstance(body.get("data"), dict) else {}
+    if body.get("status") != "success" or not d.get("order_id"):
+        raise RuntimeError(f"FamGateway create-order response invalid: {body}")
+
+    return {
+        "gateway_order_id": str(d["order_id"]),
+        "qr_url": d.get("qr_url"),
+        "checkout_url": d.get("checkout_url"),
+        "upi_intent": d.get("upi_intent"),
+        "payable_amount": d.get("payable_amount", amount),
+        "upi_id": d.get("upi_id") or UPI_ID,
+        "expires_at_ist": d.get("expires_at_ist"),
+    }
+
+def famgateway_verify_order(gateway_order_id):
+    if not gateway_order_id or not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
+        return None
+
+    url = f"{FAMGATEWAY_BASE_URL}/api/verify-order.php"
+    try:
+        resp = requests.get(
+            url,
+            headers={"X-Api-Key": FAM_API_KEY, "Authorization": f"Bearer {FAM_API_KEY}"},
+            params={"api_key": FAM_API_KEY, "order_id": str(gateway_order_id)},
+            timeout=10,
+        )
+        print(f"[FAMGATEWAY VERIFY {gateway_order_id}] status={resp.status_code} body={resp.text[:400]}")
+        if resp.status_code != 200:
+            return None
+
+        body = resp.json()
+        d = body.get("data") if isinstance(body.get("data"), dict) else body
+        status_val = str(body.get("status") or d.get("status") or "").strip().lower()
+        if status_val == "success":
+            return {
+                "utr": d.get("utr") or body.get("utr") or "",
+                "sender_name": d.get("sender_name") or body.get("sender_name") or "",
+                "amount": d.get("amount") or body.get("amount") or "",
+            }
+        return None
+    except Exception as e:
+        print(f"[FAMGATEWAY VERIFY ERROR] {e}")
+        return None
 
 # ============================================================
 # HELPER: SETUP LINKS
@@ -836,62 +908,7 @@ def forward_message_to_admin(message):
 # ============================================================
 # AUTO PAYMENT VERIFICATION & KEY DELIVERY (NO SS / NO UTR)
 # ============================================================
-def is_payment_confirmed_by_fam_api(order_doc):
-    if not FAM_API_KEY or not FAM_STATUS_URL:
-        return False
-
-    order_ref = order_doc.get("tr_ref") or str(order_doc["id"])
-    expected_amount = float(order_doc.get("amount", 0) or 0)
-
-    headers = {
-        "Authorization": f"Bearer {FAM_API_KEY}",
-        "x-api-key": FAM_API_KEY,
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "order_id": order_ref,
-        "tr_ref": order_ref,
-        "upi_id": UPI_ID,
-        "amount": expected_amount,
-    }
-
-    try:
-        resp = requests.post(FAM_STATUS_URL, headers=headers, json=payload, timeout=10)
-        if resp.status_code != 200:
-            resp = requests.get(
-                FAM_STATUS_URL,
-                headers={"Authorization": f"Bearer {FAM_API_KEY}", "x-api-key": FAM_API_KEY},
-                params={"order_id": order_ref, "tr_ref": order_ref},
-                timeout=10,
-            )
-        if resp.status_code != 200:
-            return False
-
-        body = resp.json()
-        data_obj = body.get("data") if isinstance(body.get("data"), dict) else body
-        raw_status = str(
-            data_obj.get("status")
-            or data_obj.get("payment_status")
-            or data_obj.get("txn_status")
-            or body.get("status")
-            or ""
-        ).upper()
-        paid_val = (
-            data_obj.get("amount")
-            or data_obj.get("paid_amount")
-            or data_obj.get("txn_amount")
-            or 0
-        )
-        paid_amount = float(paid_val or 0)
-
-        is_paid = raw_status in {"SUCCESS", "PAID", "COMPLETED", "CAPTURED", "VERIFIED"}
-        amount_ok = (paid_amount <= 0) or (int(round(paid_amount)) >= int(expected_amount))
-        return is_paid and amount_ok
-    except Exception as e:
-        print(f"FAM AUTO VERIFY ERROR: {e}")
-        return False
-
-def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None):
+def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None):
     locked_order = orders_collection.find_one_and_update(
         {"id": order_id, "status": "pending"},
         {"$set": {"status": "processing"}},
@@ -937,6 +954,9 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None):
             pass
 
     license_key = assigned_key["license_key"]
+    utr_val = (payment_info or {}).get("utr") or ""
+    utr_line = f"\n├ *UTR:* `{utr_val}`" if utr_val else ""
+
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
 
@@ -945,7 +965,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None):
         f"{feat_emoji('my_keys')} *Payment Auto-Verified & Approved*\n"
         f"├ *Platform:* *{format_first_cap(platform)}*\n"
         f"├ *Plan:* *{plan_display}*\n"
-        f"└ *Key:* `{license_key}`\n\n"
+        f"├ *Key:* `{license_key}`{utr_line}\n\n"
         f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
@@ -963,20 +983,26 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None):
     )
     return True, license_key
 
-def auto_payment_poller(chat_id, user_id, order_id, qr_msg_id=None):
+def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None):
     deadline = time.time() + 300
     while time.time() < deadline:
-        time.sleep(6)
+        time.sleep(4)
         row = orders_collection.find_one({"id": order_id})
         if not row or row.get("status") != "pending":
             return
-        if is_payment_confirmed_by_fam_api(row):
-            ok, result = auto_fulfill_order(order_id, chat_id=chat_id, qr_msg_id=qr_msg_id)
+        paid_info = famgateway_verify_order(gateway_order_id)
+        if paid_info:
+            ok, result = auto_fulfill_order(
+                order_id,
+                chat_id=chat_id,
+                qr_msg_id=qr_msg_id,
+                payment_info=paid_info,
+            )
             if ok:
                 send_formatted_with_custom_emojis(
                     ADMIN_ID,
                     f"{feat_emoji('my_keys')} *Auto Approved*\n"
-                    f"├ Order: `#{order_id}`\n"
+                    f"├ Order: `{gateway_order_id}`\n"
                     f"├ User: `{user_id}`\n"
                     f"└ Key: `{result}`",
                     parse_mode="Markdown",
@@ -991,6 +1017,7 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
     try:
         row = orders_collection.find_one({"id": order_id}, {"status": 1})
         if row and row.get("status") in ["pending", "pending_admin"]:
+            orders_collection.update_one({"id": order_id}, {"$set": {"status": "expired"}})
             target_qr_id = qr_msg_id
             st = user_states.get(user_id)
             if st and st.get("order_id") == order_id:
@@ -2280,19 +2307,28 @@ def handle_admin_state_input(message):
             amount = int(text)
             if amount <= 0:
                 raise ValueError("Invalid amount")
-            unique_tr = f"R2FCUST{int(time.time())}"
-            upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
-            qr_payload = build_qr_payload(upi_url, f"custom_{amount}")
-            cap_txt, cap_binds, cap_ents = build_qr_caption(amount, "custom", f"Custom ₹{amount}")
+            fg_order = famgateway_create_order(amount, customer_name="CustomQR")
+            payable_amt = fg_order["payable_amount"]
+            qr_photo = fg_order.get("qr_url") or build_qr_payload(
+                fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR",
+                f"custom_{amount}",
+            )
+            cap_txt, cap_binds, cap_ents = build_qr_caption(
+                payable_amt,
+                "custom",
+                f"Custom ₹{amount}",
+                order_ref=fg_order["gateway_order_id"],
+                upi_vpa=fg_order.get("upi_id") or UPI_ID,
+            )
             send_photo_with_custom_emojis(
                 message.chat.id,
-                photo=qr_payload,
+                photo=qr_photo,
                 caption=cap_txt,
                 emoji_bindings=cap_binds,
                 extra_entities=cap_ents,
             )
-        except Exception:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('custom_qr')} *Invalid Amount*", parse_mode="Markdown")
+        except Exception as e:
+            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('custom_qr')} *Error:* `{e}`", parse_mode="Markdown")
         return
 
     if text.startswith("/"):
@@ -2645,7 +2681,7 @@ def handle_delete_my_key(call):
             pass
 
 # ============================================================
-# HANDLE PLAN (AUTO QR + AUTO PAYMENT VERIFICATION)
+# HANDLE PLAN (FAMGATEWAY API QR + AUTO PAYMENT VERIFICATION)
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -2670,57 +2706,100 @@ def handle_plan(call):
         df = dur_feat(duration)
         plan_display = f"{df['emoji']} {df['label']}"
 
+    unused_cnt = keys_collection.count_documents(
+        {"platform": platform, "duration": duration, "status": "unused"}
+    )
+    if unused_cnt <= 0:
+        send_formatted_with_custom_emojis(
+            call.message.chat.id,
+            f"{feat_emoji('order_cancel')} *Out Of Stock* ({format_first_cap(platform)} • {df['label']})",
+            parse_mode="Markdown",
+        )
+        return
+
+    try:
+        fg_order = famgateway_create_order(
+            amount=amount,
+            customer_name=get_raw_user_name(call.from_user),
+        )
+    except Exception as e:
+        print(f"FAMGATEWAY CREATE ORDER ERROR: {e}")
+        send_formatted_with_custom_emojis(
+            call.message.chat.id,
+            f"{feat_emoji('order_cancel')} *Payment Gateway Error:* `{e}`",
+            parse_mode="Markdown",
+        )
+        return
+
+    gateway_order_id = fg_order["gateway_order_id"]
+    payable_amount = fg_order["payable_amount"]
+    qr_url = fg_order.get("qr_url")
+    checkout_url = fg_order.get("checkout_url")
+    upi_intent = fg_order.get("upi_intent")
+    gw_upi_id = fg_order.get("upi_id") or UPI_ID
+
     current_time = time.time()
     order_id = get_next_id("orders")
-    unique_tr = f"R2F{order_id}{int(current_time)}"
     orders_collection.insert_one({
         "id": order_id,
-        "tr_ref": unique_tr,
+        "gateway_order_id": gateway_order_id,
         "user_id": user_id,
         "platform": platform,
         "duration": duration,
         "plan_display": plan_display,
         "amount": amount,
+        "payable_amount": payable_amount,
         "created_at": current_time,
         "status": "pending",
     })
-    static_qr_doc = loaders_collection.find_one({"loader_key": "static_upi_qr"})
-    upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
-    caption_text, qr_bindings, qr_custom_ents = build_qr_caption(amount, platform, plan_display)
+
+    caption_text, qr_bindings, qr_custom_ents = build_qr_caption(
+        payable_amount,
+        platform,
+        plan_display,
+        order_ref=gateway_order_id,
+        upi_vpa=gw_upi_id,
+    )
+
+    inline_pay_markup = types.InlineKeyboardMarkup(row_width=1)
+    if checkout_url:
+        inline_pay_markup.add(types.InlineKeyboardButton("💳 Open Checkout / Pay", url=checkout_url))
+
     sent_msg = None
     try:
-        if static_qr_doc and "file_id" in static_qr_doc:
-            sent_msg = send_photo_with_custom_emojis(
-                chat_id=call.message.chat.id,
-                photo=static_qr_doc["file_id"],
-                caption=caption_text,
-                emoji_bindings=qr_bindings,
-                extra_entities=qr_custom_ents,
-                reply_markup=get_payment_reply_keyboard(),
-            )
-        else:
-            qr_payload = build_qr_payload(upi_url, f"order_{order_id}")
-            sent_msg = send_photo_with_custom_emojis(
-                chat_id=call.message.chat.id,
-                photo=qr_payload,
-                caption=caption_text,
-                emoji_bindings=qr_bindings,
-                extra_entities=qr_custom_ents,
-                reply_markup=get_payment_reply_keyboard(),
-            )
+        photo_target = qr_url or build_qr_payload(
+            upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}",
+            f"order_{order_id}",
+        )
+        sent_msg = send_photo_with_custom_emojis(
+            chat_id=call.message.chat.id,
+            photo=photo_target,
+            caption=caption_text,
+            emoji_bindings=qr_bindings,
+            extra_entities=qr_custom_ents,
+            reply_markup=inline_pay_markup if checkout_url else None,
+        )
+        send_formatted_with_custom_emojis(
+            chat_id=call.message.chat.id,
+            text=f"{feat_emoji('dur_1d')} *Waiting For Auto Payment Verification...*",
+            parse_mode="Markdown",
+            reply_markup=get_payment_reply_keyboard(),
+        )
     except Exception as e:
         print(f"QR SEND ERROR: {e}")
+        fallback_txt = f"{caption_text}\n{checkout_url or upi_intent or ''}".strip()
         sent_msg = send_formatted_with_custom_emojis(
             chat_id=call.message.chat.id,
-            text=f"{caption_text}\n{upi_url}",
+            text=fallback_txt,
             emoji_bindings=qr_bindings + build_duration_emoji_bindings(duration),
             reply_markup=get_payment_reply_keyboard(),
         )
+
     qr_msg_id = sent_msg.message_id if sent_msg else None
     user_states[user_id] = {
         "type": "plan",
         "order_id": order_id,
-        "tr_ref": unique_tr,
+        "gateway_order_id": gateway_order_id,
         "platform": platform,
         "duration": duration,
         "plan_display": plan_display,
@@ -2730,7 +2809,7 @@ def handle_plan(call):
     }
     threading.Thread(
         target=auto_payment_poller,
-        args=(call.message.chat.id, user_id, order_id, qr_msg_id),
+        args=(call.message.chat.id, user_id, order_id, gateway_order_id, qr_msg_id),
         daemon=True,
     ).start()
     threading.Thread(
