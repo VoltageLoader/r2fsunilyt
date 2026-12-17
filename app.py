@@ -83,7 +83,7 @@ def get_raw_user_name(user_obj):
 # ALL EDITABLE FEATURES (FIRST LETTER CAPITAL, REST SMALL)
 # ============================================================
 DEFAULT_FEATURES = {
-    # Main Menu (Ordered 1 to 6 + Admin 7 & 8)
+    # Main Menu (Ordered 1 to 6 + Admin 7, 8 & 9)
     "purchase": {"label": "Purchase Key", "emoji": "🛒", "custom_emoji_id": None},
     "my_keys": {"label": "My Keys", "emoji": "🔑", "custom_emoji_id": None},
     "how_to_buy": {"label": "How To Buy", "emoji": "📖", "custom_emoji_id": None},
@@ -92,6 +92,7 @@ DEFAULT_FEATURES = {
     "support": {"label": "Contact Support", "emoji": "💬", "custom_emoji_id": None},
     "super_admin": {"label": "Super Admin", "emoji": "👑", "custom_emoji_id": None},
     "broadcast": {"label": "Broadcast", "emoji": "📢", "custom_emoji_id": None},
+    "gen_key": {"label": "Generate Key", "emoji": "⚡", "custom_emoji_id": None},
 
     # Platforms & Ios Products
     "android": {"label": "Android", "emoji": "🤖", "custom_emoji_id": None},
@@ -111,7 +112,6 @@ DEFAULT_FEATURES = {
     "manager": {"label": "Loader Manager", "emoji": "📂", "custom_emoji_id": None},
     "feature_editor": {"label": "Feature Editor", "emoji": "🛠️", "custom_emoji_id": None},
     "plan_editor": {"label": "Plan & Price Editor", "emoji": "💰", "custom_emoji_id": None},
-    "gen_key": {"label": "Generate Key", "emoji": "⚡", "custom_emoji_id": None},
     "upload_link": {"label": "Upload Setup Link", "emoji": "🔗", "custom_emoji_id": None},
     "add_key": {"label": "Add Key", "emoji": "🔑", "custom_emoji_id": None},
     "delete_key": {"label": "Delete Key", "emoji": "🗑️", "custom_emoji_id": None},
@@ -137,7 +137,7 @@ RELATED_FEATURE_GROUPS = {
     "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
-    "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "gen_key", "broadcast"],
+    "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
     "qr": ["change_qr", "custom_qr", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
 }
@@ -684,7 +684,7 @@ def get_main_menu_keyboard(user_id=None):
         "support",
     ]
     if user_id == ADMIN_ID:
-        main_keys.extend(["super_admin", "broadcast"])
+        main_keys.extend(["super_admin", "broadcast", "gen_key"])
     add_line_by_line_rows(markup, main_keys)
     return markup
 
@@ -700,7 +700,7 @@ def get_setup_platform_keyboard():
 
 def get_super_admin_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "gen_key", "back"])
+    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"])
     return markup
 
 def get_unified_loader_manager_keyboard():
@@ -981,9 +981,9 @@ def handle_platform_back(message):
             del user_states[ADMIN_ID]
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"*{feat_text('super_admin')}*",
+                f"*{feat_text('main_menu')}*",
                 parse_mode="Markdown",
-                reply_markup=get_super_admin_reply_keyboard(),
+                reply_markup=get_main_menu_keyboard(user_id),
             )
             return
 
@@ -1081,21 +1081,8 @@ def broadcast_prompt(message):
     )
 
 # ============================================================
-# SUPER ADMIN PANEL, GENERATE KEY, MANAGERS & PLAN/PRICE EDITOR
+# GENERATE KEY (MAIN MENU - ADMIN ONLY)
 # ============================================================
-@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
-def super_admin_panel(message):
-    if message.from_user.id != ADMIN_ID:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} Access Denied", parse_mode="Markdown")
-        return
-    user_states.pop(ADMIN_ID, None)
-    send_formatted_with_custom_emojis(
-        message.chat.id,
-        f"*{feat_text('super_admin')}*",
-        parse_mode="Markdown",
-        reply_markup=get_super_admin_reply_keyboard(),
-    )
-
 def send_generate_key_home(chat_id):
     user_states[ADMIN_ID] = {"type": "gen_key_menu"}
     markup = types.InlineKeyboardMarkup(row_width=2)
@@ -1110,8 +1097,10 @@ def send_generate_key_home(chat_id):
         reply_markup=markup,
     )
 
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "gen_key")
+@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "gen_key")
 def sa_generate_key_handler(message):
+    if message.from_user.id != ADMIN_ID:
+        return
     send_generate_key_home(message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("genkey_"))
@@ -1184,8 +1173,24 @@ def handle_generate_key_callback(call):
             f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
-            reply_markup=get_super_admin_reply_keyboard(),
+            reply_markup=get_main_menu_keyboard(ADMIN_ID),
         )
+
+# ============================================================
+# SUPER ADMIN PANEL, MANAGERS & PLAN/PRICE EDITOR
+# ============================================================
+@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
+def super_admin_panel(message):
+    if message.from_user.id != ADMIN_ID:
+        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} Access Denied", parse_mode="Markdown")
+        return
+    user_states.pop(ADMIN_ID, None)
+    send_formatted_with_custom_emojis(
+        message.chat.id,
+        f"*{feat_text('super_admin')}*",
+        parse_mode="Markdown",
+        reply_markup=get_super_admin_reply_keyboard(),
+    )
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
@@ -1493,7 +1498,7 @@ def handle_admin_state_input(message):
             f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
-            reply_markup=get_super_admin_reply_keyboard(),
+            reply_markup=get_main_menu_keyboard(ADMIN_ID),
         )
         return
 
