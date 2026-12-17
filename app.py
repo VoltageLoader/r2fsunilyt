@@ -8,6 +8,7 @@ import time
 import urllib.parse
 
 from flask import Flask
+from PIL import Image, ImageDraw, ImageFont
 import requests
 import telebot
 from telebot import types
@@ -28,7 +29,7 @@ MONGODB_URI = os.environ.get("MONGODB_URI")
 
 # FamGateway API Config ("FAMPE API KEY" ki jagah apni API key paste karein)
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_fdf8444654f7647b1a1b24202c978267d3ce655c").strip()
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "FAMPE API KEY").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -43,14 +44,14 @@ OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
 DEFAULT_QR_TEXT_TEMPLATE = (
-    "🌟💰🌟 PAYMENT DETAILS\n\n"
-    "💰 AMOUNT: ₹{amount}\n"
-    "⚡ PLATFORM: {platform}\n"
-    "📦 PLAN: {plan}\n"
-    '🏦 UPI ID: "{upi_id}"\n\n'
-    "⚡ AUTO VERIFICATION ACTIVE (NO SS / NO UTR NEEDED)\n"
-    "⏳ QR CODE VALID FOR 5 MINUTES.\n"
-    "⚡ COMPLETE YOUR PAYMENT BEFORE IT EXPIRES.⚡"
+    "PAYMENT DETAILS\n\n"
+    "AMOUNT: ₹{amount}\n"
+    "PLATFORM: {platform}\n"
+    "PLAN: {plan}\n"
+    'UPI ID: "{upi_id}"\n\n'
+    "AUTO VERIFICATION ACTIVE (NO SS / NO UTR NEEDED)\n"
+    "QR CODE VALID FOR 5 MINUTES.\n"
+    "COMPLETE YOUR PAYMENT BEFORE IT EXPIRES."
 )
 
 DEFAULT_ANDROID_PLANS = [
@@ -89,6 +90,13 @@ def format_first_cap(text):
             out.append(w[0].upper() + w[1:].lower())
     return " ".join(out)
 
+def join_emoji_label(emoji_str, label_str):
+    e = (emoji_str or "").strip()
+    l = (label_str or "").strip()
+    if e and l:
+        return f"{e} {l}"
+    return e or l
+
 def get_raw_user_name(user_obj):
     if not user_obj:
         return "User"
@@ -96,52 +104,52 @@ def get_raw_user_name(user_obj):
     return raw if raw else "User"
 
 # ============================================================
-# ALL EDITABLE FEATURES (FIRST LETTER CAPITAL, REST SMALL)
+# ALL EDITABLE FEATURES (NO HARDCODED EMOJIS)
 # ============================================================
 DEFAULT_FEATURES = {
-    "purchase": {"label": "Purchase Key", "emoji": "🛒", "custom_emoji_id": None},
-    "my_keys": {"label": "My Keys", "emoji": "🔑", "custom_emoji_id": None},
-    "how_to_buy": {"label": "How To Buy", "emoji": "📖", "custom_emoji_id": None},
-    "setup": {"label": "Setup", "emoji": "🔗", "custom_emoji_id": None},
-    "live_stock": {"label": "Live Stock", "emoji": "📦", "custom_emoji_id": None},
-    "support": {"label": "Contact Support", "emoji": "💬", "custom_emoji_id": None},
-    "super_admin": {"label": "Super Admin", "emoji": "👑", "custom_emoji_id": None},
-    "broadcast": {"label": "Broadcast", "emoji": "📢", "custom_emoji_id": None},
-    "gen_key": {"label": "Generate Key", "emoji": "⚡", "custom_emoji_id": None},
+    "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None},
+    "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None},
+    "how_to_buy": {"label": "How To Buy", "emoji": "", "custom_emoji_id": None},
+    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None},
+    "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None},
+    "support": {"label": "Contact Support", "emoji": "", "custom_emoji_id": None},
+    "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None},
+    "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None},
+    "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None},
 
-    "android": {"label": "Android", "emoji": "🤖", "custom_emoji_id": None},
-    "ios": {"label": "Ios", "emoji": "🍏", "custom_emoji_id": None},
-    "win_ios": {"label": "Win Ios", "emoji": "🍏", "custom_emoji_id": None},
-    "aurix_ios": {"label": "Aurix Ios", "emoji": "🍏", "custom_emoji_id": None},
+    "android": {"label": "Android", "emoji": "", "custom_emoji_id": None},
+    "ios": {"label": "Ios", "emoji": "", "custom_emoji_id": None},
+    "win_ios": {"label": "Win Ios", "emoji": "", "custom_emoji_id": None},
+    "aurix_ios": {"label": "Aurix Ios", "emoji": "", "custom_emoji_id": None},
 
-    "dur_5h": {"label": "5 Hour", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_1d": {"label": "1 Day", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_2d": {"label": "2 Day", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_7d": {"label": "7 Day", "emoji": "⏳", "custom_emoji_id": None},
-    "dur_30d": {"label": "30 Day", "emoji": "⏳", "custom_emoji_id": None},
+    "dur_5h": {"label": "5 Hour", "emoji": "", "custom_emoji_id": None},
+    "dur_1d": {"label": "1 Day", "emoji": "", "custom_emoji_id": None},
+    "dur_2d": {"label": "2 Day", "emoji": "", "custom_emoji_id": None},
+    "dur_7d": {"label": "7 Day", "emoji": "", "custom_emoji_id": None},
+    "dur_30d": {"label": "30 Day", "emoji": "", "custom_emoji_id": None},
 
-    "qr": {"label": "Qr Code Manager", "emoji": "⚡", "custom_emoji_id": None},
-    "manager": {"label": "Loader Manager", "emoji": "📂", "custom_emoji_id": None},
-    "feature_editor": {"label": "Feature Editor", "emoji": "🛠️", "custom_emoji_id": None},
-    "plan_editor": {"label": "Plan & Price Editor", "emoji": "💰", "custom_emoji_id": None},
-    "upload_link": {"label": "Upload Setup Link", "emoji": "🔗", "custom_emoji_id": None},
-    "add_key": {"label": "Add Key", "emoji": "🔑", "custom_emoji_id": None},
-    "delete_key": {"label": "Delete Key", "emoji": "🗑️", "custom_emoji_id": None},
-    "stock_mgr": {"label": "Stock", "emoji": "📦", "custom_emoji_id": None},
+    "qr": {"label": "Qr Code Manager", "emoji": "", "custom_emoji_id": None},
+    "manager": {"label": "Loader Manager", "emoji": "", "custom_emoji_id": None},
+    "feature_editor": {"label": "Feature Editor", "emoji": "", "custom_emoji_id": None},
+    "plan_editor": {"label": "Plan & Price Editor", "emoji": "", "custom_emoji_id": None},
+    "upload_link": {"label": "Upload Setup Link", "emoji": "", "custom_emoji_id": None},
+    "add_key": {"label": "Add Key", "emoji": "", "custom_emoji_id": None},
+    "delete_key": {"label": "Delete Key", "emoji": "", "custom_emoji_id": None},
+    "stock_mgr": {"label": "Stock", "emoji": "", "custom_emoji_id": None},
 
-    "change_qr": {"label": "Change Upi Qr", "emoji": "🖼️", "custom_emoji_id": None},
-    "custom_qr": {"label": "Generate Custom Qr", "emoji": "🎨", "custom_emoji_id": None},
-    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "✏️", "custom_emoji_id": None},
-    "reset_qr": {"label": "Reset Qr", "emoji": "🔄", "custom_emoji_id": None},
-    "add_single": {"label": "Add Single Key", "emoji": "➕", "custom_emoji_id": None},
-    "add_bulk": {"label": "Add Bulk Keys", "emoji": "📦", "custom_emoji_id": None},
-    "del_single": {"label": "Delete Single Key", "emoji": "🗑️", "custom_emoji_id": None},
-    "del_all": {"label": "Delete All Keys", "emoji": "🗑️", "custom_emoji_id": None},
-    "del_platform": {"label": "Delete All Platform Keys", "emoji": "💥", "custom_emoji_id": None},
-    "contact_owner": {"label": "Contact Owner", "emoji": "📞", "custom_emoji_id": None},
-    "order_cancel": {"label": "Order Cancel", "emoji": "❌", "custom_emoji_id": None},
-    "main_menu": {"label": "Main Menu", "emoji": "🧭", "custom_emoji_id": None},
-    "back": {"label": "Back", "emoji": "🔙", "custom_emoji_id": None},
+    "change_qr": {"label": "Change Upi Qr", "emoji": "", "custom_emoji_id": None},
+    "custom_qr": {"label": "Generate Custom Qr", "emoji": "", "custom_emoji_id": None},
+    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "", "custom_emoji_id": None},
+    "reset_qr": {"label": "Reset Qr", "emoji": "", "custom_emoji_id": None},
+    "add_single": {"label": "Add Single Key", "emoji": "", "custom_emoji_id": None},
+    "add_bulk": {"label": "Add Bulk Keys", "emoji": "", "custom_emoji_id": None},
+    "del_single": {"label": "Delete Single Key", "emoji": "", "custom_emoji_id": None},
+    "del_all": {"label": "Delete All Keys", "emoji": "", "custom_emoji_id": None},
+    "del_platform": {"label": "Delete All Platform Keys", "emoji": "", "custom_emoji_id": None},
+    "contact_owner": {"label": "Contact Owner", "emoji": "", "custom_emoji_id": None},
+    "order_cancel": {"label": "Order Cancel", "emoji": "", "custom_emoji_id": None},
+    "main_menu": {"label": "Main Menu", "emoji": "", "custom_emoji_id": None},
+    "back": {"label": "Back", "emoji": "", "custom_emoji_id": None},
 }
 
 RELATED_FEATURE_GROUPS = {
@@ -167,7 +175,7 @@ IOS_LOADER_FEATURE_KEYS = {
     "aurix_ios": "aurix_ios",
 }
 
-bot = telebot.TeleBot(TOKEN)
+bot = telebot.TeleBot(TOKEN, threaded=True, num_threads=8)
 
 # ============================================================
 # MONGODB DATABASE
@@ -175,9 +183,10 @@ bot = telebot.TeleBot(TOKEN)
 try:
     mongo_client = MongoClient(
         MONGODB_URI,
-        serverSelectionTimeoutMS=10000,
-        connectTimeoutMS=10000,
-        socketTimeoutMS=10000,
+        serverSelectionTimeoutMS=8000,
+        connectTimeoutMS=8000,
+        socketTimeoutMS=8000,
+        maxPoolSize=20,
     )
     mongo_client.admin.command("ping")
     db = mongo_client["r2f_bot"]
@@ -341,9 +350,15 @@ def create_and_store_keys(platform, duration, count=1):
     return created
 
 # ============================================================
-# DYNAMIC FEATURE SYSTEM
+# DYNAMIC FEATURE SYSTEM (WITH 60s IN-MEMORY CACHE)
 # ============================================================
-def get_features():
+_FEATURES_CACHE = {"data": None, "expires_at": 0.0}
+
+def get_features(force_refresh=False):
+    now = time.time()
+    if not force_refresh and _FEATURES_CACHE["data"] is not None and now < _FEATURES_CACHE["expires_at"]:
+        return _FEATURES_CACHE["data"]
+
     features = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
     try:
         doc = settings_collection.find_one({"_id": "custom_features"})
@@ -355,7 +370,7 @@ def get_features():
                     ceid = v.get("custom_emoji_id")
                     if isinstance(lbl, str) and lbl.strip():
                         features[k]["label"] = format_first_cap(lbl)
-                    if isinstance(emo, str) and emo.strip():
+                    if isinstance(emo, str):
                         features[k]["emoji"] = emo.strip()
                     if isinstance(ceid, str) and ceid.strip():
                         features[k]["custom_emoji_id"] = ceid.strip()
@@ -363,15 +378,18 @@ def get_features():
                         features[k]["custom_emoji_id"] = None
     except Exception:
         pass
+
+    _FEATURES_CACHE["data"] = features
+    _FEATURES_CACHE["expires_at"] = now + 60.0
     return features
 
 def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, clear_custom_emoji=False):
-    features = get_features()
+    features = {k: v.copy() for k, v in get_features().items()}
     if key not in features:
         return
     if label is not None and label.strip():
         features[key]["label"] = format_first_cap(label)
-    if emoji is not None and emoji.strip():
+    if emoji is not None:
         features[key]["emoji"] = emoji.strip()
     if clear_custom_emoji:
         features[key]["custom_emoji_id"] = None
@@ -384,23 +402,27 @@ def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, cle
         {"$set": {"features": features}},
         upsert=True,
     )
+    _FEATURES_CACHE["expires_at"] = 0.0
 
 def reset_all_features():
+    reset_map = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
     settings_collection.update_one(
         {"_id": "custom_features"},
-        {"$set": {"features": {k: v.copy() for k, v in DEFAULT_FEATURES.items()}}},
+        {"$set": {"features": reset_map}},
         upsert=True,
     )
+    _FEATURES_CACHE["expires_at"] = 0.0
 
 def feat_cfg(key):
-    default_item = DEFAULT_FEATURES.get(key, {"label": format_first_cap(key.replace("_", " ")), "emoji": "✦", "custom_emoji_id": None})
+    default_item = DEFAULT_FEATURES.get(key, {"label": format_first_cap(key.replace("_", " ")), "emoji": "", "custom_emoji_id": None})
     cfg = get_features().get(key, default_item).copy()
     cfg["label"] = format_first_cap(cfg.get("label", ""))
+    cfg["emoji"] = (cfg.get("emoji") or "").strip()
     return cfg
 
 def feat_text(key):
     f = feat_cfg(key)
-    return f"{f['emoji']} {f['label']}".strip()
+    return join_emoji_label(f["emoji"], f["label"])
 
 def feat_emoji(key):
     return feat_cfg(key)["emoji"]
@@ -430,7 +452,7 @@ def is_order_cancel_text(text):
     cfg = feat_cfg("order_cancel")
     lbl = format_first_cap(cfg.get("label", "Order Cancel")).lower()
     emo = (cfg.get("emoji") or "").strip().lower()
-    full_btn = f"{emo} {lbl}".strip()
+    full_btn = join_emoji_label(emo, lbl)
     return cleaned in {lbl, full_btn}
 
 def find_feature_key_by_button_text(text):
@@ -442,7 +464,7 @@ def find_feature_key_by_button_text(text):
     features = get_features()
     for k, cfg in features.items():
         lbl = format_first_cap(cfg["label"])
-        full_btn = f"{cfg['emoji']} {lbl}".strip()
+        full_btn = join_emoji_label(cfg.get("emoji"), lbl)
         if cleaned.lower() in [full_btn.lower(), lbl.lower(), cfg["label"].lower()]:
             return k
     return None
@@ -457,7 +479,8 @@ def extract_custom_emoji_ids_from_message(message):
             start_byte = ent.offset * 2
             end_byte = (ent.offset + ent.length) * 2
             emo_char = utf16_bytes[start_byte:end_byte].decode("utf-16-le", errors="ignore")
-            results.append((emo_char or "✦", str(ent.custom_emoji_id)))
+            if emo_char:
+                results.append((emo_char, str(ent.custom_emoji_id)))
     return results
 
 def extract_custom_emoji_tokens_from_message(message):
@@ -472,7 +495,9 @@ def extract_custom_emoji_tokens_from_message(message):
     for idx, ent in enumerate(sorted_ents):
         start_byte = ent.offset * 2
         end_byte = (ent.offset + ent.length) * 2
-        emo_char = utf16_bytes[start_byte:end_byte].decode("utf-16-le", errors="ignore") or "✦"
+        emo_char = utf16_bytes[start_byte:end_byte].decode("utf-16-le", errors="ignore")
+        if not emo_char:
+            continue
         token_str = f"__CE_{idx}_{ent.custom_emoji_id}__"
         tokens.append({
             "index": idx,
@@ -537,7 +562,7 @@ def collect_all_feature_bindings(extra_bindings=None):
     seen = set()
     feats = get_features()
     for _, cfg in feats.items():
-        emo = cfg.get("emoji")
+        emo = (cfg.get("emoji") or "").strip()
         ceid = cfg.get("custom_emoji_id")
         if emo and ceid and (emo, str(ceid)) not in seen:
             seen.add((emo, str(ceid)))
@@ -693,9 +718,9 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
 def build_copy_key_button(license_key):
     try:
         copy_obj = types.CopyTextButton(text=license_key)
-        return types.InlineKeyboardButton(text="📋 Copy Key", copy_text=copy_obj)
+        return types.InlineKeyboardButton(text="Copy Key", copy_text=copy_obj)
     except Exception:
-        return types.InlineKeyboardButton(text="📋 Copy Key", callback_data=f"copykey_{license_key}")
+        return types.InlineKeyboardButton(text="Copy Key", callback_data=f"copykey_{license_key}")
 
 def get_how_to_buy_text():
     return (
@@ -745,17 +770,176 @@ def parse_duration_seconds(duration_str):
     return 86400
 
 # ============================================================
-# HELPER: BUILD QR PHOTO / FALLBACK URL
+# HELPER: LOAD FONT & RENDER STYLED QR CARD BACKGROUND
 # ============================================================
-def build_qr_payload(upi_url, tag="qr"):
+def _load_font(size, bold=False):
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/system/fonts/Roboto-Bold.ttf" if bold else "/system/fonts/Roboto-Regular.ttf",
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size=size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+def _draw_rounded_rect(draw, xy, radius, fill=None, outline=None, width=1):
+    x0, y0, x1, y1 = xy
+    radius = max(0, min(int(radius), int((x1 - x0) / 2), int((y1 - y0) / 2)))
+    if hasattr(draw, "rounded_rectangle"):
+        draw.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=fill, outline=outline, width=width)
+        return
+    if fill is not None:
+        draw.rectangle([x0 + radius, y0, x1 - radius, y1], fill=fill)
+        draw.rectangle([x0, y0 + radius, x1, y1 - radius], fill=fill)
+        for cx, cy in [(x0 + radius, y0 + radius), (x1 - radius, y0 + radius), (x0 + radius, y1 - radius), (x1 - radius, y1 - radius)]:
+            draw.pieslice([cx - radius, cy - radius, cx + radius, cy + radius], 0, 360, fill=fill)
+    if outline is not None:
+        draw.rectangle([x0, y0, x1, y1], outline=outline, width=width)
+
+def _extract_qr_matrix(upi_url, qr_source=None):
     if HAS_QRCODE:
-        qr_img = qrcode.make(upi_url)
+        qr_obj = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=10,
+            border=0,
+        )
+        qr_obj.add_data(upi_url)
+        qr_obj.make(fit=True)
+        matrix = qr_obj.get_matrix()
+        if matrix and len(matrix) > 0:
+            return matrix
+
+    if isinstance(qr_source, str) and qr_source.startswith("http"):
+        try:
+            resp = requests.get(qr_source, timeout=5)
+            if resp.status_code == 200:
+                img = Image.open(io.BytesIO(resp.content)).convert("L")
+                return img
+        except Exception:
+            pass
+    return None
+
+def build_qr_payload(upi_url, tag="qr", panel_title="UPI QR", amount_val=None, qr_source=None):
+    try:
+        card_w, card_h = 540, 660
+        canvas = Image.new("RGB", (card_w, card_h), (12, 17, 29))
+        draw = ImageDraw.Draw(canvas)
+
+        # Subtle top glow & outer frame
+        _draw_rounded_rect(canvas_draw := draw, (14, 14, card_w - 14, card_h - 14), radius=24, fill=(17, 24, 39), outline=(44, 59, 88), width=2)
+
+        # Top header box (Selected Panel + Price)
+        header_box = (30, 30, card_w - 30, 118)
+        _draw_rounded_rect(canvas_draw, header_box, radius=14, fill=(22, 31, 51), outline=(56, 76, 115), width=2)
+
+        font_title = _load_font(20, bold=True)
+        font_price = _load_font(23, bold=True)
+        font_badge = _load_font(13, bold=True)
+        font_footer = _load_font(13, bold=True)
+
+        clean_panel = (panel_title or "UPI QR").strip().upper()
+        try:
+            amt_float = float(amount_val) if amount_val is not None else None
+        except Exception:
+            amt_float = None
+
+        if amt_float is not None and amt_float > 0:
+            price_str = f"INR {amt_float:.2f}"
+        else:
+            price_str = "UPI PAYMENT"
+
+        canvas_draw.text((48, 44), clean_panel[:34], fill=(226, 234, 248), font=font_title)
+        canvas_draw.text((48, 76), price_str, fill=(248, 250, 252), font=font_price)
+
+        # Right pill badge
+        badge_txt = "UPI QR"
+        b_left, b_top, b_right, b_bottom = canvas_draw.textbbox((0, 0), badge_txt, font=font_badge)
+        bw = (b_right - b_left) + 22
+        bh = (b_bottom - b_top) + 10
+        bx1 = card_w - 46
+        bx0 = bx1 - bw
+        by0 = 44
+        by1 = by0 + bh
+        _draw_rounded_rect(canvas_draw, (bx0, by0, bx1, by1), radius=bh // 2, fill=(16, 140, 74))
+        canvas_draw.text((bx0 + 11, by0 + 4), badge_txt, fill=(236, 253, 245), font=font_badge)
+
+        # White QR container box
+        qr_box = (30, 134, card_w - 30, 586)
+        _draw_rounded_rect(canvas_draw, qr_box, radius=18, fill=(255, 255, 255), outline=(99, 102, 241), width=3)
+
+        # Corner brackets inside white box (matching reference screenshot)
+        br_color = (92, 77, 219)
+        br_len = 28
+        br_thick = 5
+        inset = 14
+        qx0, qy0, qx1, qy1 = qr_box[0] + inset, qr_box[1] + inset, qr_box[2] - inset, qr_box[3] - inset
+
+        # Top-left
+        canvas_draw.line([(qx0, qy0), (qx0 + br_len, qy0)], fill=br_color, width=br_thick)
+        canvas_draw.line([(qx0, qy0), (qx0, qy0 + br_len)], fill=br_color, width=br_thick)
+        # Top-right
+        canvas_draw.line([(qx1 - br_len, qy0), (qx1, qy0)], fill=br_color, width=br_thick)
+        canvas_draw.line([(qx1, qy0), (qx1, qy0 + br_len)], fill=br_color, width=br_thick)
+        # Bottom-left
+        canvas_draw.line([(qx0, qy1 - br_len), (qx0, qy1)], fill=br_color, width=br_thick)
+        canvas_draw.line([(qx0, qy1), (qx0 + br_len, qy1)], fill=br_color, width=br_thick)
+        # Bottom-right
+        canvas_draw.line([(qx1 - br_len, qy1), (qx1, qy1)], fill=br_color, width=br_thick)
+        canvas_draw.line([(qx1, qy1 - br_len), (qx1, qy1)], fill=br_color, width=br_thick)
+
+        # Render QR inside white box
+        qr_area_size = 380
+        qr_x = (card_w - qr_area_size) // 2
+        qr_y = (qr_box[1] + qr_box[3] - qr_area_size) // 2
+
+        matrix_or_img = _extract_qr_matrix(upi_url, qr_source=qr_source)
+        if isinstance(matrix_or_img, list) and len(matrix_or_img) > 0:
+            n = len(matrix_or_img)
+            cell = qr_area_size / float(n)
+            for r in range(n):
+                for c in range(n):
+                    if matrix_or_img[r][c]:
+                        x_a = int(round(qr_x + c * cell))
+                        y_a = int(round(qr_y + r * cell))
+                        x_b = int(round(qr_x + (c + 1) * cell))
+                        y_b = int(round(qr_y + (r + 1) * cell))
+                        canvas_draw.rectangle([x_a, y_a, x_b, y_b], fill=(12, 16, 26))
+        elif isinstance(matrix_or_img, Image.Image):
+            resized = matrix_or_img.resize((qr_area_size, qr_area_size), Image.Resampling.NEAREST).convert("RGB")
+            canvas.paste(resized, (qr_x, qr_y))
+        elif HAS_QRCODE:
+            raw_qr = qrcode.make(upi_url).convert("RGB").resize((qr_area_size, qr_area_size), Image.Resampling.NEAREST)
+            canvas.paste(raw_qr, (qr_x, qr_y))
+
+        # Bottom status bar
+        footer_box = (30, 600, card_w - 30, 634)
+        _draw_rounded_rect(canvas_draw, footer_box, radius=10, fill=(21, 29, 48), outline=(44, 59, 88), width=1)
+        footer_txt = "GPAY  |  PHONEPE  |  PAYTM  |  BHIM  |  AUTO VERIFY"
+        f_left, f_top, f_right, f_bottom = canvas_draw.textbbox((0, 0), footer_txt, font=font_footer)
+        fx = (card_w - (f_right - f_left)) // 2
+        fy = footer_box[0]
+        fy = (footer_box[1] + footer_box[3] - (f_bottom - f_top)) // 2
+        canvas_draw.text((fx, fy), footer_txt, fill=(148, 163, 184), font=font_footer)
+
         bio = io.BytesIO()
-        qr_img.save(bio, format="PNG")
+        canvas.save(bio, format="PNG")
         bio.seek(0)
         bio.name = f"{tag}.png"
         return bio
-    return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
+    except Exception:
+        if HAS_QRCODE:
+            qr_img = qrcode.make(upi_url)
+            bio = io.BytesIO()
+            qr_img.save(bio, format="PNG")
+            bio.seek(0)
+            bio.name = f"{tag}.png"
+            return bio
+        return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
 
 # ============================================================
 # FAMGATEWAY API CLIENT (CREATE ORDER + VERIFY PAYMENT)
@@ -777,8 +961,7 @@ def famgateway_create_order(amount, customer_name="User"):
         "amount": float(amount),
         "customer_name": str(customer_name or "User"),
     }
-    resp = requests.post(url, headers=_fam_headers(), json=payload, timeout=12)
-    print(f"[FAMGATEWAY CREATE] status={resp.status_code} body={resp.text[:500]}")
+    resp = requests.post(url, headers=_fam_headers(), json=payload, timeout=7)
     resp.raise_for_status()
 
     body = resp.json()
@@ -806,9 +989,8 @@ def famgateway_verify_order(gateway_order_id):
             url,
             headers={"X-Api-Key": FAM_API_KEY, "Authorization": f"Bearer {FAM_API_KEY}"},
             params={"api_key": FAM_API_KEY, "order_id": str(gateway_order_id)},
-            timeout=10,
+            timeout=5,
         )
-        print(f"[FAMGATEWAY VERIFY {gateway_order_id}] status={resp.status_code} body={resp.text[:400]}")
         if resp.status_code != 200:
             return None
 
@@ -822,8 +1004,7 @@ def famgateway_verify_order(gateway_order_id):
                 "amount": d.get("amount") or body.get("amount") or "",
             }
         return None
-    except Exception as e:
-        print(f"[FAMGATEWAY VERIFY ERROR] {e}")
+    except Exception:
         return None
 
 # ============================================================
@@ -889,8 +1070,9 @@ def forward_message_to_admin(message):
             user_last_notif[user_id] = current_time
             username = f"@{user.username}" if user.username else "NO USERNAME"
             first_name = get_raw_user_name(user)
+            prefix = f"{feat_emoji('support')} " if feat_emoji("support") else ""
             info_text = (
-                f"{feat_emoji('support')} *User Ping*\n"
+                f"{prefix}*User Ping*\n"
                 f"├ *Name:* {first_name}\n"
                 f"├ *Id:* `{user_id}`\n"
                 f"└ *Handle:* {username}"
@@ -955,13 +1137,14 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
 
+    mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
     send_formatted_with_custom_emojis(
         user_id,
-        f"{feat_emoji('my_keys')} *Payment Approved*\n"
+        f"{mk_prefix}*Payment Approved*\n"
         f"├ *Platform:* *{format_first_cap(platform)}*\n"
         f"├ *Plan:* *{plan_display}*\n"
         f"└ *Key:* `{license_key}`\n\n"
-        f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
+        f"{feat_text('contact_owner')} @{OWNER_USERNAME}".strip(),
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
         reply_markup=key_markup,
@@ -969,10 +1152,10 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
 
     setup_url = get_setup_link(platform)
     setup_markup = types.InlineKeyboardMarkup(row_width=1)
-    setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link", url=setup_url))
+    setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link".strip(), url=setup_url))
     send_formatted_with_custom_emojis(
         user_id,
-        f"{feat_text('setup')}\n{setup_url}",
+        f"{feat_text('setup')}\n{setup_url}".strip(),
         parse_mode="Markdown",
         reply_markup=setup_markup,
     )
@@ -981,8 +1164,8 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
 def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None):
     deadline = time.time() + 300
     while time.time() < deadline:
-        time.sleep(4)
-        row = orders_collection.find_one({"id": order_id})
+        time.sleep(5)
+        row = orders_collection.find_one({"id": order_id}, {"status": 1})
         if not row or row.get("status") != "pending":
             return
         paid_info = famgateway_verify_order(gateway_order_id)
@@ -994,9 +1177,10 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
                 payment_info=paid_info,
             )
             if ok:
+                mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
                 send_formatted_with_custom_emojis(
                     ADMIN_ID,
-                    f"{feat_emoji('my_keys')} *Payment Approved*\n"
+                    f"{mk_prefix}*Payment Approved*\n"
                     f"├ User: `{user_id}`\n"
                     f"└ Key: `{result}`",
                     parse_mode="Markdown",
@@ -1026,9 +1210,10 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
                     pass
 
             try:
+                oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
                 send_formatted_with_custom_emojis(
                     chat_id,
-                    f"{feat_emoji('order_cancel')} Time Expired (QR Auto Deleted)\n@{OWNER_USERNAME}",
+                    f"{oc_prefix}Time Expired (QR Auto Deleted)\n@{OWNER_USERNAME}",
                     parse_mode="Markdown",
                     reply_markup=get_main_menu_keyboard(user_id),
                 )
@@ -1043,6 +1228,7 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
 def build_reply_keyboard_button(feat_key):
     f = feat_cfg(feat_key)
     label_cap = format_first_cap(f["label"])
+    emo = (f.get("emoji") or "").strip()
     custom_id = f.get("custom_emoji_id")
     if custom_id:
         try:
@@ -1051,14 +1237,14 @@ def build_reply_keyboard_button(feat_key):
                 icon_custom_emoji_id=str(custom_id),
             )
         except TypeError:
-            btn = types.KeyboardButton(text=f"{f['emoji']} {label_cap}".strip())
+            btn = types.KeyboardButton(text=join_emoji_label(emo, label_cap))
             try:
                 btn.icon_custom_emoji_id = str(custom_id)
             except Exception:
                 pass
             return btn
     return types.KeyboardButton(
-        text=f"{f['emoji']} {label_cap}".strip()
+        text=join_emoji_label(emo, label_cap)
     )
 
 def add_line_by_line_rows(markup, keys_list):
@@ -1197,7 +1383,7 @@ def build_duration_emoji_bindings(duration_str):
         if not ck:
             continue
         cf = feat_cfg(ck)
-        emo = cf.get("emoji")
+        emo = (cf.get("emoji") or "").strip()
         ceid = cf.get("custom_emoji_id")
         if emo and ceid and (emo, str(ceid)) not in seen:
             seen.add((emo, str(ceid)))
@@ -1215,11 +1401,9 @@ def build_all_plan_emoji_bindings(durations_list=None):
                 bindings.append((emo, ceid))
     return bindings
 
-def format_inline_plan_emoji(df):
-    emo = (df.get("emoji") or "⏳").strip()
-    if df.get("custom_emoji_id"):
-        return f"✨{emo}"
-    return emo
+def format_inline_plan_title(df, amount, stock_tag):
+    head = join_emoji_label(df.get("emoji"), df.get("label"))
+    return f"{head} - ₹{amount} ({stock_tag})".strip()
 
 def send_android_plans_inline(chat_id):
     markup = types.InlineKeyboardMarkup(row_width=1)
@@ -1231,7 +1415,7 @@ def send_android_plans_inline(chat_id):
             {"platform": "android", "duration": duration, "status": "unused"}
         )
         stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
-        button_title = f"{format_inline_plan_emoji(df)} {df['label']} - ₹{amount} ({stock_tag})"
+        button_title = format_inline_plan_title(df, amount, stock_tag)
         cb_duration = duration.replace(" ", "_")
         markup.add(
             types.InlineKeyboardButton(
@@ -1239,9 +1423,10 @@ def send_android_plans_inline(chat_id):
                 callback_data=f"plan_android_{cb_duration}_{amount}",
             )
         )
+    p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('android')} — Plans\n{feat_emoji('purchase')} Choose a duration below:",
+        f"{feat_text('android')} — Plans\n{p_prefix}Choose a duration below:".strip(),
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
@@ -1266,15 +1451,17 @@ def send_ios_loaders_inline(chat_id):
             for _, dur, _ in plans
         )
         stock_tag = f"Stock: {total_stock}" if total_stock > 0 else "Out Of Stock"
+        title_part = join_emoji_label(lf.get("emoji"), format_first_cap(loader_name))
         markup.add(
             types.InlineKeyboardButton(
-                f"{lf['emoji']} {format_first_cap(loader_name)} ({stock_tag})",
+                f"{title_part} ({stock_tag})".strip(),
                 callback_data=f"ios_plan_{loader_key}",
             )
         )
+    p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('ios')} — Products\n{feat_emoji('purchase')} Choose a product below:",
+        f"{feat_text('ios')} — Products\n{p_prefix}Choose a product below:".strip(),
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
@@ -1282,8 +1469,8 @@ def send_ios_loaders_inline(chat_id):
 
 def send_live_stock_and_prices(chat_id):
     extra_bindings = []
-    lines = [f"{feat_text('live_stock')} & Prices\n"]
-    lines.append(f"{feat_text('android')}")
+    lines = [f"{feat_text('live_stock')} & Prices\n".strip()]
+    lines.append(f"{feat_text('android')}".strip())
     for _, duration, amount in get_android_plans_tuples():
         df = dur_feat(duration)
         if df.get("emoji") and df.get("custom_emoji_id"):
@@ -1292,15 +1479,16 @@ def send_live_stock_and_prices(chat_id):
             {"platform": "android", "duration": duration, "status": "unused"}
         )
         status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
-        lines.append(f"{df['emoji']} {df['label']} — ₹{amount} ({status_txt})")
+        row_head = join_emoji_label(df.get("emoji"), df.get("label"))
+        lines.append(f"{row_head} — ₹{amount} ({status_txt})".strip())
 
-    lines.append(f"\n{feat_text('ios')}")
+    lines.append(f"\n{feat_text('ios')}".strip())
     ios_map = get_ios_loader_plans_map()
     for loader_key, (loader_name, plans) in ios_map.items():
         lf = ios_loader_feat(loader_key)
         if lf.get("emoji") and lf.get("custom_emoji_id"):
             extra_bindings.append((lf["emoji"], lf["custom_emoji_id"]))
-        lines.append(f"{lf['emoji']} {format_first_cap(loader_name)}")
+        lines.append(join_emoji_label(lf.get("emoji"), format_first_cap(loader_name)))
         for _, duration, amount in plans:
             df = dur_feat(duration)
             if df.get("emoji") and df.get("custom_emoji_id"):
@@ -1309,7 +1497,8 @@ def send_live_stock_and_prices(chat_id):
                 {"platform": "ios", "duration": duration, "status": "unused"}
             )
             status_txt = f"{cnt} Keys" if cnt > 0 else "Out Of Stock"
-            lines.append(f"  {df['emoji']} {df['label']} — ₹{amount} ({status_txt})")
+            row_head = join_emoji_label(df.get("emoji"), df.get("label"))
+            lines.append(f"  {row_head} — ₹{amount} ({status_txt})")
 
     send_formatted_with_custom_emojis(
         chat_id,
@@ -1340,9 +1529,10 @@ def send_welcome(message):
         upsert=True,
     )
     user_name = get_raw_user_name(message.from_user)
+    mm_prefix = f"{feat_emoji('main_menu')} " if feat_emoji("main_menu") else ""
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"{feat_emoji('main_menu')} Welcome To {user_name}",
+        f"{mm_prefix}Welcome To {user_name}",
         reply_markup=get_main_menu_keyboard(user_id),
     )
 
@@ -1355,14 +1545,17 @@ def cmd_block_user(message):
         return
     parts = (message.text or "").strip().split()
     if len(parts) < 2 or not parts[1].isdigit():
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('super_admin')} /block <id>", parse_mode="Markdown")
+        sa_prefix = f"{feat_emoji('super_admin')} " if feat_emoji("super_admin") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{sa_prefix}/block <id>", parse_mode="Markdown")
         return
     target_id = int(parts[1])
     if target_id == ADMIN_ID:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('super_admin')} Admin Protected", parse_mode="Markdown")
+        sa_prefix = f"{feat_emoji('super_admin')} " if feat_emoji("super_admin") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{sa_prefix}Admin Protected", parse_mode="Markdown")
         return
     blocked_collection.update_one({"user_id": target_id}, {"$set": {"user_id": target_id}}, upsert=True)
-    send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} User Blocked", parse_mode="Markdown")
+    oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
+    send_formatted_with_custom_emojis(message.chat.id, f"{oc_prefix}User Blocked", parse_mode="Markdown")
 
 @bot.message_handler(commands=["unblock"])
 def cmd_unblock_user(message):
@@ -1370,14 +1563,17 @@ def cmd_unblock_user(message):
         return
     parts = (message.text or "").strip().split()
     if len(parts) < 2 or not parts[1].isdigit():
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('super_admin')} /unblock <id>", parse_mode="Markdown")
+        sa_prefix = f"{feat_emoji('super_admin')} " if feat_emoji("super_admin") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{sa_prefix}/unblock <id>", parse_mode="Markdown")
         return
     target_id = int(parts[1])
     res = blocked_collection.delete_one({"user_id": target_id})
     if res.deleted_count > 0:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('my_keys')} User Unblocked", parse_mode="Markdown")
+        mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{mk_prefix}User Unblocked", parse_mode="Markdown")
     else:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('support')} Not Found", parse_mode="Markdown")
+        sp_prefix = f"{feat_emoji('support')} " if feat_emoji("support") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{sp_prefix}Not Found", parse_mode="Markdown")
 
 # ============================================================
 # BACK BUTTON HANDLER
@@ -1497,7 +1693,7 @@ def handle_platform_choice_button(message):
         target_link = get_setup_link(fkey)
         plat_title = feat_text("android") if fkey == "android" else feat_text("ios")
         markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton(f"{plat_title} Setup Link", url=target_link))
+        markup.add(types.InlineKeyboardButton(f"{plat_title} Setup Link".strip(), url=target_link))
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"Join our Official Channel and complete your setup to get started!\n\n{target_link}",
@@ -1561,13 +1757,14 @@ def handle_generate_key_callback(call):
         for d in durs:
             df = dur_feat(d)
             cb_d = d.replace(" ", "_")
+            d_head = join_emoji_label(df.get("emoji"), df.get("label"))
             markup.add(
                 types.InlineKeyboardButton(
-                    f"{format_inline_plan_emoji(df)} {df['label']} (1 Key)",
+                    f"{d_head} (1 Key)".strip(),
                     callback_data=f"genkey_make_{plat}_{cb_d}_1",
                 ),
                 types.InlineKeyboardButton(
-                    f"{format_inline_plan_emoji(df)} {df['label']} (Custom)",
+                    f"{d_head} (Custom)".strip(),
                     callback_data=f"genkey_askcnt_{plat}_{cb_d}",
                 ),
             )
@@ -1603,12 +1800,13 @@ def handle_generate_key_callback(call):
         cnt = int(tail[last_us + 1:])
         created_keys = create_and_store_keys(plat, dur, cnt)
         df = dur_feat(dur)
+        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
         keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
         send_formatted_with_custom_emojis(
             call.message.chat.id,
             f"*{feat_text('gen_key')} Done*\n"
             f"├ Platform: *{format_first_cap(plat)}*\n"
-            f"├ Duration: *{df['emoji']} {df['label']}*\n"
+            f"├ Duration: *{d_head}*\n"
             f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
@@ -1621,7 +1819,8 @@ def handle_generate_key_callback(call):
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
 def super_admin_panel(message):
     if message.from_user.id != ADMIN_ID:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} Access Denied", parse_mode="Markdown")
+        oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{oc_prefix}Access Denied", parse_mode="Markdown")
         return
     user_states.pop(ADMIN_ID, None)
     send_formatted_with_custom_emojis(
@@ -1658,12 +1857,12 @@ def send_plan_editor_home(chat_id):
     for gk, title in [("android", feat_text("android")), ("win_ios", feat_text("win_ios")), ("aurix_ios", feat_text("aurix_ios"))]:
         lines.append(f"*{title}:*")
         for p in pm[gk]:
-            lines.append(f"  • {p['duration']} — ₹{p['amount']}")
+            lines.append(f"  - {p['duration']} — ₹{p['amount']}")
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
-        types.InlineKeyboardButton(f"{feat_text('android')} Plans", callback_data="planedit_group_android"),
-        types.InlineKeyboardButton(f"{feat_text('win_ios')} Plans", callback_data="planedit_group_win_ios"),
-        types.InlineKeyboardButton(f"{feat_text('aurix_ios')} Plans", callback_data="planedit_group_aurix_ios"),
+        types.InlineKeyboardButton(f"{feat_text('android')} Plans".strip(), callback_data="planedit_group_android"),
+        types.InlineKeyboardButton(f"{feat_text('win_ios')} Plans".strip(), callback_data="planedit_group_win_ios"),
+        types.InlineKeyboardButton(f"{feat_text('aurix_ios')} Plans".strip(), callback_data="planedit_group_aurix_ios"),
         types.InlineKeyboardButton("Reset All Prices & Times", callback_data="planedit_reset_all"),
     )
     send_formatted_with_custom_emojis(
@@ -1781,7 +1980,8 @@ def send_feature_edit_panel(chat_id, fkey):
     for rk in related_keys:
         rc = feats[rk]
         cid_txt = f"`{rc['custom_emoji_id']}`" if rc.get("custom_emoji_id") else "`None`"
-        related_lines.append(f"  • {rc['emoji']} *{rc['label']}* (`{rk}`) → Id: {cid_txt}")
+        r_head = join_emoji_label(rc.get("emoji"), f"*{rc['label']}*")
+        related_lines.append(f"  - {r_head} (`{rk}`) -> Id: {cid_txt}")
 
     related_block = ""
     if related_lines:
@@ -1796,15 +1996,16 @@ def send_feature_edit_panel(chat_id, fkey):
         rc = feats[rk]
         markup.add(
             types.InlineKeyboardButton(
-                f"{rc['emoji']} {rc['label']}",
+                join_emoji_label(rc.get("emoji"), rc.get("label")),
                 callback_data=f"editfeat_mode_ceid_{rk}",
             )
         )
     markup.add(types.InlineKeyboardButton("All Features", callback_data="editfeat_back_list"))
 
+    curr_head = join_emoji_label(curr.get("emoji"), f"*{curr['label']}*")
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('feature_editor')}: {curr['emoji']} *{curr['label']}* (`{fkey}`)\n"
+        f"{feat_text('feature_editor')}: {curr_head} (`{fkey}`)\n"
         f"├ *Saved Emoji Id:* `{curr.get('custom_emoji_id') or 'None'}`\n"
         f"└ *Action:* Name बदलना हो तो 'Change Name' दबाएँ, या Premium Emoji सीधे भेजें!"
         f"{related_block}",
@@ -1818,13 +2019,14 @@ def sa_feature_editor_handler(message):
     feats = get_features()
     summary_lines = []
     for k, v in feats.items():
-        ce_status = f" → `{v['custom_emoji_id']}`" if v.get("custom_emoji_id") else ""
-        summary_lines.append(f"• {v['emoji']} *{v['label']}* (`{k}`){ce_status}")
+        ce_status = f" -> `{v['custom_emoji_id']}`" if v.get("custom_emoji_id") else ""
+        item_head = join_emoji_label(v.get("emoji"), f"*{v['label']}*")
+        summary_lines.append(f"- {item_head} (`{k}`){ce_status}")
 
     markup = types.InlineKeyboardMarkup(row_width=2)
     for k, v in feats.items():
         markup.add(
-            types.InlineKeyboardButton(f"{v['emoji']} {v['label']}", callback_data=f"editfeat_{k}")
+            types.InlineKeyboardButton(join_emoji_label(v.get("emoji"), v.get("label")), callback_data=f"editfeat_{k}")
         )
     markup.add(types.InlineKeyboardButton("Reset All Features", callback_data="editfeat_reset_all"))
     send_formatted_with_custom_emojis(
@@ -1875,9 +2077,10 @@ def handle_edit_feature_callback(call):
         fkey = payload.replace("mode_ceid_", "", 1)
         curr = get_features().get(fkey, DEFAULT_FEATURES[fkey])
         user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
+        curr_head = join_emoji_label(curr.get("emoji"), f"*{curr['label']}*")
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"{curr['emoji']} *{curr['label']}* (`{fkey}`) ke liye seedha **Premium Emoji** bhejein — Id khud set ho jayegi:\n"
+            f"{curr_head} (`{fkey}`) ke liye seedha **Premium Emoji** bhejein — Id khud set ho jayegi:\n"
             f"Current Id: `{curr.get('custom_emoji_id') or 'None'}`",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
@@ -1918,7 +2121,8 @@ def handle_admin_state_input(message):
     if action_type == "waiting_gen_key_count":
         digits = re.sub(r"[^\d]", "", text)
         if not digits or int(digits) <= 0:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('gen_key')} *Valid Number भेजें (जैसे `1` या `5`)*", parse_mode="Markdown")
+            gk_prefix = f"{feat_emoji('gen_key')} " if feat_emoji("gen_key") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{gk_prefix}*Valid Number भेजें (जैसे `1` या `5`)*", parse_mode="Markdown")
             return
         cnt = min(int(digits), 50)
         plat = state["platform"]
@@ -1926,12 +2130,13 @@ def handle_admin_state_input(message):
         user_states.pop(ADMIN_ID, None)
         created_keys = create_and_store_keys(plat, dur, cnt)
         df = dur_feat(dur)
+        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
         keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
         send_formatted_with_custom_emojis(
             message.chat.id,
             f"*{feat_text('gen_key')} Done*\n"
             f"├ Platform: *{format_first_cap(plat)}*\n"
-            f"├ Duration: *{df['emoji']} {df['label']}*\n"
+            f"├ Duration: *{d_head}*\n"
             f"└ Generated (`{len(created_keys)}`):\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
@@ -1942,16 +2147,18 @@ def handle_admin_state_input(message):
     if action_type == "waiting_plan_new_price":
         digits = re.sub(r"[^\d]", "", text)
         if not digits or int(digits) <= 0:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('plan_editor')} *Valid Price (₹) भेजें*", parse_mode="Markdown")
+            pe_prefix = f"{feat_emoji('plan_editor')} " if feat_emoji("plan_editor") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{pe_prefix}*Valid Price (₹) भेजें*", parse_mode="Markdown")
             return
         new_amt = int(digits)
         gk = state["group_key"]
         pid = state["plan_id"]
         update_plan_config(gk, pid, amount=new_amt)
         user_states.pop(ADMIN_ID, None)
+        pe_prefix = f"{feat_emoji('plan_editor')} " if feat_emoji("plan_editor") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('plan_editor')} *Price Updated:* `₹{new_amt}`",
+            f"{pe_prefix}*Price Updated:* `₹{new_amt}`",
             parse_mode="Markdown",
         )
         send_plan_group_panel(message.chat.id, gk)
@@ -1959,16 +2166,18 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_plan_new_duration":
         if not text:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('plan_editor')} *Valid Time भेजें (जैसे `5 Hour` या `1 Day`)*", parse_mode="Markdown")
+            pe_prefix = f"{feat_emoji('plan_editor')} " if feat_emoji("plan_editor") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{pe_prefix}*Valid Time भेजें (जैसे `5 Hour` या `1 Day`)*", parse_mode="Markdown")
             return
         new_dur = " ".join(text.split())
         gk = state["group_key"]
         pid = state["plan_id"]
         update_plan_config(gk, pid, duration=new_dur)
         user_states.pop(ADMIN_ID, None)
+        pe_prefix = f"{feat_emoji('plan_editor')} " if feat_emoji("plan_editor") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('plan_editor')} *Time Updated:* `{new_dur}`",
+            f"{pe_prefix}*Time Updated:* `{new_dur}`",
             parse_mode="Markdown",
         )
         send_plan_group_panel(message.chat.id, gk)
@@ -1976,15 +2185,17 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_feat_new_name":
         if not text:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('feature_editor')} *Please Send A Name*", parse_mode="Markdown")
+            fe_prefix = f"{feat_emoji('feature_editor')} " if feat_emoji("feature_editor") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{fe_prefix}*Please Send A Name*", parse_mode="Markdown")
             return
         fkey = state["feat_key"]
         update_feature_config(fkey, label=text)
         curr = get_features()[fkey]
         user_states[ADMIN_ID] = {"type": "feature_editor"}
+        c_prefix = f"{curr['emoji']} " if curr.get("emoji") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{curr['emoji']} *{fkey}* name updated to: *{curr['label']}*",
+            f"{c_prefix}*{fkey}* name updated to: *{curr['label']}*",
             parse_mode="Markdown",
             reply_markup=get_main_menu_keyboard(user_id),
         )
@@ -2010,9 +2221,10 @@ def handle_admin_state_input(message):
             update_feature_config(fkey, custom_emoji_id=text)
             curr = get_features()[fkey]
             user_states[ADMIN_ID] = {"type": "feature_editor"}
+            c_prefix = f"{curr['emoji']} " if curr.get("emoji") else ""
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{curr['emoji']} *{fkey}* Custom Emoji Id set to `{text}` for *{curr['label']}*",
+                f"{c_prefix}*{fkey}* Custom Emoji Id set to `{text}` for *{curr['label']}*",
                 parse_mode="Markdown",
                 reply_markup=get_super_admin_reply_keyboard(),
             )
@@ -2022,17 +2234,19 @@ def handle_admin_state_input(message):
             update_feature_config(fkey, emoji=text)
             curr = get_features()[fkey]
             user_states[ADMIN_ID] = {"type": "feature_editor"}
+            c_prefix = f"{curr['emoji']} " if curr.get("emoji") else ""
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{curr['emoji']} *{fkey}* emoji updated to: *{curr['label']}*",
+                f"{c_prefix}*{fkey}* emoji updated to: *{curr['label']}*",
                 parse_mode="Markdown",
                 reply_markup=get_super_admin_reply_keyboard(),
             )
             return
 
+        fe_prefix = f"{feat_emoji('feature_editor')} " if feat_emoji("feature_editor") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('feature_editor')} Kripya **Premium Emoji** bhejein — Id apne aap lag jayegi.",
+            f"{fe_prefix}Kripya **Premium Emoji** bhejein — Id apne aap lag jayegi.",
             parse_mode="Markdown",
         )
         return
@@ -2069,9 +2283,10 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_qr_text_input":
         if not text and not extract_custom_emoji_tokens_from_message(message):
+            eq_prefix = f"{feat_emoji('edit_qr_text')} " if feat_emoji("edit_qr_text") else ""
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{feat_emoji('edit_qr_text')} *कृपया QR के लिए Text / Premium Emoji भेजें*",
+                f"{eq_prefix}*कृपया QR के लिए Text / Premium Emoji भेजें*",
                 parse_mode="Markdown",
                 reply_markup=get_back_reply_keyboard(),
             )
@@ -2079,10 +2294,11 @@ def handle_admin_state_input(message):
         tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        preview_txt, preview_binds, _ = build_qr_caption(35, "android", "💵 5 Hour")
+        preview_txt, preview_binds, _ = build_qr_caption(35, "android", "5 Hour")
+        eq_prefix = f"{feat_emoji('edit_qr_text')} " if feat_emoji("edit_qr_text") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('edit_qr_text')} Saved (`{len(token_map)}` Premium Emojis)\n\n{preview_txt}",
+            f"{eq_prefix}Saved (`{len(token_map)}` Premium Emojis)\n\n{preview_txt}",
             emoji_bindings=preview_binds,
             reply_markup=get_qr_manager_reply_keyboard(),
         )
@@ -2142,7 +2358,8 @@ def handle_admin_state_input(message):
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 for d in get_android_durations():
                     df = dur_feat(d)
-                    markup.add(types.InlineKeyboardButton(f"{format_inline_plan_emoji(df)} {df['label']}", callback_data=f"admindur_android_{d.replace(' ', '_')}"))
+                    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admindur_android_{d.replace(' ', '_')}"))
                 send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('add_key')} ({feat_text('android')})*:", parse_mode="Markdown", reply_markup=markup)
             elif sub_action == "delete_key":
                 user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": "android"}
@@ -2152,7 +2369,8 @@ def handle_admin_state_input(message):
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 for d in get_android_durations():
                     df = dur_feat(d)
-                    markup.add(types.InlineKeyboardButton(f"{format_inline_plan_emoji(df)} {df['label']}", callback_data=f"admstock_android_{d.replace(' ', '_')}"))
+                    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admstock_android_{d.replace(' ', '_')}"))
                 send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('stock_mgr')} ({feat_text('android')})*:", parse_mode="Markdown", reply_markup=markup)
             return
 
@@ -2171,7 +2389,8 @@ def handle_admin_state_input(message):
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 for d in get_ios_durations():
                     df = dur_feat(d)
-                    markup.add(types.InlineKeyboardButton(f"{format_inline_plan_emoji(df)} {df['label']}", callback_data=f"admindur_ios_{d.replace(' ', '_')}"))
+                    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admindur_ios_{d.replace(' ', '_')}"))
                 send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('add_key')} ({feat_text('ios')})*:", parse_mode="Markdown", reply_markup=markup)
             elif sub_action == "delete_key":
                 user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": "ios"}
@@ -2181,16 +2400,18 @@ def handle_admin_state_input(message):
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 for d in get_ios_durations():
                     df = dur_feat(d)
-                    markup.add(types.InlineKeyboardButton(f"{format_inline_plan_emoji(df)} {df['label']}", callback_data=f"admstock_ios_{d.replace(' ', '_')}"))
+                    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+                    markup.add(types.InlineKeyboardButton(d_head, callback_data=f"admstock_ios_{d.replace(' ', '_')}"))
                 send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('stock_mgr')} ({feat_text('ios')})*:", parse_mode="Markdown", reply_markup=markup)
             return
 
     if action_type == "waiting_setup_link_input":
         platform = state.get("platform", "android")
         if not text or "." not in text:
+            ul_prefix = f"{feat_emoji('upload_link')} " if feat_emoji("upload_link") else ""
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{feat_emoji('upload_link')} *Valid Link भेजें (जैसे `https://t.me/...` या `https://example.com`)*",
+                f"{ul_prefix}*Valid Link भेजें (जैसे `https://t.me/...` या `https://example.com`)*",
                 parse_mode="Markdown",
                 reply_markup=get_back_reply_keyboard(),
             )
@@ -2203,9 +2424,10 @@ def handle_admin_state_input(message):
         )
         saved_doc = loaders_collection.find_one({"loader_key": f"setup_link_{platform}"})
         user_states[ADMIN_ID] = {"type": "loader_manager"}
+        ul_prefix = f"{feat_emoji('upload_link')} " if feat_emoji("upload_link") else ""
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('upload_link')} *{format_first_cap(platform)} Setup Link Saved*\n`{saved_doc.get('setup_link', final_url)}`",
+            f"{ul_prefix}*{format_first_cap(platform)} Setup Link Saved*\n`{saved_doc.get('setup_link', final_url)}`",
             parse_mode="Markdown",
             reply_markup=get_unified_loader_manager_keyboard(),
         )
@@ -2229,10 +2451,11 @@ def handle_admin_state_input(message):
     if action_type == "waiting_delete_single_key":
         platform = state["platform"]
         res = keys_collection.delete_one({"platform": platform, "license_key": text})
+        ds_prefix = f"{feat_emoji('del_single')} " if feat_emoji("del_single") else ""
         if res.deleted_count > 0:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('del_single')} *Key Deleted*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{ds_prefix}*Key Deleted*", parse_mode="Markdown")
         else:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('del_single')} *Not Found*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{ds_prefix}*Not Found*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_delete_all_select_dur":
@@ -2241,12 +2464,14 @@ def handle_admin_state_input(message):
         all_durs = list(dict.fromkeys(get_android_durations() + get_ios_durations() + list(DURATION_FEATURE_KEYS.keys())))
         for d in all_durs:
             df = dur_feat(d)
-            if text.lower() in [f"{df['emoji']} {df['label']}".lower(), d.lower(), df["label"].lower()]:
+            full_d = join_emoji_label(df.get("emoji"), df.get("label"))
+            if text.lower() in [full_d.lower(), d.lower(), df["label"].lower()]:
                 matched_dur = d
                 break
         if matched_dur:
             res = keys_collection.delete_many({"platform": platform, "duration": matched_dur})
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('del_all')} *Tier Wiped* (`{res.deleted_count}`)", parse_mode="Markdown")
+            da_prefix = f"{feat_emoji('del_all')} " if feat_emoji("del_all") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{da_prefix}*Tier Wiped* (`{res.deleted_count}`)", parse_mode="Markdown")
         return
 
     if action_type == "waiting_key_method":
@@ -2264,8 +2489,9 @@ def handle_admin_state_input(message):
     if action_type == "waiting_broadcast_message":
         users = list(users_collection.find({}, {"user_id": 1}))
         total_users = len(users)
+        bc_prefix = f"{feat_emoji('broadcast')} " if feat_emoji("broadcast") else ""
         if total_users == 0:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('broadcast')} *No Users*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{bc_prefix}*No Users*", parse_mode="Markdown")
             return
         sent_count = 0
         fail_count = 0
@@ -2277,11 +2503,11 @@ def handle_admin_state_input(message):
             try:
                 bot.copy_message(chat_id=uid, from_chat_id=message.chat.id, message_id=message.id)
                 sent_count += 1
-                time.sleep(0.04)
+                time.sleep(0.03)
             except Exception:
                 fail_count += 1
         bot.edit_message_text(
-            f"{feat_emoji('broadcast')} Broadcast Done\nSent: {sent_count} | Failed: {fail_count}",
+            f"{bc_prefix}Broadcast Done\nSent: {sent_count} | Failed: {fail_count}".strip(),
             chat_id=message.chat.id,
             message_id=status_msg.message_id,
         )
@@ -2289,11 +2515,13 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_upi_qr_photo":
         if not message.photo:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('change_qr')} *Send Photo*", parse_mode="Markdown")
+            cq_prefix = f"{feat_emoji('change_qr')} " if feat_emoji("change_qr") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{cq_prefix}*Send Photo*", parse_mode="Markdown")
             return
         file_id = message.photo[-1].file_id
         loaders_collection.update_one({"loader_key": "static_upi_qr"}, {"$set": {"file_id": file_id}}, upsert=True)
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('change_qr')} *Qr Saved*", parse_mode="Markdown")
+        cq_prefix = f"{feat_emoji('change_qr')} " if feat_emoji("change_qr") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{cq_prefix}*Qr Saved*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_custom_qr_amount":
@@ -2303,9 +2531,13 @@ def handle_admin_state_input(message):
                 raise ValueError("Invalid amount")
             fg_order = famgateway_create_order(amount, customer_name="CustomQR")
             payable_amt = fg_order["payable_amount"]
-            qr_photo = fg_order.get("qr_url") or build_qr_payload(
-                fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR",
+            upi_str = fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR"
+            qr_photo = build_qr_payload(
+                upi_str,
                 f"custom_{amount}",
+                panel_title="CUSTOM QR",
+                amount_val=payable_amt,
+                qr_source=fg_order.get("qr_url"),
             )
             cap_txt, cap_binds, cap_ents = build_qr_caption(
                 payable_amt,
@@ -2321,7 +2553,8 @@ def handle_admin_state_input(message):
                 extra_entities=cap_ents,
             )
         except Exception as e:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('custom_qr')} *Error:* `{e}`", parse_mode="Markdown")
+            cu_prefix = f"{feat_emoji('custom_qr')} " if feat_emoji("custom_qr") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{cu_prefix}*Error:* `{e}`", parse_mode="Markdown")
         return
 
     if text.startswith("/"):
@@ -2331,6 +2564,7 @@ def handle_admin_state_input(message):
     if action_type == "waiting_single_key":
         duration = state["duration"]
         platform = state.get("platform", "android")
+        as_prefix = f"{feat_emoji('add_single')} " if feat_emoji("add_single") else ""
         try:
             new_id = get_next_id("keys")
             keys_collection.insert_one({
@@ -2341,19 +2575,20 @@ def handle_admin_state_input(message):
                 "status": "unused",
                 "assigned_to": None,
             })
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('add_single')} *Key Added*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{as_prefix}*Key Added*", parse_mode="Markdown")
         except DuplicateKeyError:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('add_single')} *Duplicate Key*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{as_prefix}*Duplicate Key*", parse_mode="Markdown")
         except Exception:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('add_single')} *Save Failed*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{as_prefix}*Save Failed*", parse_mode="Markdown")
         return
 
     if action_type == "waiting_bulk_keys":
         duration = state["duration"]
         platform = state.get("platform", "android")
+        ab_prefix = f"{feat_emoji('add_bulk')} " if feat_emoji("add_bulk") else ""
         lines = [line.strip() for line in text.split("\n") if line.strip()]
         if not lines:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('add_bulk')} *Empty List*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{ab_prefix}*Empty List*", parse_mode="Markdown")
             return
         added_count, duplicate_count = 0, 0
         for key in lines:
@@ -2378,7 +2613,7 @@ def handle_admin_state_input(message):
                 pass
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('add_bulk')} *Bulk Added*\nAdded: `{added_count}` | Skipped: `{duplicate_count}`",
+            f"{ab_prefix}*Bulk Added*\nAdded: `{added_count}` | Skipped: `{duplicate_count}`",
             parse_mode="Markdown",
         )
         return
@@ -2394,10 +2629,11 @@ def handle_admin_custom_emoji_extractor(message):
     extracted = extract_custom_emoji_ids_from_message(message)
     if not extracted:
         return
-    lines = [f"• {emo} → `{cid}`" for emo, cid in extracted]
+    lines = [f"- {emo} -> `{cid}`" for emo, cid in extracted]
+    fe_prefix = f"{feat_emoji('feature_editor')} " if feat_emoji("feature_editor") else ""
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"{feat_emoji('feature_editor')} *Custom Emoji Ids Found:*\n" + "\n".join(lines),
+        f"{fe_prefix}*Custom Emoji Ids Found:*\n" + "\n".join(lines),
         emoji_bindings=extracted,
         parse_mode="Markdown",
     )
@@ -2415,11 +2651,13 @@ def handle_admin_duration_inline(call):
     platform = parts[1]
     duration = "_".join(parts[2:]).replace("_", " ")
     df = dur_feat(duration)
+    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
 
     user_states[ADMIN_ID] = {"type": "waiting_key_method", "platform": platform, "duration": duration}
+    ak_prefix = f"{feat_emoji('add_key')} " if feat_emoji("add_key") else ""
     send_formatted_with_custom_emojis(
         call.message.chat.id,
-        f"{feat_emoji('add_key')} *{format_first_cap(platform)} • {df['emoji']} {df['label']}*",
+        f"{ak_prefix}*{format_first_cap(platform)} • {d_head}*",
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
         reply_markup=get_key_method_reply_keyboard(),
@@ -2435,13 +2673,15 @@ def handle_admin_stock_inline(call):
     platform = parts[1]
     dur = "_".join(parts[2:]).replace("_", " ")
     df = dur_feat(dur)
+    d_head = join_emoji_label(df.get("emoji"), df.get("label"))
 
     unused_keys = list(
         keys_collection.find({"platform": platform, "duration": dur, "status": "unused"}, {"license_key": 1})
     )
     total_count = len(unused_keys)
     if total_count == 0:
-        send_formatted_with_custom_emojis(call.message.chat.id, f"{feat_emoji('stock_mgr')} *No Stock*", parse_mode="Markdown")
+        sm_prefix = f"{feat_emoji('stock_mgr')} " if feat_emoji("stock_mgr") else ""
+        send_formatted_with_custom_emojis(call.message.chat.id, f"{sm_prefix}*No Stock*", parse_mode="Markdown")
         return
 
     keys_text_list = [f"{idx}. `{k_doc['license_key']}`" for idx, k_doc in enumerate(unused_keys, 1)]
@@ -2449,7 +2689,7 @@ def handle_admin_stock_inline(call):
     for i in range(0, total_count, chunk_size):
         chunk = keys_text_list[i:i + chunk_size]
         chunk_str = "\n".join(chunk)
-        msg_content = f"{feat_text('stock_mgr')} ({format_first_cap(platform)} • {df['emoji']} {df['label']}) — `{total_count}`\n\n{chunk_str}"
+        msg_content = f"{feat_text('stock_mgr')} ({format_first_cap(platform)} • {d_head}) — `{total_count}`\n\n{chunk_str}".strip()
         send_formatted_with_custom_emojis(
             call.message.chat.id,
             msg_content,
@@ -2482,7 +2722,7 @@ def handle_main_reply_menu(message):
         user_states[user_id] = {"type": "purchase_platform"}
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_text('purchase')} — Products\nChoose a platform below:",
+            f"{feat_text('purchase')} — Products\nChoose a platform below:".strip(),
             reply_markup=get_purchase_platform_keyboard(),
             parse_mode="Markdown",
         )
@@ -2501,15 +2741,19 @@ def handle_main_reply_menu(message):
             else:
                 valid_keys.append(key)
 
+        mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
         if not valid_keys:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('my_keys')} *No Keys*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{mk_prefix}*No Keys*", parse_mode="Markdown")
             return
 
+        d1_prefix = f"{feat_emoji('dur_1d')} " if feat_emoji("dur_1d") else ""
+        ak_prefix = f"{feat_emoji('add_key')} " if feat_emoji("add_key") else ""
         for key in valid_keys:
             key_id = key["id"]
             platform = format_first_cap(key.get("platform", "android"))
             duration = key["duration"]
             df = dur_feat(duration)
+            d_head = join_emoji_label(df.get("emoji"), df.get("label"))
             license_key = key["license_key"]
             assigned_at = key.get("assigned_at", current_time)
             date_str = time.strftime("%d-%m-%Y %H:%M", time.localtime(assigned_at))
@@ -2523,9 +2767,9 @@ def handle_main_reply_menu(message):
             )
             send_formatted_with_custom_emojis(
                 message.chat.id,
-                f"{feat_text('my_keys')} • {platform} • {df['emoji']} {df['label']}\n"
-                f"{feat_emoji('dur_1d')} {date_str}\n"
-                f"{feat_emoji('add_key')} `{license_key}`",
+                f"{feat_text('my_keys')} • {platform} • {d_head}\n"
+                f"{d1_prefix}{date_str}\n"
+                f"{ak_prefix}`{license_key}`",
                 emoji_bindings=build_duration_emoji_bindings(duration),
                 reply_markup=markup,
                 parse_mode="Markdown",
@@ -2559,7 +2803,7 @@ def handle_main_reply_menu(message):
         user_states[user_id] = {"type": "support"}
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_text('support')}\nContact: @{OWNER_USERNAME}",
+            f"{feat_text('support')}\nContact: @{OWNER_USERNAME}".strip(),
             reply_markup=get_support_reply_keyboard(),
             parse_mode="Markdown",
         )
@@ -2596,7 +2840,8 @@ def handle_ios_plan_selection(call):
             {"platform": "ios", "duration": duration, "status": "unused"}
         )
         stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
-        btn_text = f"{format_inline_plan_emoji(df)} {format_first_cap(loader_title)} • {df['label']} - ₹{amount} ({stock_tag})"
+        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+        btn_text = f"{format_first_cap(loader_title)} • {d_head} - ₹{amount} ({stock_tag})".strip()
         cb_dur = duration.replace(" ", "_")
         markup.add(
             types.InlineKeyboardButton(
@@ -2604,9 +2849,11 @@ def handle_ios_plan_selection(call):
                 callback_data=f"plan_ios_{loader_key}_{cb_dur}_{amount}",
             )
         )
+    l_head = join_emoji_label(lf.get("emoji"), format_first_cap(loader_title))
+    p_prefix = f"{feat_emoji('purchase')} " if feat_emoji("purchase") else ""
     send_formatted_with_custom_emojis(
         call.message.chat.id,
-        f"{lf['emoji']} {format_first_cap(loader_title)}\n{feat_emoji('purchase')} Select a duration / plan:",
+        f"{l_head}\n{p_prefix}Select a duration / plan:".strip(),
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
@@ -2640,10 +2887,10 @@ def handle_support_chat_messages(message):
         return
     if btn_key == "contact_owner":
         markup = types.InlineKeyboardMarkup()
-        markup.add(types.InlineKeyboardButton(f"{feat_text('contact_owner')}", url=f"https://t.me/{OWNER_USERNAME}"))
+        markup.add(types.InlineKeyboardButton(f"{feat_text('contact_owner')}".strip(), url=f"https://t.me/{OWNER_USERNAME}"))
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_text('contact_owner')}: https://t.me/{OWNER_USERNAME}",
+            f"{feat_text('contact_owner')}: https://t.me/{OWNER_USERNAME}".strip(),
             parse_mode="Markdown",
             reply_markup=markup,
         )
@@ -2669,12 +2916,13 @@ def handle_delete_my_key(call):
     bot.answer_callback_query(call.id)
     if result.deleted_count > 0:
         try:
-            bot.edit_message_text(f"{feat_emoji('del_single')} Key Deleted", call.message.chat.id, call.message.message_id)
+            ds_prefix = f"{feat_emoji('del_single')} " if feat_emoji("del_single") else ""
+            bot.edit_message_text(f"{ds_prefix}Key Deleted".strip(), call.message.chat.id, call.message.message_id)
         except Exception:
             pass
 
 # ============================================================
-# HANDLE PLAN (FAMGATEWAY API QR + AUTO PAYMENT VERIFICATION)
+# HANDLE PLAN (STYLED QR CARD WITH SELECTED PANEL & PRICE)
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -2693,19 +2941,26 @@ def handle_plan(call):
         lf = ios_loader_feat(lkey)
         duration = "_".join(parts[4:-1]).replace("_", " ")
         df = dur_feat(duration)
-        plan_display = f"{lf['emoji']} {lf['label']} • {df['emoji']} {df['label']}"
+        l_head = join_emoji_label(lf.get("emoji"), lf.get("label"))
+        d_head = join_emoji_label(df.get("emoji"), df.get("label"))
+        plan_display = f"{l_head} • {d_head}".strip(" •")
+        qr_panel_title = f"{lf.get('label') or lkey.replace('_', ' ')} - {df.get('label') or duration}".strip(" -")
     else:
         duration = "_".join(parts[2:-1]).replace("_", " ")
         df = dur_feat(duration)
-        plan_display = f"{df['emoji']} {df['label']}"
+        plan_display = join_emoji_label(df.get("emoji"), df.get("label"))
+        plat_lbl = feat_label(platform) or platform
+        dur_lbl = df.get("label") or duration
+        qr_panel_title = f"{plat_lbl} - {dur_lbl}".strip(" -")
 
     unused_cnt = keys_collection.count_documents(
         {"platform": platform, "duration": duration, "status": "unused"}
     )
     if unused_cnt <= 0:
+        oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"{feat_emoji('order_cancel')} *Out Of Stock* ({format_first_cap(platform)} • {df['label']})",
+            f"{oc_prefix}*Out Of Stock* ({format_first_cap(platform)} • {df['label']})",
             parse_mode="Markdown",
         )
         return
@@ -2716,10 +2971,10 @@ def handle_plan(call):
             customer_name=get_raw_user_name(call.from_user),
         )
     except Exception as e:
-        print(f"FAMGATEWAY CREATE ORDER ERROR: {e}")
+        oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"{feat_emoji('order_cancel')} *Payment Gateway Error:* `{e}`",
+            f"{oc_prefix}*Payment Gateway Error:* `{e}`",
             parse_mode="Markdown",
         )
         return
@@ -2754,9 +3009,13 @@ def handle_plan(call):
 
     sent_msg = None
     try:
-        photo_target = qr_url or build_qr_payload(
-            upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}",
+        upi_str = upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}"
+        photo_target = build_qr_payload(
+            upi_str,
             f"order_{order_id}",
+            panel_title=qr_panel_title,
+            amount_val=payable_amount,
+            qr_source=qr_url,
         )
         sent_msg = send_photo_with_custom_emojis(
             chat_id=call.message.chat.id,
@@ -2764,16 +3023,9 @@ def handle_plan(call):
             caption=caption_text,
             emoji_bindings=qr_bindings,
             extra_entities=qr_custom_ents,
-            reply_markup=None,
-        )
-        send_formatted_with_custom_emojis(
-            chat_id=call.message.chat.id,
-            text=f"{feat_emoji('dur_1d')} *Waiting For Payment Approval...*",
-            parse_mode="Markdown",
             reply_markup=get_payment_reply_keyboard(),
         )
-    except Exception as e:
-        print(f"QR SEND ERROR: {e}")
+    except Exception:
         sent_msg = send_formatted_with_custom_emojis(
             chat_id=call.message.chat.id,
             text=caption_text,
@@ -2836,13 +3088,6 @@ def handle_user_payment_input(message):
                     pass
             return
 
-    send_formatted_with_custom_emojis(
-        message.chat.id,
-        f"{feat_emoji('dur_1d')} *Waiting For Payment Approval (No SS / No UTR Needed)*",
-        parse_mode="Markdown",
-        reply_markup=get_payment_reply_keyboard(),
-    )
-
 # ============================================================
 # ADMIN YES / NO CALLBACK
 # ============================================================
@@ -2895,10 +3140,11 @@ def admin_approval_callback(call):
             return
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "approved"}})
         bot.answer_callback_query(call.id)
+        mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
         try:
             bot.edit_message_caption(
                 f"{call.message.caption}\n\n"
-                f"{feat_emoji('my_keys')} Approved\n"
+                f"{mk_prefix}Approved\n"
                 f"├ User: {u_name} ({u_uname})\n"
                 f"├ Id: {user_id}\n"
                 f"└ Key: {license_key}",
@@ -2913,11 +3159,11 @@ def admin_approval_callback(call):
 
             send_formatted_with_custom_emojis(
                 user_id,
-                f"{feat_emoji('my_keys')} *Payment Approved*\n"
+                f"{mk_prefix}*Payment Approved*\n"
                 f"├ *Platform:* *{format_first_cap(platform)}*\n"
                 f"├ *Plan:* *{plan_display}*\n"
                 f"└ *Key:* `{license_key}`\n\n"
-                f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
+                f"{feat_text('contact_owner')} @{OWNER_USERNAME}".strip(),
                 emoji_bindings=build_duration_emoji_bindings(duration),
                 parse_mode="Markdown",
                 reply_markup=key_markup,
@@ -2925,11 +3171,11 @@ def admin_approval_callback(call):
 
             setup_url = get_setup_link(platform)
             setup_markup = types.InlineKeyboardMarkup(row_width=1)
-            setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link", url=setup_url))
+            setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link".strip(), url=setup_url))
 
             send_formatted_with_custom_emojis(
                 user_id,
-                f"{feat_text('setup')}\n{setup_url}",
+                f"{feat_text('setup')}\n{setup_url}".strip(),
                 parse_mode="Markdown",
                 reply_markup=setup_markup,
             )
@@ -2938,9 +3184,10 @@ def admin_approval_callback(call):
     else:
         orders_collection.delete_one({"id": order_id})
         bot.answer_callback_query(call.id)
+        oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
         try:
             bot.edit_message_caption(
-                f"{call.message.caption}\n\n{feat_emoji('order_cancel')} Rejected",
+                f"{call.message.caption}\n\n{oc_prefix}Rejected".strip(),
                 chat_id=call.message.chat.id,
                 message_id=call.message.message_id,
             )
@@ -2949,7 +3196,7 @@ def admin_approval_callback(call):
         try:
             send_formatted_with_custom_emojis(
                 user_id,
-                f"{feat_emoji('order_cancel')} *Payment Rejected*",
+                f"{oc_prefix}*Payment Rejected*",
                 parse_mode="Markdown",
                 reply_markup=get_main_menu_keyboard(user_id),
             )
@@ -2973,8 +3220,9 @@ def handle_reset_key(call):
 
     license_key = call.data.replace("reset_", "")
     bot.answer_callback_query(call.id)
+    mk_prefix = f"{feat_emoji('my_keys')} " if feat_emoji("my_keys") else ""
     reset_msg = (
-        f"{feat_emoji('my_keys')} *Reset Request*\n"
+        f"{mk_prefix}*Reset Request*\n"
         f"├ *User:* `{user_id}`\n"
         f"└ *Key:* `{license_key}`"
     )
@@ -3016,25 +3264,29 @@ def handle_admin_reply(message):
         elif reply_msg.forward_from:
             target_user_id = reply_msg.forward_from.id
     if not target_user_id:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('support')} *Reply User*", parse_mode="Markdown")
+        sp_prefix = f"{feat_emoji('support')} " if feat_emoji("support") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{sp_prefix}*Reply User*", parse_mode="Markdown")
         return
 
     admin_text = (message.text or "").strip().lower()
     if admin_text == "block":
         if target_user_id == ADMIN_ID:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('super_admin')} *Admin Protected*", parse_mode="Markdown")
+            sa_prefix = f"{feat_emoji('super_admin')} " if feat_emoji("super_admin") else ""
+            send_formatted_with_custom_emojis(message.chat.id, f"{sa_prefix}*Admin Protected*", parse_mode="Markdown")
             return
+        oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
         try:
             blocked_collection.update_one({"user_id": target_user_id}, {"$set": {"user_id": target_user_id}}, upsert=True)
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} *User Blocked*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{oc_prefix}*User Blocked*", parse_mode="Markdown")
         except Exception:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} *Block Failed*", parse_mode="Markdown")
+            send_formatted_with_custom_emojis(message.chat.id, f"{oc_prefix}*Block Failed*", parse_mode="Markdown")
         return
 
     try:
         bot.copy_message(chat_id=target_user_id, from_chat_id=message.chat.id, message_id=message.id)
     except Exception:
-        send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('order_cancel')} *Send Failed*", parse_mode="Markdown")
+        oc_prefix = f"{feat_emoji('order_cancel')} " if feat_emoji("order_cancel") else ""
+        send_formatted_with_custom_emojis(message.chat.id, f"{oc_prefix}*Send Failed*", parse_mode="Markdown")
 
 # ============================================================
 # FLASK SERVER
@@ -3062,5 +3314,5 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"WEBHOOK CLEANUP ERROR: {e}")
 
-    print("BOT IS RUNNING WITH FLASK + MONGODB ON RENDER...")
-    bot.infinity_polling(timeout=60, long_polling_timeout=60)
+    print("BOT IS RUNNING WITH FLASK + MONGODB...")
+    bot.infinity_polling(timeout=30, long_polling_timeout=30)
