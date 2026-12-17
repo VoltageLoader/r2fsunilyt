@@ -42,7 +42,6 @@ UPI_ID = "r2fsunilyt@fam"
 UPI_NAME = "R2F OFFICIAL"
 BRAND_NAME = "R2F OFFICIAL"
 OWNER_USERNAME = "R2FSUNILYT"
-CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
 DEFAULT_QR_TEXT_TEMPLATE = (
     "PAYMENT DETAILS\n\n"
@@ -332,7 +331,6 @@ def get_ios_durations():
 def _stock_query_for_product_or_platform(product_or_platform, duration=None):
     key = (product_or_platform or "").strip().lower()
     if key in ["nice_nexa", "voltage", "android"]:
-        # Nice X Nexa & Voltage share the Android stock pool
         q = {"platform": {"$in": ["android", "nice_nexa", "voltage"]}, "status": "unused"}
     else:
         q = {"platform": key, "status": "unused"}
@@ -1157,7 +1155,7 @@ def famgateway_verify_order(gateway_order_id):
         return None
 
 # ============================================================
-# HELPER: SETUP LINKS PER PRODUCT / PLATFORM
+# HELPER: SETUP LINKS PER PRODUCT / PLATFORM (ONLY BOT-CONFIGURED)
 # ============================================================
 def get_setup_link(target_key):
     key = (target_key or "nice_nexa").strip().lower()
@@ -1177,17 +1175,17 @@ def get_setup_link(target_key):
             link_val = str(doc["setup_link"]).strip()
             if link_val:
                 return link_val
-    return CHANNEL_LINK
+    return ""
 
 def normalize_url(url_str):
     cleaned = (url_str or "").strip()
     if not cleaned:
-        return CHANNEL_LINK
+        return ""
     if cleaned.startswith("http://") or cleaned.startswith("https://"):
         return cleaned
     if "." in cleaned and " " not in cleaned:
         return f"https://{cleaned}"
-    return CHANNEL_LINK
+    return cleaned
 
 # ============================================================
 # USER STATE & TRACKING
@@ -1248,6 +1246,26 @@ def forward_message_to_admin(message):
 # ============================================================
 # AUTO PAYMENT VERIFICATION & KEY DELIVERY (NO SS / NO UTR)
 # ============================================================
+def _send_setup_info(user_id, platform, p_head, extra_b):
+    setup_url = get_setup_link(platform)
+    if setup_url:
+        setup_markup = types.InlineKeyboardMarkup(row_width=1)
+        setup_markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=setup_url))
+        send_formatted_with_custom_emojis(
+            user_id,
+            f"{feat_text('setup')} — {p_head}\n{setup_url}".strip(),
+            emoji_bindings=extra_b,
+            parse_mode="Markdown",
+            reply_markup=setup_markup,
+        )
+    else:
+        send_formatted_with_custom_emojis(
+            user_id,
+            f"{feat_text('setup')} — {p_head}\nSetup link not set yet. Contact @{OWNER_USERNAME}".strip(),
+            emoji_bindings=extra_b,
+            parse_mode="Markdown",
+        )
+
 def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None):
     locked_order = orders_collection.find_one_and_update(
         {"id": order_id, "status": "pending"},
@@ -1312,17 +1330,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
         parse_mode="Markdown",
         reply_markup=key_markup,
     )
-
-    setup_url = get_setup_link(platform)
-    setup_markup = types.InlineKeyboardMarkup(row_width=1)
-    setup_markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=setup_url))
-    send_formatted_with_custom_emojis(
-        user_id,
-        f"{feat_text('setup')} — {p_head}\n{setup_url}".strip(),
-        emoji_bindings=extra_b,
-        parse_mode="Markdown",
-        reply_markup=setup_markup,
-    )
+    _send_setup_info(user_id, platform, p_head, extra_b)
     return True, license_key
 
 def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None):
@@ -1453,7 +1461,6 @@ def get_unified_loader_manager_keyboard():
     return markup
 
 def get_manager_key_targets_keyboard():
-    # NICE X NEXA & VOLTAGE ek saath ("android" shared pool), AURIX IOS & WIN IOS alag-alag
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     add_line_by_line_rows(markup, ["android", "aurix_ios", "win_ios", "back"])
     return markup
@@ -1878,15 +1885,23 @@ def handle_direct_product_button(message):
         pf = product_feat(fkey)
         p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
         extra_b = [(pf["emoji"], pf["custom_emoji_id"])] if pf.get("emoji") and pf.get("custom_emoji_id") else []
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=target_link))
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            f"{feat_text('setup')} — {p_head}\n{target_link}",
-            emoji_bindings=extra_b,
-            reply_markup=markup,
-            parse_mode="Markdown",
-        )
+        if target_link:
+            markup = types.InlineKeyboardMarkup(row_width=1)
+            markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=target_link))
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{feat_text('setup')} — {p_head}\n{target_link}",
+                emoji_bindings=extra_b,
+                reply_markup=markup,
+                parse_mode="Markdown",
+            )
+        else:
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{feat_text('setup')} — {p_head}\nSetup link not set yet. Contact @{OWNER_USERNAME}",
+                emoji_bindings=extra_b,
+                parse_mode="Markdown",
+            )
         return
 
 # ============================================================
@@ -2534,7 +2549,7 @@ def handle_admin_state_input(message):
             pf = product_feat(target_key if target_key != "android" else "android")
             p_head = join_emoji_label(pf.get("emoji"), pf.get("label"))
             if sub_action == "upload_setup_link":
-                curr = get_setup_link(target_key)
+                curr = get_setup_link(target_key) or "Not Set"
                 user_states[ADMIN_ID] = {"type": "waiting_setup_link_input", "platform": target_key}
                 send_formatted_with_custom_emojis(
                     message.chat.id,
@@ -3302,18 +3317,7 @@ def admin_approval_callback(call):
                 parse_mode="Markdown",
                 reply_markup=key_markup,
             )
-
-            setup_url = get_setup_link(platform)
-            setup_markup = types.InlineKeyboardMarkup(row_width=1)
-            setup_markup.add(types.InlineKeyboardButton(f"{p_head} {feat_label('setup')}".strip(), url=setup_url))
-
-            send_formatted_with_custom_emojis(
-                user_id,
-                f"{feat_text('setup')} — {p_head}\n{setup_url}".strip(),
-                emoji_bindings=extra_b,
-                parse_mode="Markdown",
-                reply_markup=setup_markup,
-            )
+            _send_setup_info(user_id, platform, p_head, extra_b)
         except Exception:
             pass
     else:
