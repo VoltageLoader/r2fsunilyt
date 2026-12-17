@@ -37,6 +37,14 @@ UPI_NAME = "NEXA CYBER"
 OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
+DEFAULT_QR_TEXT_TEMPLATE = (
+    "{qr_emoji} Pay ₹{amount}\n"
+    "├ Platform: {platform}\n"
+    "├ Plan: {plan}\n"
+    "└ Upi: {upi_id}\n\n"
+    "{qr_emoji} Send Screenshot (Qr valid for 5 minutes)"
+)
+
 DEFAULT_ANDROID_PLANS = [
     {"id": "android_5h", "duration": "5 Hour", "amount": 35, "fkey": "dur_5h"},
     {"id": "android_1d", "duration": "1 Day", "amount": 100, "fkey": "dur_1d"},
@@ -120,6 +128,8 @@ DEFAULT_FEATURES = {
     # Sub-actions & Notices
     "change_qr": {"label": "Change Upi Qr", "emoji": "🖼️", "custom_emoji_id": None},
     "custom_qr": {"label": "Generate Custom Qr", "emoji": "🎨", "custom_emoji_id": None},
+    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "✏️", "custom_emoji_id": None},
+    "edit_qr_emoji": {"label": "Edit Qr Emoji", "emoji": "✨", "custom_emoji_id": None},
     "reset_qr": {"label": "Reset Qr", "emoji": "🔄", "custom_emoji_id": None},
     "add_single": {"label": "Add Single Key", "emoji": "➕", "custom_emoji_id": None},
     "add_bulk": {"label": "Add Bulk Keys", "emoji": "📦", "custom_emoji_id": None},
@@ -138,7 +148,7 @@ RELATED_FEATURE_GROUPS = {
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
     "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
-    "qr": ["change_qr", "custom_qr", "reset_qr"],
+    "qr": ["change_qr", "custom_qr", "edit_qr_text", "edit_qr_emoji", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
 }
 
@@ -491,6 +501,146 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, reply_
         reply_markup=reply_markup,
     )
 
+def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, reply_markup=None):
+    all_bindings = collect_all_feature_bindings(emoji_bindings)
+    if all_bindings and caption:
+        clean_caption = caption.replace("*", "").replace("`", "")
+        rebuilt_entities = []
+        utf16_clean = clean_caption.encode("utf-16-le")
+        for emo_str, ceid in all_bindings:
+            if not emo_str or not ceid:
+                continue
+            emo_utf16 = emo_str.encode("utf-16-le")
+            emo_len_units = len(emo_utf16) // 2
+            search_pos_bytes = 0
+            while True:
+                idx = utf16_clean.find(emo_utf16, search_pos_bytes)
+                if idx == -1:
+                    break
+                if idx % 2 == 0:
+                    rebuilt_entities.append(
+                        types.MessageEntity(
+                            type="custom_emoji",
+                            offset=idx // 2,
+                            length=emo_len_units,
+                            custom_emoji_id=str(ceid),
+                        )
+                    )
+                search_pos_bytes = idx + len(emo_utf16)
+
+        return bot.send_photo(
+            chat_id=chat_id,
+            photo=photo,
+            caption=clean_caption,
+            caption_entities=rebuilt_entities if rebuilt_entities else None,
+            reply_markup=reply_markup,
+        )
+
+    return bot.send_photo(
+        chat_id=chat_id,
+        photo=photo,
+        caption=caption,
+        reply_markup=reply_markup,
+    )
+
+# ============================================================
+# CUSTOM QR EMOJI & QR TEXT CONFIG HELPERS
+# ============================================================
+def get_qr_config():
+    qr_feat = feat_cfg("qr")
+    cfg = {
+        "emoji": qr_feat.get("emoji") or "⚡",
+        "custom_emoji_id": qr_feat.get("custom_emoji_id"),
+        "text_template": DEFAULT_QR_TEXT_TEMPLATE,
+    }
+    try:
+        doc = loaders_collection.find_one({"loader_key": "qr_custom_config"})
+        if doc:
+            if isinstance(doc.get("emoji"), str) and doc["emoji"].strip():
+                cfg["emoji"] = doc["emoji"].strip()
+            if "custom_emoji_id" in doc:
+                cid = str(doc["custom_emoji_id"]).strip() if doc.get("custom_emoji_id") else None
+                cfg["custom_emoji_id"] = cid if cid else None
+            if isinstance(doc.get("text_template"), str) and doc["text_template"].strip():
+                cfg["text_template"] = doc["text_template"]
+    except Exception:
+        pass
+    return cfg
+
+def set_qr_emoji_config(emoji_char=None, custom_emoji_id=None, clear_ceid=False):
+    current = get_qr_config()
+    new_emo = emoji_char.strip() if (emoji_char and emoji_char.strip()) else current["emoji"]
+    if clear_ceid:
+        new_ceid = None
+    elif custom_emoji_id is not None:
+        cleaned = str(custom_emoji_id).strip()
+        new_ceid = cleaned if cleaned else None
+    else:
+        new_ceid = current["custom_emoji_id"]
+
+    loaders_collection.update_one(
+        {"loader_key": "qr_custom_config"},
+        {
+            "$set": {
+                "emoji": new_emo,
+                "custom_emoji_id": new_ceid,
+            }
+        },
+        upsert=True,
+    )
+    update_feature_config(
+        "qr",
+        emoji=new_emo,
+        custom_emoji_id=new_ceid,
+        clear_custom_emoji=clear_ceid,
+    )
+
+def set_qr_text_template(template_str):
+    loaders_collection.update_one(
+        {"loader_key": "qr_custom_config"},
+        {"$set": {"text_template": template_str}},
+        upsert=True,
+    )
+
+def reset_qr_customization():
+    loaders_collection.delete_one({"loader_key": "qr_custom_config"})
+    loaders_collection.delete_one({"loader_key": "static_upi_qr"})
+    update_feature_config("qr", emoji="⚡", clear_custom_emoji=True)
+
+def build_qr_caption(amount, platform, plan_display):
+    qcfg = get_qr_config()
+    q_emo = qcfg["emoji"]
+    tmpl = qcfg["text_template"]
+    try:
+        rendered = tmpl.format(
+            qr_emoji=q_emo,
+            amount=amount,
+            platform=format_first_cap(platform),
+            plan=plan_display,
+            upi_id=UPI_ID,
+            upi_name=UPI_NAME,
+            owner=OWNER_USERNAME,
+        )
+    except Exception:
+        rendered = (
+            f"{q_emo} Pay ₹{amount}\n"
+            f"├ Platform: {format_first_cap(platform)}\n"
+            f"├ Plan: {plan_display}\n"
+            f"└ Upi: {UPI_ID}\n\n"
+            f"{q_emo} Send Screenshot (Qr valid for 5 minutes)"
+        )
+    bindings = []
+    if qcfg.get("custom_emoji_id"):
+        bindings.append((q_emo, qcfg["custom_emoji_id"]))
+    return rendered, bindings
+
+def build_copy_key_button(license_key):
+    try:
+        copy_obj = types.CopyTextButton(text=license_key)
+        return types.InlineKeyboardButton(text="📋 Copy Key", copy_text=copy_obj)
+    except Exception:
+        return types.InlineKeyboardButton(text="📋 Copy Key", callback_data=f"copykey_{license_key}")
+
 def get_how_to_buy_text():
     return (
         f"{feat_text('how_to_buy')}\n\n"
@@ -552,19 +702,24 @@ def build_qr_payload(upi_url, tag="qr"):
     return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
 
 # ============================================================
-# HELPER: SETUP LINKS
+# HELPER: SETUP LINKS (FIXED FOR ANDROID & IOS)
 # ============================================================
 def get_setup_link(platform):
-    doc = loaders_collection.find_one({"loader_key": f"setup_link_{platform.lower()}"})
+    plat_key = f"setup_link_{(platform or 'android').strip().lower()}"
+    doc = loaders_collection.find_one({"loader_key": plat_key})
     if doc and doc.get("setup_link"):
-        return doc["setup_link"].strip()
+        link_val = str(doc["setup_link"]).strip()
+        if link_val:
+            return link_val
     return CHANNEL_LINK
 
 def normalize_url(url_str):
     cleaned = (url_str or "").strip()
+    if not cleaned:
+        return CHANNEL_LINK
     if cleaned.startswith("http://") or cleaned.startswith("https://"):
         return cleaned
-    if cleaned.startswith("t.me/") or cleaned.startswith("telegram.me/"):
+    if "." in cleaned and " " not in cleaned:
         return f"https://{cleaned}"
     return CHANNEL_LINK
 
@@ -624,17 +779,30 @@ def forward_message_to_admin(message):
         print(f"ERROR FORWARDING MESSAGE TO ADMIN: {e}")
 
 # ============================================================
-# BACKGROUND WORKER
+# BACKGROUND WORKER (AUTO DELETE EXPIRED QR AFTER 5 MIN)
 # ============================================================
-def send_timeout_failed_message(chat_id, user_id, order_id):
+def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
     time.sleep(300)
     try:
         row = orders_collection.find_one({"id": order_id}, {"status": 1})
         if row and row.get("status") in ["pending", "pending_admin"]:
+            target_qr_id = qr_msg_id
+            st = user_states.get(user_id)
+            if st and st.get("order_id") == order_id:
+                if st.get("qr_msg_id"):
+                    target_qr_id = st["qr_msg_id"]
+                del user_states[user_id]
+
+            if target_qr_id:
+                try:
+                    bot.delete_message(chat_id, target_qr_id)
+                except Exception:
+                    pass
+
             try:
                 send_formatted_with_custom_emojis(
                     chat_id,
-                    f"{feat_emoji('order_cancel')} Time Expired\n@{OWNER_USERNAME}",
+                    f"{feat_emoji('order_cancel')} Time Expired (QR Auto Deleted)\n@{OWNER_USERNAME}",
                     parse_mode="Markdown",
                     reply_markup=get_main_menu_keyboard(user_id),
                 )
@@ -715,7 +883,7 @@ def get_manager_platform_keyboard():
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "reset_qr", "back"])
+    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "edit_qr_text", "edit_qr_emoji", "reset_qr", "back"])
     return markup
 
 def get_delete_options_reply_keyboard():
@@ -956,7 +1124,7 @@ def handle_platform_back(message):
         state = user_states[user_id]
         st_type = state.get("type")
 
-        if st_type in ["waiting_upi_qr_photo", "waiting_custom_qr_amount"]:
+        if st_type in ["waiting_upi_qr_photo", "waiting_custom_qr_amount", "waiting_qr_text_input", "waiting_qr_emoji_input"]:
             user_states[ADMIN_ID] = {"type": "qr_manager"}
             send_formatted_with_custom_emojis(
                 message.chat.id,
@@ -1019,7 +1187,7 @@ def handle_platform_back(message):
             return
 
     if user_id in user_states:
-        if "qr_msg_id" in user_states[user_id]:
+        if "qr_msg_id" in user_states[user_id] and user_states[user_id]["qr_msg_id"]:
             try:
                 bot.delete_message(message.chat.id, user_states[user_id]["qr_msg_id"])
             except Exception:
@@ -1036,7 +1204,11 @@ def handle_platform_back(message):
 # ============================================================
 # PLATFORM SELECTION (PURCHASE / SETUP) - ANDROID & IOS
 # ============================================================
-@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) in ["android", "ios"])
+@bot.message_handler(
+    func=lambda message:
+        find_feature_key_by_button_text(message.text) in ["android", "ios"]
+        and user_states.get(message.from_user.id, {}).get("type") in ["purchase_platform", "setup_platform"]
+)
 def handle_platform_choice_button(message):
     user_id = message.from_user.id
     if is_blocked(user_id):
@@ -1195,9 +1367,14 @@ def super_admin_panel(message):
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "qr_manager"}
+    qcfg = get_qr_config()
+    ce_txt = f"`{qcfg['custom_emoji_id']}`" if qcfg.get("custom_emoji_id") else "`None`"
     send_formatted_with_custom_emojis(
         message.chat.id,
-        f"*{feat_text('qr')}*",
+        f"*{feat_text('qr')}*\n"
+        f"├ Emoji: {qcfg['emoji']} (Id: {ce_txt})\n"
+        f"└ Custom Text:\n`{qcfg['text_template']}`",
+        emoji_bindings=[(qcfg["emoji"], qcfg["custom_emoji_id"])] if qcfg.get("custom_emoji_id") else None,
         parse_mode="Markdown",
         reply_markup=get_qr_manager_reply_keyboard(),
     )
@@ -1608,12 +1785,107 @@ def handle_admin_state_input(message):
         elif qr_act == "custom_qr":
             user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount"}
             send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('custom_qr')}*", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        elif qr_act == "edit_qr_text":
+            qcfg = get_qr_config()
+            user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"*{feat_text('edit_qr_text')}*\n"
+                f"नया QR Text भेजें। आप ये placeholders भी इस्तेमाल कर सकते हैं:\n"
+                f"`{{qr_emoji}}`, `{{amount}}`, `{{platform}}`, `{{plan}}`, `{{upi_id}}`, `{{upi_name}}`\n\n"
+                f"*Current Text:*\n`{qcfg['text_template']}`",
+                parse_mode="Markdown",
+                reply_markup=get_back_reply_keyboard(),
+            )
+        elif qr_act == "edit_qr_emoji":
+            qcfg = get_qr_config()
+            user_states[ADMIN_ID] = {"type": "waiting_qr_emoji_input"}
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"*{feat_text('edit_qr_emoji')}*\n"
+                f"QR caption के लिए **Premium Emoji**, normal emoji, या Emoji ID भेजें:\n"
+                f"Current: {qcfg['emoji']} (`{qcfg.get('custom_emoji_id') or 'None'}`)",
+                emoji_bindings=[(qcfg["emoji"], qcfg["custom_emoji_id"])] if qcfg.get("custom_emoji_id") else None,
+                parse_mode="Markdown",
+                reply_markup=get_back_reply_keyboard(),
+            )
         elif qr_act == "reset_qr":
-            res = loaders_collection.delete_one({"loader_key": "static_upi_qr"})
-            if res.deleted_count > 0:
-                send_formatted_with_custom_emojis(message.chat.id, f"*{feat_text('reset_qr')}*", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
-            else:
-                send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('qr')} *Already Auto*", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
+            reset_qr_customization()
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"*{feat_text('reset_qr')} Done (QR Photo, Text & Emoji Reset)*",
+                parse_mode="Markdown",
+                reply_markup=get_qr_manager_reply_keyboard(),
+            )
+        return
+
+    if action_type == "waiting_qr_text_input":
+        if not text:
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{feat_emoji('edit_qr_text')} *कृपया QR के लिए Text भेजें*",
+                parse_mode="Markdown",
+                reply_markup=get_back_reply_keyboard(),
+            )
+            return
+        extracted = extract_custom_emoji_ids_from_message(message)
+        if extracted:
+            emo_char, ceid = extracted[0]
+            set_qr_emoji_config(emoji_char=emo_char, custom_emoji_id=ceid)
+        set_qr_text_template(text)
+        user_states[ADMIN_ID] = {"type": "qr_manager"}
+        preview_txt, preview_binds = build_qr_caption(100, "android", "1 Day")
+        send_formatted_with_custom_emojis(
+            message.chat.id,
+            f"{feat_emoji('edit_qr_text')} *QR Text Saved! Preview:*\n\n{preview_txt}",
+            emoji_bindings=preview_binds,
+            parse_mode="Markdown",
+            reply_markup=get_qr_manager_reply_keyboard(),
+        )
+        return
+
+    if action_type == "waiting_qr_emoji_input":
+        extracted = extract_custom_emoji_ids_from_message(message)
+        if extracted:
+            emo_char, ceid = extracted[0]
+            set_qr_emoji_config(emoji_char=emo_char, custom_emoji_id=ceid)
+            user_states[ADMIN_ID] = {"type": "qr_manager"}
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{emo_char} *QR Custom Emoji Saved!*\nEmoji: {emo_char} | Id: `{ceid}`",
+                emoji_bindings=[(emo_char, ceid)],
+                reply_markup=get_qr_manager_reply_keyboard(),
+            )
+            return
+
+        if text.isdigit():
+            qcfg = get_qr_config()
+            set_qr_emoji_config(emoji_char=qcfg["emoji"], custom_emoji_id=text)
+            user_states[ADMIN_ID] = {"type": "qr_manager"}
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{qcfg['emoji']} *QR Custom Emoji Id Saved:* `{text}`",
+                emoji_bindings=[(qcfg["emoji"], text)],
+                reply_markup=get_qr_manager_reply_keyboard(),
+            )
+            return
+
+        if text:
+            set_qr_emoji_config(emoji_char=text, custom_emoji_id=None, clear_ceid=True)
+            user_states[ADMIN_ID] = {"type": "qr_manager"}
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{text} *QR Emoji Updated To:* {text}",
+                reply_markup=get_qr_manager_reply_keyboard(),
+            )
+            return
+
+        send_formatted_with_custom_emojis(
+            message.chat.id,
+            f"{feat_emoji('edit_qr_emoji')} *कृपया Premium Emoji या Emoji भेजें*",
+            parse_mode="Markdown",
+            reply_markup=get_back_reply_keyboard(),
+        )
         return
 
     if action_type == "loader_manager":
@@ -1714,9 +1986,14 @@ def handle_admin_state_input(message):
             return
 
     if action_type == "waiting_setup_link_input":
-        platform = state["platform"]
-        if not text:
-            send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('upload_link')} *Please Send A Valid Link*", parse_mode="Markdown")
+        platform = state.get("platform", "android")
+        if not text or "." not in text:
+            send_formatted_with_custom_emojis(
+                message.chat.id,
+                f"{feat_emoji('upload_link')} *Valid Link भेजें (जैसे `https://t.me/...` या `https://example.com`)*",
+                parse_mode="Markdown",
+                reply_markup=get_back_reply_keyboard(),
+            )
             return
         final_url = normalize_url(text)
         loaders_collection.update_one(
@@ -1724,10 +2001,13 @@ def handle_admin_state_input(message):
             {"$set": {"setup_link": final_url}},
             upsert=True,
         )
+        saved_doc = loaders_collection.find_one({"loader_key": f"setup_link_{platform}"})
+        user_states[ADMIN_ID] = {"type": "loader_manager"}
         send_formatted_with_custom_emojis(
             message.chat.id,
-            f"{feat_emoji('upload_link')} *{format_first_cap(platform)} Setup Link Saved*\n`{final_url}`",
+            f"{feat_emoji('upload_link')} *{format_first_cap(platform)} Setup Link Saved*\n`{saved_doc.get('setup_link', final_url)}`",
             parse_mode="Markdown",
+            reply_markup=get_unified_loader_manager_keyboard(),
         )
         return
 
@@ -1824,10 +2104,12 @@ def handle_admin_state_input(message):
             unique_tr = f"R2FCUST{int(time.time())}"
             upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
             qr_payload = build_qr_payload(upi_url, f"custom_{amount}")
-            bot.send_photo(
+            cap_txt, cap_binds = build_qr_caption(amount, "custom", f"Custom ₹{amount}")
+            send_photo_with_custom_emojis(
                 message.chat.id,
                 photo=qr_payload,
-                caption=f"{feat_emoji('custom_qr')} Qr ₹{amount}\n{UPI_ID}",
+                caption=cap_txt,
+                emoji_bindings=cap_binds,
             )
         except Exception:
             send_formatted_with_custom_emojis(message.chat.id, f"{feat_emoji('custom_qr')} *Invalid Amount*", parse_mode="Markdown")
@@ -2026,14 +2308,17 @@ def handle_main_reply_menu(message):
             date_str = time.strftime("%d-%m-%Y %H:%M", time.localtime(assigned_at))
             markup = types.InlineKeyboardMarkup(row_width=2)
             markup.add(
+                build_copy_key_button(license_key),
                 types.InlineKeyboardButton("Reset", callback_data=f"reset_{license_key}"),
+            )
+            markup.add(
                 types.InlineKeyboardButton("Delete", callback_data=f"delmykey_{key_id}"),
             )
             send_formatted_with_custom_emojis(
                 message.chat.id,
                 f"{feat_text('my_keys')} • {platform} • {df['emoji']} {df['label']}\n"
                 f"{feat_emoji('dur_1d')} {date_str}\n"
-                f"{feat_emoji('add_key')} {license_key}",
+                f"{feat_emoji('add_key')} `{license_key}`",
                 emoji_bindings=build_duration_emoji_bindings(duration),
                 reply_markup=markup,
                 parse_mode="Markdown",
@@ -2223,28 +2508,24 @@ def handle_plan(call):
     static_qr_doc = loaders_collection.find_one({"loader_key": "static_upi_qr"})
     unique_tr = f"R2F{order_id}{int(current_time)}"
     upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount}.00&cu=INR&tr={unique_tr}"
-    caption_text = (
-        f"{feat_emoji('purchase')} Pay ₹{amount}\n"
-        f"├ Platform: {format_first_cap(platform)}\n"
-        f"├ Plan: {plan_display}\n"
-        f"└ Upi: {UPI_ID}\n\n"
-        f"{feat_emoji('qr')} Send Screenshot (Qr valid for 5 minutes)"
-    )
+    caption_text, qr_bindings = build_qr_caption(amount, platform, plan_display)
     sent_msg = None
     try:
         if static_qr_doc and "file_id" in static_qr_doc:
-            sent_msg = bot.send_photo(
+            sent_msg = send_photo_with_custom_emojis(
                 chat_id=call.message.chat.id,
                 photo=static_qr_doc["file_id"],
                 caption=caption_text,
+                emoji_bindings=qr_bindings,
                 reply_markup=get_payment_reply_keyboard(),
             )
         else:
             qr_payload = build_qr_payload(upi_url, f"order_{order_id}")
-            sent_msg = bot.send_photo(
+            sent_msg = send_photo_with_custom_emojis(
                 chat_id=call.message.chat.id,
                 photo=qr_payload,
                 caption=caption_text,
+                emoji_bindings=qr_bindings,
                 reply_markup=get_payment_reply_keyboard(),
             )
     except Exception as e:
@@ -2252,9 +2533,10 @@ def handle_plan(call):
         sent_msg = send_formatted_with_custom_emojis(
             chat_id=call.message.chat.id,
             text=f"{caption_text}\n{upi_url}",
-            emoji_bindings=build_duration_emoji_bindings(duration),
+            emoji_bindings=qr_bindings + build_duration_emoji_bindings(duration),
             reply_markup=get_payment_reply_keyboard(),
         )
+    qr_msg_id = sent_msg.message_id if sent_msg else None
     user_states[user_id] = {
         "type": "plan",
         "order_id": order_id,
@@ -2263,11 +2545,11 @@ def handle_plan(call):
         "plan_display": plan_display,
         "amount": amount,
         "timestamp": current_time,
-        "qr_msg_id": sent_msg.message_id if sent_msg else None,
+        "qr_msg_id": qr_msg_id,
     }
     threading.Thread(
         target=send_timeout_failed_message,
-        args=(call.message.chat.id, user_id, order_id),
+        args=(call.message.chat.id, user_id, order_id, qr_msg_id),
         daemon=True,
     ).start()
 
@@ -2413,17 +2695,30 @@ def admin_approval_callback(call):
         except Exception:
             pass
         try:
+            key_markup = types.InlineKeyboardMarkup(row_width=1)
+            key_markup.add(build_copy_key_button(license_key))
+
             send_formatted_with_custom_emojis(
                 user_id,
                 f"{feat_emoji('my_keys')} *Payment Approved*\n"
                 f"├ *Platform:* *{format_first_cap(platform)}*\n"
                 f"├ *Plan:* *{plan_display}*\n"
                 f"└ *Key:* `{license_key}`\n\n"
-                f"{feat_emoji('setup')} {CHANNEL_LINK}\n"
                 f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
                 emoji_bindings=build_duration_emoji_bindings(duration),
                 parse_mode="Markdown",
-                reply_markup=get_main_menu_keyboard(user_id),
+                reply_markup=key_markup,
+            )
+
+            setup_url = get_setup_link(platform)
+            setup_markup = types.InlineKeyboardMarkup(row_width=1)
+            setup_markup.add(types.InlineKeyboardButton(f"{feat_text('setup')} Link", url=setup_url))
+
+            send_formatted_with_custom_emojis(
+                user_id,
+                f"{feat_text('setup')}\n{setup_url}",
+                parse_mode="Markdown",
+                reply_markup=setup_markup,
             )
         except Exception:
             pass
@@ -2486,8 +2781,13 @@ def handle_cancel_button(message):
     )
 
 # ============================================================
-# RESET KEY
+# COPY KEY FALLBACK & RESET KEY
 # ============================================================
+@bot.callback_query_handler(func=lambda call: call.data.startswith("copykey_"))
+def handle_copy_key_fallback(call):
+    license_key = call.data.replace("copykey_", "", 1)
+    bot.answer_callback_query(call.id, text=f"Key: {license_key}", show_alert=True)
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith("reset_"))
 def handle_reset_key(call):
     user_id = call.from_user.id
