@@ -28,7 +28,7 @@ MONGODB_URI = os.environ.get("MONGODB_URI")
 
 # FamGateway API Config ("FAMPE API KEY" ki jagah apni API key paste karein)
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("fam_bf363d2dcbdc43ca63e8fcefdc5e886a133d09f3", "FAMPE API KEY").strip()
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_bf363d2dcbdc43ca63e8fcefdc5e886a133d09f3").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
