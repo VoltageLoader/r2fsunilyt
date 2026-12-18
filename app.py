@@ -140,10 +140,9 @@ DEFAULT_FEATURES = {
     "delete_key": {"label": "Delete Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "stock_mgr": {"label": "Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
-    "change_qr": {"label": "Change Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "custom_qr": {"label": "Custom Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "edit_qr_text": {"label": "Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "reset_qr": {"label": "Reset Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "custom_qr": {"label": "Generate Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "reset_qr": {"label": "Reset Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_single": {"label": "Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_bulk": {"label": "Bulk Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "del_single": {"label": "Del Single", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -219,7 +218,6 @@ FEATURE_CATEGORIES = {
     "add_key": "Admin",
     "delete_key": "Admin",
     "stock_mgr": "Admin",
-    "change_qr": "Admin",
     "custom_qr": "Admin",
     "edit_qr_text": "Admin",
     "reset_qr": "Admin",
@@ -254,8 +252,8 @@ FEATURE_EDITOR_GRID_KEYS = [
     "feature_editor", "plan_editor",
     "upload_link", "add_key",
     "delete_key", "stock_mgr",
-    "change_qr", "custom_qr",
-    "edit_qr_text", "reset_qr",
+    "custom_qr", "edit_qr_text",
+    "reset_qr",
     "add_single", "add_bulk",
     "del_single", "del_all",
     "del_platform",
@@ -267,7 +265,7 @@ RELATED_FEATURE_GROUPS = {
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
     "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
-    "qr": ["change_qr", "custom_qr", "edit_qr_text", "reset_qr"],
+    "qr": ["custom_qr", "edit_qr_text", "reset_qr"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
 }
 
@@ -919,7 +917,6 @@ def set_qr_text_and_emojis(template_str, token_map=None):
 
 def reset_qr_customization():
     loaders_collection.delete_one({"loader_key": "qr_custom_config"})
-    loaders_collection.delete_one({"loader_key": "static_upi_qr"})
 
 def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_ID):
     qcfg = get_qr_config()
@@ -1422,7 +1419,7 @@ def get_manager_platform_keyboard():
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=14)
+    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=14)
     return markup
 
 def get_delete_options_reply_keyboard():
@@ -1783,7 +1780,7 @@ def handle_platform_back(message):
     st_type = state.get("type")
 
     if user_id == ADMIN_ID:
-        if st_type in ["waiting_upi_qr_photo", "waiting_custom_qr_amount", "waiting_qr_text_input"]:
+        if st_type in ["waiting_custom_qr_amount", "waiting_qr_text_input"]:
             user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
             replace_ui_message(
                 message.chat.id,
@@ -2060,6 +2057,40 @@ def sa_qr_manager_handler(message):
         parse_mode="Markdown",
         reply_markup=get_qr_manager_reply_keyboard(),
     )
+
+@bot.message_handler(
+    func=lambda message: (
+        message.from_user.id == ADMIN_ID
+        and (user_states.get(ADMIN_ID) or {}).get("type") == "qr_manager"
+        and find_feature_key_by_button_text(message.text) in ["custom_qr", "edit_qr_text", "reset_qr"]
+    ),
+    content_types=["text"],
+)
+def sa_qr_manager_actions(message):
+    qr_act = find_feature_key_by_button_text(message.text)
+    if qr_act == "custom_qr":
+        user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount", "nav_stack": ["home", "super_admin", "qr_manager"]}
+        replace_ui_message(message.chat.id, feat_text("custom_qr"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+    elif qr_act == "edit_qr_text":
+        qcfg = get_qr_config()
+        user_states[ADMIN_ID] = {"type": "waiting_qr_text_input", "nav_stack": ["home", "super_admin", "qr_manager"]}
+        replace_ui_message(
+            message.chat.id,
+            f"{feat_text('edit_qr_text')}\n"
+            f"`{{amount}}`, `{{platform}}`, `{{plan}}`, `{{upi_id}}`, `{{order_id}}`\n\n"
+            f"`{qcfg['text_template']}`",
+            parse_mode="Markdown",
+            reply_markup=get_back_reply_keyboard(),
+        )
+    elif qr_act == "reset_qr":
+        reset_qr_customization()
+        user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
+        replace_ui_message(
+            message.chat.id,
+            feat_text("reset_qr"),
+            parse_mode="Markdown",
+            reply_markup=get_qr_manager_reply_keyboard(),
+        )
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "manager")
 def sa_loader_manager_handler(message):
@@ -2531,42 +2562,13 @@ def handle_admin_state_input(message):
         replace_ui_message(message.chat.id, "Send Emoji", parse_mode="Markdown")
         return
 
-    if action_type == "qr_manager":
-        qr_act = find_feature_key_by_button_text(text)
-        if qr_act == "change_qr":
-            user_states[ADMIN_ID] = {"type": "waiting_upi_qr_photo"}
-            replace_ui_message(message.chat.id, feat_text("change_qr"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        elif qr_act == "custom_qr":
-            user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount"}
-            replace_ui_message(message.chat.id, feat_text("custom_qr"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        elif qr_act == "edit_qr_text":
-            qcfg = get_qr_config()
-            user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
-            replace_ui_message(
-                message.chat.id,
-                f"{feat_text('edit_qr_text')}\n"
-                f"`{{amount}}`, `{{platform}}`, `{{plan}}`, `{{upi_id}}`, `{{order_id}}`\n\n"
-                f"`{qcfg['text_template']}`",
-                parse_mode="Markdown",
-                reply_markup=get_back_reply_keyboard(),
-            )
-        elif qr_act == "reset_qr":
-            reset_qr_customization()
-            replace_ui_message(
-                message.chat.id,
-                feat_text("reset_qr"),
-                parse_mode="Markdown",
-                reply_markup=get_qr_manager_reply_keyboard(),
-            )
-        return
-
     if action_type == "waiting_qr_text_input":
         if not text and not extract_custom_emoji_tokens_from_message(message):
             replace_ui_message(message.chat.id, "Empty Text", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
             return
         tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
-        user_states[ADMIN_ID] = {"type": "qr_manager"}
+        user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
         preview_txt, preview_binds, _ = build_qr_caption(30, "Android", "5 Hour", order_ref="PREVIEW")
         replace_ui_message(
             message.chat.id,
@@ -2574,22 +2576,6 @@ def handle_admin_state_input(message):
             emoji_bindings=preview_binds,
             reply_markup=get_qr_manager_reply_keyboard(),
         )
-        return
-
-    if action_type == "loader_manager":
-        mgr_action = find_feature_key_by_button_text(text)
-        if mgr_action == "upload_link":
-            user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "upload_setup_link"}
-            replace_ui_message(message.chat.id, feat_text("upload_link"), parse_mode="Markdown", reply_markup=get_manager_platform_keyboard())
-        elif mgr_action == "add_key":
-            user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "add_key"}
-            replace_ui_message(message.chat.id, feat_text("add_key"), parse_mode="Markdown", reply_markup=get_manager_platform_keyboard())
-        elif mgr_action == "delete_key":
-            user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "delete_key"}
-            replace_ui_message(message.chat.id, feat_text("delete_key"), parse_mode="Markdown", reply_markup=get_manager_platform_keyboard())
-        elif mgr_action == "stock_mgr":
-            user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": "stock"}
-            replace_ui_message(message.chat.id, feat_text("stock_mgr"), parse_mode="Markdown", reply_markup=get_manager_platform_keyboard())
         return
 
     if action_type == "waiting_loader_action_platform":
@@ -2718,37 +2704,40 @@ def handle_admin_state_input(message):
         )
         return
 
-    if action_type == "waiting_upi_qr_photo":
-        if not message.photo:
-            replace_ui_message(message.chat.id, "Send Photo", parse_mode="Markdown")
-            return
-        file_id = message.photo[-1].file_id
-        loaders_collection.update_one({"loader_key": "static_upi_qr"}, {"$set": {"file_id": file_id}}, upsert=True)
-        replace_ui_message(message.chat.id, feat_text("change_qr"), parse_mode="Markdown")
-        return
-
     if action_type == "waiting_custom_qr_amount":
         try:
-            amount = int(text)
+            digits = re.sub(r"[^\d]", "", text or "")
+            amount = int(digits) if digits else 0
             if amount <= 0:
                 raise ValueError("Invalid amount")
-            fg_order = famgateway_create_order(amount, customer_name="CustomQR")
-            payable_amt = fg_order["payable_amount"]
-            upi_url = fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR"
+            try:
+                fg_order = famgateway_create_order(amount, customer_name="CustomQR")
+                payable_amt = fg_order["payable_amount"]
+                order_ref = fg_order["gateway_order_id"]
+                upi_url = fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR&tr={order_ref}"
+                qr_url = fg_order.get("qr_url")
+                gw_upi_id = fg_order.get("upi_id") or UPI_ID
+            except Exception:
+                payable_amt = float(amount)
+                order_ref = f"CUSTOM-{int(time.time())}"
+                upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt:.2f}&cu=INR&tr={order_ref}"
+                qr_url = None
+                gw_upi_id = UPI_ID
+
             qr_card = build_styled_qr_card(
                 upi_url=upi_url,
                 platform_title="CUSTOM",
                 plan_title=f"₹{amount}",
                 amount=payable_amt,
-                order_ref=fg_order["gateway_order_id"],
-                qr_url=fg_order.get("qr_url"),
+                order_ref=order_ref,
+                qr_url=qr_url,
             )
             cap_txt, cap_binds, cap_ents = build_qr_caption(
                 payable_amt,
                 "Custom",
                 f"₹{amount}",
-                order_ref=fg_order["gateway_order_id"],
-                upi_vpa=fg_order.get("upi_id") or UPI_ID,
+                order_ref=order_ref,
+                upi_vpa=gw_upi_id,
             )
             send_photo_with_custom_emojis(
                 message.chat.id,
@@ -2756,9 +2745,11 @@ def handle_admin_state_input(message):
                 caption=cap_txt,
                 emoji_bindings=cap_binds,
                 extra_entities=cap_ents,
+                reply_markup=get_qr_manager_reply_keyboard(),
             )
+            user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
         except Exception as e:
-            replace_ui_message(message.chat.id, f"`{e}`", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, f"`{e}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         return
 
     if text.startswith("/"):
