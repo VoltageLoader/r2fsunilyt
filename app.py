@@ -3401,6 +3401,27 @@ def handle_admin_reply(message):
         replace_ui_message(message.chat.id, "Send Failed", parse_mode="Markdown")
 
 # ============================================================
+# BOT COMMANDS MENU (/start)
+# ============================================================
+def set_bot_commands():
+    try:
+        commands = [
+            types.BotCommand("start", "Start bot / Main menu"),
+        ]
+        bot.set_my_commands(commands)
+        admin_commands = [
+            types.BotCommand("start", "Start bot / Main menu"),
+            types.BotCommand("block", "Block user by ID"),
+            types.BotCommand("unblock", "Unblock user by ID"),
+        ]
+        bot.set_my_commands(
+            admin_commands,
+            scope=types.BotCommandScopeChat(ADMIN_ID),
+        )
+    except Exception as e:
+        print(f"SET COMMANDS ERROR: {e}")
+
+# ============================================================
 # FLASK SERVER
 # ============================================================
 app = Flask(__name__)
@@ -3422,7 +3443,7 @@ if __name__ == "__main__":
     try:
         bot.remove_webhook()
         bot.delete_webhook(drop_pending_updates=True)
-        bot.set_my_commands([])
+        set_bot_commands()
     except Exception as e:
         print(f"WEBHOOK CLEANUP ERROR: {e}")
 
