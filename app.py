@@ -99,7 +99,7 @@ DEFAULT_FEATURES = {
     "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "support": {"label": "Contact Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -123,25 +123,25 @@ DEFAULT_FEATURES = {
     "dur_7d": {"label": "7 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "dur_30d": {"label": "30 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
-    "qr": {"label": "Qr Code Manager", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "manager": {"label": "Loader Manager", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "feature_editor": {"label": "Feature Editor", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "plan_editor": {"label": "Plan Price Editor", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "upload_link": {"label": "Upload Setup Link", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "qr": {"label": "Qr Manager", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "manager": {"label": "Loader Mgr", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "feature_editor": {"label": "Feature Edit", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "plan_editor": {"label": "Price Edit", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "upload_link": {"label": "Upload Link", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_key": {"label": "Add Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "delete_key": {"label": "Delete Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "stock_mgr": {"label": "Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
-    "change_qr": {"label": "Change Upi Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "custom_qr": {"label": "Generate Custom Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "change_qr": {"label": "Change Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "custom_qr": {"label": "Custom Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "edit_qr_text": {"label": "Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "reset_qr": {"label": "Reset Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "add_single": {"label": "Add Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "add_bulk": {"label": "Add Bulk Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_single": {"label": "Delete Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_all": {"label": "Delete All Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_platform": {"label": "Delete Platform Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "contact_owner": {"label": "Owner Contact", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "add_single": {"label": "Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "add_bulk": {"label": "Bulk Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "del_single": {"label": "Del Single", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "del_all": {"label": "Del Plan", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "del_platform": {"label": "Del All", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "contact_owner": {"label": "Owner Chat", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "order_cancel": {"label": "Order Cancel", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
@@ -881,38 +881,16 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
     )
 
 # ============================================================
-# SINGLE-SLOT REPLACEABLE UI MESSAGE MANAGER (EVERYWHERE)
+# FAST NON-DELETING UI HELPER (NO LAG, NO MENU LOSS)
 # ============================================================
-last_ui_msg_id = {}
-
-def delete_last_ui_message(chat_id, keep_msg_id=None):
-    prev_id = last_ui_msg_id.get(chat_id)
-    if prev_id and prev_id != keep_msg_id:
-        try:
-            bot.delete_message(chat_id, prev_id)
-        except Exception:
-            pass
-    if keep_msg_id is None:
-        last_ui_msg_id.pop(chat_id, None)
-
 def replace_ui_message(chat_id, text, emoji_bindings=None, reply_markup=None, parse_mode=None, anchor_msg_id=None):
-    prev_id = last_ui_msg_id.get(chat_id)
-    for mid in {prev_id, anchor_msg_id}:
-        if mid:
-            try:
-                bot.delete_message(chat_id, mid)
-            except Exception:
-                pass
-    sent = send_formatted_with_custom_emojis(
+    return send_formatted_with_custom_emojis(
         chat_id,
         text,
         emoji_bindings=emoji_bindings,
         reply_markup=reply_markup,
         parse_mode=parse_mode,
     )
-    if sent:
-        last_ui_msg_id[chat_id] = sent.message_id
-    return sent
 
 # ============================================================
 # CUSTOM QR TEXT + MULTIPLE PREMIUM EMOJIS CONFIG HELPERS
@@ -1231,7 +1209,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
 
-    sent = send_formatted_with_custom_emojis(
+    send_formatted_with_custom_emojis(
         user_id,
         f"{feat_text('my_keys')}\n"
         f"├ {platform}\n"
@@ -1242,8 +1220,6 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
         parse_mode="Markdown",
         reply_markup=key_markup,
     )
-    if sent:
-        last_ui_msg_id[user_id] = sent.message_id
 
     return True, license_key
 
@@ -1308,10 +1284,12 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
         print(f"TIMEOUT WORKER ERROR: {e}")
 
 # ============================================================
-# KEYBOARDS (2 OPTIONS PER ROW, EXACT USER TEXT & PREMIUM EMOJIS)
+# KEYBOARDS (STRAIGHT ALIGNED 2-PER-ROW GRID, NO ZIG-ZAG)
 # ============================================================
-def build_reply_keyboard_button(feat_key):
+def build_reply_keyboard_button(feat_key, pad_to=0):
     display_text = feat_plain_button_text(feat_key)
+    if pad_to and len(display_text) < pad_to:
+        display_text = display_text.ljust(pad_to)
     custom_id = feat_custom_id(feat_key)
     if custom_id:
         try:
@@ -1328,10 +1306,13 @@ def build_reply_keyboard_button(feat_key):
             return btn
     return types.KeyboardButton(text=display_text)
 
-def add_line_by_line_rows(markup, keys_list):
+def add_line_by_line_rows(markup, keys_list, pad_width=14):
     for i in range(0, len(keys_list), 2):
         pair = keys_list[i:i + 2]
-        buttons = [build_reply_keyboard_button(k) for k in pair]
+        if len(pair) == 2:
+            buttons = [build_reply_keyboard_button(k, pad_to=pad_width) for k in pair]
+        else:
+            buttons = [build_reply_keyboard_button(pair[0], pad_to=0)]
         markup.row(*buttons)
 
 def get_main_menu_keyboard(user_id=None):
@@ -1346,7 +1327,7 @@ def get_main_menu_keyboard(user_id=None):
     ]
     if user_id == ADMIN_ID:
         main_keys.extend(["super_admin", "broadcast", "gen_key"])
-    add_line_by_line_rows(markup, main_keys)
+    add_line_by_line_rows(markup, main_keys, pad_width=15)
     return markup
 
 def get_purchase_platform_keyboard():
@@ -1369,53 +1350,53 @@ def get_setup_platform_keyboard():
 
 def get_super_admin_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"])
+    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"], pad_width=14)
     return markup
 
 def get_unified_loader_manager_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"])
+    add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"], pad_width=14)
     return markup
 
 def get_manager_platform_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["android", "ios", "back"])
+    add_line_by_line_rows(markup, ["android", "ios", "back"], pad_width=12)
     return markup
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "edit_qr_text", "reset_qr", "back"])
+    add_line_by_line_rows(markup, ["change_qr", "custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=14)
     return markup
 
 def get_delete_options_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["del_single", "del_all", "del_platform", "back"])
+    add_line_by_line_rows(markup, ["del_single", "del_all", "del_platform", "back"], pad_width=12)
     return markup
 
 def get_durations_reply_keyboard(durations):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     d_keys = [DURATION_FEATURE_KEYS[d] for d in durations if d in DURATION_FEATURE_KEYS]
-    add_line_by_line_rows(markup, d_keys + ["back"])
+    add_line_by_line_rows(markup, d_keys + ["back"], pad_width=10)
     return markup
 
 def get_key_method_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"])
+    add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"], pad_width=12)
     return markup
 
 def get_support_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["contact_owner", "back"])
+    add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=12)
     return markup
 
 def get_back_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["back"])
+    add_line_by_line_rows(markup, ["back"], pad_width=0)
     return markup
 
 def get_payment_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["order_cancel"])
+    add_line_by_line_rows(markup, ["order_cancel"], pad_width=0)
     return markup
 
 # ============================================================
@@ -1723,7 +1704,6 @@ def handle_inline_back(call):
             feat_text("purchase_header", user_name=u_name),
             reply_markup=get_purchase_platform_keyboard(),
             parse_mode="Markdown",
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -1733,7 +1713,6 @@ def handle_inline_back(call):
         feat_text("main_menu"),
         parse_mode="Markdown",
         reply_markup=get_main_menu_keyboard(user_id),
-        anchor_msg_id=call.message.message_id,
     )
 
 # ============================================================
@@ -1826,13 +1805,6 @@ def handle_platform_back(message):
         )
         return
 
-    old_st = user_states.get(user_id) or {}
-    if old_st.get("qr_msg_id"):
-        try:
-            bot.delete_message(message.chat.id, old_st["qr_msg_id"])
-        except Exception:
-            pass
-
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
     replace_ui_message(
         message.chat.id,
@@ -1858,9 +1830,9 @@ def handle_store_platform_callback(call):
         "nav_stack": ["home", "purchase_platform", "purchase_plans"],
     }
     if plat == "android":
-        send_android_plans_inline(call.message.chat.id, anchor_msg_id=call.message.message_id)
+        send_android_plans_inline(call.message.chat.id)
     else:
-        send_ios_loaders_inline(call.message.chat.id, anchor_msg_id=call.message.message_id)
+        send_ios_loaders_inline(call.message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data in ["setup_android", "setup_ios"])
 def handle_setup_platform_callback(call):
@@ -1890,7 +1862,6 @@ def handle_setup_platform_callback(call):
         msg,
         reply_markup=markup,
         parse_mode="Markdown",
-        anchor_msg_id=call.message.message_id,
     )
 
 # ============================================================
@@ -1921,7 +1892,6 @@ def send_generate_key_home(chat_id, anchor_msg_id=None):
         feat_text("gen_key"),
         parse_mode="Markdown",
         reply_markup=markup,
-        anchor_msg_id=anchor_msg_id,
     )
 
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "gen_key")
@@ -1939,7 +1909,7 @@ def handle_generate_key_callback(call):
 
     if payload == "home":
         toast_ok(call, "toast_back_menu")
-        send_generate_key_home(call.message.chat.id, anchor_msg_id=call.message.message_id)
+        send_generate_key_home(call.message.chat.id)
         return
 
     if payload.startswith("plat_"):
@@ -1972,7 +1942,6 @@ def handle_generate_key_callback(call):
             emoji_bindings=build_all_plan_emoji_bindings(durs),
             parse_mode="Markdown",
             reply_markup=markup,
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -1987,7 +1956,6 @@ def handle_generate_key_callback(call):
             f"{feat_text('gen_key')} ({dur})",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -2010,7 +1978,6 @@ def handle_generate_key_callback(call):
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
             reply_markup=get_main_menu_keyboard(ADMIN_ID),
-            anchor_msg_id=call.message.message_id,
         )
 
 # ============================================================
@@ -2069,7 +2036,6 @@ def send_plan_editor_home(chat_id, anchor_msg_id=None):
         "\n".join(lines),
         parse_mode="Markdown",
         reply_markup=markup,
-        anchor_msg_id=anchor_msg_id,
     )
 
 def send_plan_group_panel(chat_id, group_key, anchor_msg_id=None):
@@ -2094,7 +2060,6 @@ def send_plan_group_panel(chat_id, group_key, anchor_msg_id=None):
         feat_text("plan_editor"),
         parse_mode="Markdown",
         reply_markup=markup,
-        anchor_msg_id=anchor_msg_id,
     )
 
 def send_plan_item_panel(chat_id, group_key, plan_id, anchor_msg_id=None):
@@ -2115,7 +2080,6 @@ def send_plan_item_panel(chat_id, group_key, plan_id, anchor_msg_id=None):
         f"└ ₹{target['amount']}",
         parse_mode="Markdown",
         reply_markup=markup,
-        anchor_msg_id=anchor_msg_id,
     )
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "plan_editor")
@@ -2130,17 +2094,17 @@ def handle_plan_editor_callback(call):
     payload = call.data.replace("planedit_", "", 1)
     if payload == "home":
         toast_ok(call, "toast_back_menu")
-        send_plan_editor_home(call.message.chat.id, anchor_msg_id=call.message.message_id)
+        send_plan_editor_home(call.message.chat.id)
         return
     if payload == "reset_all":
         reset_all_plans()
         toast_ok(call, "toast_plans_reset")
-        send_plan_editor_home(call.message.chat.id, anchor_msg_id=call.message.message_id)
+        send_plan_editor_home(call.message.chat.id)
         return
     if payload.startswith("group_"):
         toast_ok(call, "toast_section_opened")
         gk = payload.replace("group_", "", 1)
-        send_plan_group_panel(call.message.chat.id, gk, anchor_msg_id=call.message.message_id)
+        send_plan_group_panel(call.message.chat.id, gk)
         return
     if payload.startswith("item_"):
         toast_ok(call, "toast_plan_selected")
@@ -2148,7 +2112,7 @@ def handle_plan_editor_callback(call):
         parts = rest.split("_")
         gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else parts[0])
         pid = rest[len(gk) + 1:]
-        send_plan_item_panel(call.message.chat.id, gk, pid, anchor_msg_id=call.message.message_id)
+        send_plan_item_panel(call.message.chat.id, gk, pid)
         return
     if payload.startswith("setprice_"):
         toast_ok(call, "toast_send_price")
@@ -2161,7 +2125,6 @@ def handle_plan_editor_callback(call):
             "₹",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
-            anchor_msg_id=call.message.message_id,
         )
         return
     if payload.startswith("setdur_"):
@@ -2175,7 +2138,6 @@ def handle_plan_editor_callback(call):
             "Time",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
-            anchor_msg_id=call.message.message_id,
         )
 
 def get_feature_category(fkey):
@@ -2223,7 +2185,6 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
         emoji_bindings=[(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if e.custom_emoji_id],
         parse_mode="Markdown",
         reply_markup=markup,
-        anchor_msg_id=anchor_msg_id,
     )
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
@@ -2271,11 +2232,6 @@ def handle_edit_feature_callback(call):
     payload = call.data.replace("editfeat_", "", 1)
     if payload == "back_list":
         toast_ok(call, "toast_editor_list")
-        delete_last_ui_message(call.message.chat.id, keep_msg_id=call.message.message_id)
-        try:
-            bot.delete_message(call.message.chat.id, call.message.message_id)
-        except Exception:
-            pass
         sa_feature_editor_handler(call.message)
         return
 
@@ -2290,7 +2246,6 @@ def handle_edit_feature_callback(call):
             "Confirm: Reset all features & premium emojis?",
             parse_mode="Markdown",
             reply_markup=markup,
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -2303,7 +2258,6 @@ def handle_edit_feature_callback(call):
             feat_text("feature_editor"),
             parse_mode="Markdown",
             reply_markup=get_super_admin_reply_keyboard(),
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -2317,7 +2271,6 @@ def handle_edit_feature_callback(call):
             f"Key: `{fkey}` [{get_feature_category(fkey)}]\nCurrent: `{curr['label']}`",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -2331,7 +2284,6 @@ def handle_edit_feature_callback(call):
             f"Key: `{fkey}` [{get_feature_category(fkey)}]\n{curr['label']}",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
-            anchor_msg_id=call.message.message_id,
         )
         return
 
@@ -2339,7 +2291,7 @@ def handle_edit_feature_callback(call):
         fkey = payload.replace("clear_ceid_", "", 1)
         update_feature_config(fkey, clear_custom_emoji=True)
         toast_ok(call, "toast_emoji_cleared")
-        send_feature_edit_panel(call.message.chat.id, fkey, anchor_msg_id=call.message.message_id)
+        send_feature_edit_panel(call.message.chat.id, fkey)
         return
 
     fkey = payload
@@ -2348,7 +2300,7 @@ def handle_edit_feature_callback(call):
         return
 
     toast_ok(call, "toast_edit_opened")
-    send_feature_edit_panel(call.message.chat.id, fkey, anchor_msg_id=call.message.message_id)
+    send_feature_edit_panel(call.message.chat.id, fkey)
 
 # ============================================================
 # ADMIN REPLY MENU TEXT ROUTING & STATE INPUT
@@ -2738,16 +2690,13 @@ def handle_admin_state_input(message):
                 order_ref=fg_order["gateway_order_id"],
                 upi_vpa=fg_order.get("upi_id") or UPI_ID,
             )
-            delete_last_ui_message(message.chat.id)
-            sent_qr = send_photo_with_custom_emojis(
+            send_photo_with_custom_emojis(
                 message.chat.id,
                 photo=qr_photo,
                 caption=cap_txt,
                 emoji_bindings=cap_binds,
                 extra_entities=cap_ents,
             )
-            if sent_qr:
-                last_ui_msg_id[message.chat.id] = sent_qr.message_id
         except Exception as e:
             replace_ui_message(message.chat.id, f"`{e}`", parse_mode="Markdown")
         return
@@ -2837,7 +2786,6 @@ def handle_admin_duration_inline(call):
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
         reply_markup=get_key_method_reply_keyboard(),
-        anchor_msg_id=call.message.message_id,
     )
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("admstock_"))
@@ -2856,31 +2804,23 @@ def handle_admin_stock_inline(call):
     total_count = len(unused_keys)
     if total_count == 0:
         toast_ok(call, "toast_no_stock")
-        replace_ui_message(call.message.chat.id, "No Stock", parse_mode="Markdown", anchor_msg_id=call.message.message_id)
+        replace_ui_message(call.message.chat.id, "No Stock", parse_mode="Markdown")
         return
 
     toast_ok(call, "toast_stock_loaded")
     keys_text_list = [f"{idx}. `{k_doc['license_key']}`" for idx, k_doc in enumerate(unused_keys, 1)]
     pref = format_inline_plan_prefix(df)
     chunk_size = 30
-    delete_last_ui_message(call.message.chat.id, keep_msg_id=call.message.message_id)
-    try:
-        bot.delete_message(call.message.chat.id, call.message.message_id)
-    except Exception:
-        pass
-    last_sent = None
     for i in range(0, total_count, chunk_size):
         chunk = keys_text_list[i:i + chunk_size]
         chunk_str = "\n".join(chunk)
         msg_content = f"{feat_text('stock_mgr')} ({pref}{df['label']}) — `{total_count}`\n\n{chunk_str}"
-        last_sent = send_formatted_with_custom_emojis(
+        send_formatted_with_custom_emojis(
             call.message.chat.id,
             msg_content,
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
         )
-    if last_sent:
-        last_ui_msg_id[call.message.chat.id] = last_sent.message_id
 
 # ============================================================
 # MAIN REPLY MENU HANDLER
@@ -2930,8 +2870,6 @@ def handle_main_reply_menu(message):
             replace_ui_message(message.chat.id, "No Keys", parse_mode="Markdown")
             return
 
-        delete_last_ui_message(message.chat.id)
-        last_sent = None
         for key in valid_keys:
             key_id = key["id"]
             platform = key.get("platform", "android")
@@ -2949,7 +2887,7 @@ def handle_main_reply_menu(message):
             markup.add(
                 types.InlineKeyboardButton("Delete", callback_data=f"delmykey_{key_id}"),
             )
-            last_sent = send_formatted_with_custom_emojis(
+            send_formatted_with_custom_emojis(
                 message.chat.id,
                 f"{feat_text('my_keys')}\n"
                 f"├ {platform} • {pref}{df['label']}\n"
@@ -2959,8 +2897,6 @@ def handle_main_reply_menu(message):
                 reply_markup=markup,
                 parse_mode="Markdown",
             )
-        if last_sent:
-            last_ui_msg_id[message.chat.id] = last_sent.message_id
         return
 
     if action == "how_to_buy":
@@ -3067,7 +3003,6 @@ def handle_ios_plan_selection(call):
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
-        anchor_msg_id=call.message.message_id,
     )
 
 # ============================================================
@@ -3126,7 +3061,7 @@ def handle_delete_my_key(call):
             pass
 
 # ============================================================
-# HANDLE PLAN (AUTO QR + AUTO VERIFY — FAMGATEWAY API)
+# HANDLE PLAN (DELETE PRICE MSG -> SHOW QR ONLY HERE)
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -3210,7 +3145,6 @@ def handle_plan(call):
         upi_vpa=gw_upi_id,
     )
 
-    delete_last_ui_message(call.message.chat.id)
     sent_msg = None
     try:
         photo_target = qr_url or build_qr_payload(
@@ -3234,8 +3168,6 @@ def handle_plan(call):
         )
 
     qr_msg_id = sent_msg.message_id if sent_msg else None
-    if qr_msg_id:
-        last_ui_msg_id[call.message.chat.id] = qr_msg_id
     user_states[user_id] = {
         "type": "plan",
         "order_id": order_id,
