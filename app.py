@@ -192,7 +192,6 @@ FEATURE_EDITOR_HIDE_KEYS = {
     "out_of_stock_label",
     "plan_title_android",
     "plan_title_ios",
-    "order_cancel",
     "back",
 }
 
@@ -206,6 +205,7 @@ FEATURE_CATEGORIES = {
     "live_stock": "Menu",
     "support": "Menu",
     "contact_owner": "Menu",
+    "order_cancel": "Store",
     "super_admin": "Admin",
     "broadcast": "Admin",
     "gen_key": "Admin",
@@ -241,31 +241,32 @@ FEATURE_EDITOR_GRID_KEYS = [
     "purchase", "my_keys",
     "how_to_buy", "setup",
     "live_stock", "support",
-    "contact_owner", "android",
-    "ios", "win_ios",
-    "aurix_ios", "dur_5h",
-    "dur_1d", "dur_2d",
-    "dur_7d", "dur_30d",
-    "gen_key", "super_admin",
-    "broadcast", "qr",
-    "manager", "feature_editor",
-    "plan_editor", "upload_link",
-    "add_key", "delete_key",
-    "stock_mgr", "custom_qr",
-    "edit_qr_text", "reset_qr",
-    "add_single", "add_bulk",
-    "del_single", "del_all",
-    "del_platform",
+    "contact_owner", "order_cancel",
+    "android", "ios",
+    "win_ios", "aurix_ios",
+    "dur_5h", "dur_1d",
+    "dur_2d", "dur_7d",
+    "dur_30d", "gen_key",
+    "super_admin", "broadcast",
+    "qr", "manager",
+    "feature_editor", "plan_editor",
+    "upload_link", "add_key",
+    "delete_key", "stock_mgr",
+    "custom_qr", "edit_qr_text",
+    "reset_qr", "add_single",
+    "add_bulk", "del_single",
+    "del_all", "del_platform",
 ]
 
 RELATED_FEATURE_GROUPS = {
-    "purchase": ["purchase_header", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
-    "purchase_header": ["purchase", "android", "ios", "win_ios", "aurix_ios"],
+    "purchase": ["purchase_header", "order_cancel", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "purchase_header": ["purchase", "order_cancel", "android", "ios", "win_ios", "aurix_ios"],
+    "order_cancel": ["purchase", "qr", "edit_qr_text"],
     "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
     "super_admin": ["qr", "manager", "feature_editor", "plan_editor", "broadcast"],
-    "qr": ["custom_qr", "edit_qr_text", "reset_qr"],
+    "qr": ["custom_qr", "edit_qr_text", "reset_qr", "order_cancel"],
     "manager": ["upload_link", "add_key", "delete_key", "stock_mgr", "add_single", "add_bulk", "del_single", "del_all", "del_platform"],
 }
 
@@ -673,10 +674,11 @@ def is_order_cancel_text(text):
     cleaned = (text or "").strip().lower()
     if not cleaned:
         return False
-    if cleaned == "order cancel" or "order cancel" in cleaned:
+    if cleaned in {"order cancel", "cancel order"}:
         return True
     lbl = feat_plain_button_text("order_cancel").lower()
-    return bool(lbl and cleaned == lbl)
+    raw_lbl = feat_label("order_cancel").lower()
+    return cleaned in {x for x in (lbl, raw_lbl) if x}
 
 def find_feature_key_by_button_text(text):
     cleaned = (text or "").strip()
@@ -964,10 +966,10 @@ def build_copy_key_button(license_key):
 
 def get_qr_inline_keyboard(order_id):
     markup = types.InlineKeyboardMarkup(row_width=1)
-    cancel_lbl = feat_plain_button_text("order_cancel") or "Cancel Order"
+    cancel_lbl = feat_plain_button_text("order_cancel") or "Order Cancel"
     markup.add(
         build_inline_button(
-            f"❌ {cancel_lbl}",
+            cancel_lbl,
             callback_data=f"cancel_order_{order_id}",
             feat_key="order_cancel",
         )
@@ -2556,7 +2558,7 @@ def send_feature_editor_list(chat_id):
         markup.row(*row_btns)
     markup.add(types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"))
     lines = [f"{feat_text('feature_editor')}\n"]
-    for k in ["purchase_header", "how_to_buy", "purchase", "android", "ios", "win_ios", "aurix_ios"]:
+    for k in ["purchase_header", "how_to_buy", "purchase", "order_cancel", "android", "ios", "win_ios", "aurix_ios"]:
         if k in feats:
             lines.append(f"• `{k}`: {feat_label(k)}")
     replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
