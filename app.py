@@ -174,19 +174,31 @@ def get_raw_user_name(user_obj):
 # ALL EDITABLE FEATURES, MESSAGES & TOASTS (SAFE EMOJI SYSTEM)
 # ============================================================
 DEFAULT_FEATURES = {
-    "welcome_msg": {"label": "Welcome {name}", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "welcome_msg": {
+        "label": (
+            "🔥Welcome to R2F Digital Store, {name}🍼!\n\n"
+            "• Browse products & instant license keys\n"
+            "• Pay securely via UPI QR\n"
+            "• Receive keys + Setup Channel instantly after payment\n\n"
+            "Tap a button below to begin:"
+        ),
+        "emoji": "",
+        "custom_emoji_id": None,
+        "token_map": [],
+        "quote_spans": [],
+    },
     "purchase_header": {"label": "Select Store For {name}", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
     "main_menu": {"label": "Main Menu", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
 
-    "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
     "android": {"label": "Android", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "ios": {"label": "Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
