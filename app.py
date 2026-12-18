@@ -73,6 +73,7 @@ DEFAULT_RECEIPT_TEMPLATES = {
             "✨ Status: {status}"
         ),
         "token_map": [],
+        "quote_spans": [],
         "btn_text": "Copy Key",
         "btn_custom_emoji_id": None,
     },
@@ -90,6 +91,7 @@ DEFAULT_RECEIPT_TEMPLATES = {
             "✨ Status: {status}"
         ),
         "token_map": [],
+        "quote_spans": [],
         "btn_text": "Open Buyer DM",
         "btn_custom_emoji_id": None,
     },
@@ -99,13 +101,15 @@ DEFAULT_RECEIPT_TEMPLATES = {
             "🛒 Product: {plan} ×1\n"
             "📱 Category: {platform}\n"
             "💰 Amount: {amount}\n"
-            "💳 Method: UPI QR · ••••{ref_tail}\n"
-            "👤 Buyer: HIDDEN\n"
-            "🔑 License: HIDDEN\n"
+            "💳 UPI: {upi_id} · UTR: {utr}\n"
+            "👤 Buyer: {buyer_name} ({buyer_handle} · {user_id})\n"
+            "🔑 License: {license_key}\n"
+            "🧾 Order: {order_id}\n"
             "🕒 Time: {time}\n"
             "✨ Status: {status}"
         ),
         "token_map": [],
+        "quote_spans": [],
         "btn_text": "Purchase Key",
         "btn_custom_emoji_id": None,
     },
@@ -143,6 +147,14 @@ def _format_inr_exact(amount):
     except Exception:
         return s
 
+def mask_value_edges(value):
+    s = str(value or "").strip()
+    if not s:
+        return "••••"
+    if len(s) <= 4:
+        return f"{s[:1]}••{s[-1:]}" if len(s) >= 2 else "••"
+    return f"{s[:2]}...{s[-2:]}"
+
 def two_word_toast(msg):
     cleaned = re.sub(r"__CE_\d+_[^_]+__", "", str(msg or "")).strip()
     words = [w for w in cleaned.split() if w]
@@ -162,19 +174,19 @@ def get_raw_user_name(user_obj):
 # ALL EDITABLE FEATURES, MESSAGES & TOASTS (SAFE EMOJI SYSTEM)
 # ============================================================
 DEFAULT_FEATURES = {
-    "welcome_msg": {"label": "Welcome {name}", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "purchase_header": {"label": "Select Store For {name}", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "main_menu": {"label": "Main Menu", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "welcome_msg": {"label": "Welcome {name}", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "purchase_header": {"label": "Select Store For {name}", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "main_menu": {"label": "Main Menu", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
 
-    "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
 
     "android": {"label": "Android", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "ios": {"label": "Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -412,6 +424,8 @@ def get_receipt_templates(force_refresh=False):
                         base["template"] = raw["template"]
                     if isinstance(raw.get("token_map"), list):
                         base["token_map"] = raw["token_map"]
+                    if isinstance(raw.get("quote_spans"), list):
+                        base["quote_spans"] = raw["quote_spans"]
                     if isinstance(raw.get("btn_text"), str) and raw["btn_text"].strip():
                         base["btn_text"] = raw["btn_text"].strip()
                     ceid = raw.get("btn_custom_emoji_id")
@@ -424,7 +438,7 @@ def get_receipt_templates(force_refresh=False):
     _RECEIPT_TPL_CACHE["expires_at"] = now + 60.0
     return merged
 
-def update_receipt_template(target, template=None, token_map=None, btn_text=None, btn_custom_emoji_id=None, clear_btn_emoji=False):
+def update_receipt_template(target, template=None, token_map=None, quote_spans=None, btn_text=None, btn_custom_emoji_id=None, clear_btn_emoji=False):
     if target not in DEFAULT_RECEIPT_TEMPLATES:
         return False
     current = {k: v.copy() for k, v in get_receipt_templates(force_refresh=True).items()}
@@ -433,6 +447,8 @@ def update_receipt_template(target, template=None, token_map=None, btn_text=None
         cfg["template"] = template
     if token_map is not None:
         cfg["token_map"] = token_map
+    if quote_spans is not None:
+        cfg["quote_spans"] = quote_spans
     if btn_text is not None and btn_text.strip():
         cfg["btn_text"] = btn_text.strip()
     if clear_btn_emoji:
@@ -597,7 +613,7 @@ def get_features(force_refresh=False):
             for k, v in doc["features"].items():
                 if k not in DEFAULT_FEATURES or not isinstance(v, dict):
                     continue
-                base = features.get(k, {"label": k.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": []}).copy()
+                base = features.get(k, {"label": k.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []}).copy()
                 if isinstance(v.get("label"), str) and v["label"].strip():
                     base["label"] = v["label"]
                 if isinstance(v.get("emoji"), str):
@@ -607,6 +623,8 @@ def get_features(force_refresh=False):
                     base["custom_emoji_id"] = ceid.strip()
                 if isinstance(v.get("token_map"), list):
                     base["token_map"] = v["token_map"]
+                if isinstance(v.get("quote_spans"), list):
+                    base["quote_spans"] = v["quote_spans"]
                 features[k] = base
     except Exception:
         pass
@@ -615,14 +633,16 @@ def get_features(force_refresh=False):
     _FEATURES_CACHE["expires_at"] = now + 60.0
     return features
 
-def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, clear_custom_emoji=False, token_map=None):
+def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, clear_custom_emoji=False, token_map=None, quote_spans=None):
     features = {k: v.copy() for k, v in get_features(force_refresh=True).items()}
-    base = features.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": []}).copy()
+    base = features.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []}).copy()
 
     if label is not None and label.strip():
         base["label"] = label
     if token_map is not None:
         base["token_map"] = token_map
+    if quote_spans is not None:
+        base["quote_spans"] = quote_spans
     if emoji is not None:
         base["emoji"] = emoji
     if clear_custom_emoji:
@@ -643,6 +663,20 @@ def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, cle
         upsert=True,
     )
 
+def reset_single_feature(key):
+    if key not in DEFAULT_FEATURES:
+        return False
+    features = {k: v.copy() for k, v in get_features(force_refresh=True).items()}
+    features[key] = DEFAULT_FEATURES[key].copy()
+    _FEATURES_CACHE["data"] = features
+    _FEATURES_CACHE["expires_at"] = time.time() + 60.0
+    settings_collection.update_one(
+        {"_id": "custom_features"},
+        {"$set": {"features": features}},
+        upsert=True,
+    )
+    return True
+
 def reset_all_features(force=False):
     if not force:
         return False
@@ -657,7 +691,7 @@ def reset_all_features(force=False):
     return True
 
 def feat_cfg(key):
-    default_item = DEFAULT_FEATURES.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": []})
+    default_item = DEFAULT_FEATURES.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []})
     return get_features().get(key, default_item).copy()
 
 def _render_feature_raw(key, user_name=None):
@@ -665,7 +699,11 @@ def _render_feature_raw(key, user_name=None):
     raw_lbl = f.get("label", "")
     if user_name is not None:
         raw_lbl = raw_lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
-    rendered, ents = render_template_and_entities(raw_lbl, token_map=f.get("token_map") or [])
+    rendered, ents = render_template_and_entities(
+        raw_lbl,
+        token_map=f.get("token_map") or [],
+        quote_spans=f.get("quote_spans") or [],
+    )
     emo = (f.get("emoji") or "").strip()
     if emo and not (f.get("token_map") or []):
         if not rendered.startswith(emo):
@@ -851,6 +889,25 @@ def extract_custom_emoji_ids_from_message(message):
             results.append((emo_char or "✦", str(ent.custom_emoji_id)))
     return results
 
+def extract_quote_spans_from_message(message):
+    text_source = message.text or message.caption or ""
+    ents = list(message.entities or []) + list(message.caption_entities or [])
+    utf16_bytes = text_source.encode("utf-16-le")
+    spans = []
+    for ent in ents:
+        if ent.type in ("blockquote", "expandable_blockquote"):
+            s_byte = ent.offset * 2
+            e_byte = (ent.offset + ent.length) * 2
+            if 0 <= s_byte <= e_byte <= len(utf16_bytes):
+                q_text = utf16_bytes[s_byte:e_byte].decode("utf-16-le", errors="ignore")
+                spans.append({
+                    "type": ent.type,
+                    "offset": ent.offset,
+                    "length": ent.length,
+                    "text": q_text,
+                })
+    return spans
+
 def extract_custom_emoji_tokens_from_message(message):
     tokens = []
     text_source = message.text or message.caption or ""
@@ -878,8 +935,9 @@ def extract_custom_emoji_tokens_from_message(message):
 def build_template_from_message_with_tokens(message):
     text_source = message.text or message.caption or ""
     tokens = extract_custom_emoji_tokens_from_message(message)
+    quote_spans = extract_quote_spans_from_message(message)
     if not tokens:
-        return text_source, []
+        return text_source, [], quote_spans
 
     utf16_bytes = text_source.encode("utf-16-le")
     pieces = []
@@ -896,9 +954,9 @@ def build_template_from_message_with_tokens(message):
 
     template_with_tokens = "".join(pieces)
     token_map = [(tk["token"], tk["emo_char"], tk["custom_emoji_id"]) for tk in tokens]
-    return template_with_tokens, token_map
+    return template_with_tokens, token_map, quote_spans
 
-def render_template_and_entities(template_str, token_map=None, context_vars=None):
+def render_template_and_entities(template_str, token_map=None, context_vars=None, quote_spans=None):
     rendered = template_str or ""
     if context_vars:
         for k, v in context_vars.items():
@@ -921,6 +979,22 @@ def render_template_and_entities(template_str, token_map=None, context_vars=None
                         custom_emoji_id=ceid,
                     )
                 )
+
+    for qs in (quote_spans or []):
+        if not isinstance(qs, dict):
+            continue
+        q_type = qs.get("type") or "blockquote"
+        q_txt = qs.get("text") or ""
+        if q_txt and q_txt in rendered:
+            idx_char = rendered.find(q_txt)
+            offset_u = len(rendered[:idx_char].encode("utf-16-le")) // 2
+            length_u = len(q_txt.encode("utf-16-le")) // 2
+            entities.append(types.MessageEntity(type=q_type, offset=offset_u, length=length_u))
+        elif isinstance(qs.get("offset"), int) and isinstance(qs.get("length"), int):
+            max_u = len(rendered.encode("utf-16-le")) // 2
+            if 0 <= qs["offset"] < max_u and qs["offset"] + qs["length"] <= max_u:
+                entities.append(types.MessageEntity(type=q_type, offset=qs["offset"], length=qs["length"]))
+
     return rendered, entities
 
 def collect_all_feature_bindings(extra_bindings=None):
@@ -1009,7 +1083,7 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_
     max_units = len(clean_text.encode("utf-16-le")) // 2
     for ent in (extra_entities or []):
         etype = getattr(ent, "type", None)
-        if etype in ("custom_emoji", "code", "bold"):
+        if etype in ("custom_emoji", "code", "bold", "blockquote", "expandable_blockquote"):
             span = (etype, ent.offset, ent.length)
             if span not in seen_spans and ent.offset + ent.length <= max_units:
                 seen_spans.add(span)
@@ -1037,7 +1111,7 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
 
     for ent in (extra_entities or []):
         etype = getattr(ent, "type", None)
-        if etype in ("custom_emoji", "code", "bold"):
+        if etype in ("custom_emoji", "code", "bold", "blockquote", "expandable_blockquote"):
             span = (etype, ent.offset, ent.length)
             if span not in seen_spans and ent.offset + ent.length <= max_units:
                 seen_spans.add(span)
@@ -1062,11 +1136,12 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
         reply_markup=reply_markup,
     )
 
-def replace_ui_message(chat_id, text, emoji_bindings=None, reply_markup=None, parse_mode=None, anchor_msg_id=None):
+def replace_ui_message(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, anchor_msg_id=None):
     return send_formatted_with_custom_emojis(
         chat_id,
         text,
         emoji_bindings=emoji_bindings,
+        extra_entities=extra_entities,
         reply_markup=reply_markup,
         parse_mode=parse_mode,
     )
@@ -1304,10 +1379,13 @@ def get_next_id(sequence_name):
 # HELPER: FORMAT IDENTITY & CUSTOM RECEIPT CAPTIONS
 # ============================================================
 def format_buyer_display(name, username=None, user_id=None, hide_user=False):
-    if hide_user:
-        return "HIDDEN"
     clean_name = (name or "User").strip()
-    handle = f"@{username}" if username else "NO USERNAME"
+    handle = f"@{str(username).lstrip('@')}" if username else "USER"
+    if hide_user:
+        m_name = mask_value_edges(clean_name)
+        m_handle = f"@{mask_value_edges(str(username).lstrip('@'))}" if username else "••••"
+        m_uid = mask_value_edges(str(user_id)) if user_id else "••••"
+        return f"{m_name} ({m_handle} · {m_uid})"
     if user_id:
         return f"{clean_name} ({handle} · {user_id})"
     return f"{clean_name} ({handle})"
@@ -1342,17 +1420,17 @@ def render_receipt_target_caption(
 
     if target == "channel":
         ctx = {
-            "order_id": "HIDDEN",
+            "order_id": mask_value_edges(order_id_str),
             "amount": amt_str,
             "platform": plat_upper,
             "plan": plan_str,
-            "upi_id": "HIDDEN",
-            "utr": "HIDDEN",
+            "upi_id": mask_value_edges(upi_id or UPI_ID),
+            "utr": mask_value_edges(utr or order_id_str),
             "ref_tail": ref_tail,
-            "buyer_name": "HIDDEN",
-            "buyer_handle": "HIDDEN",
-            "user_id": "HIDDEN",
-            "license_key": "HIDDEN",
+            "buyer_name": mask_value_edges(buyer_name or "User"),
+            "buyer_handle": f"@{mask_value_edges(str(buyer_username).lstrip('@'))}" if buyer_username else "••••",
+            "user_id": mask_value_edges(user_id),
+            "license_key": mask_value_edges(license_key),
             "time": time_str,
             "status": status_text,
         }
@@ -1377,6 +1455,7 @@ def render_receipt_target_caption(
         t_cfg.get("template", ""),
         token_map=t_cfg.get("token_map") or [],
         context_vars=ctx,
+        quote_spans=t_cfg.get("quote_spans") or [],
     )
     bindings = [
         (item[1], str(item[2]))
@@ -1505,8 +1584,10 @@ def build_verified_receipt_card(
     bbox = draw.textbbox((0, 0), amt_disp, font=f_amt)
     draw.text(((w - (bbox[2] - bbox[0])) // 2, 284), amt_disp, fill=(15, 102, 214, 255), font=f_amt)
 
-    ref_tail = str(utr or order_id_str)[-4:] if (utr or order_id_str) else "0000"
-    meta_txt = f"Paid via UPI QR  •  Ref: ••••{ref_tail}"
+    ref_src = str(utr or order_id_str or "0000")
+    ref_disp = mask_value_edges(ref_src) if hide_user else f"••••{ref_src[-4:]}"
+    upi_disp = mask_value_edges(UPI_ID) if hide_user else UPI_ID
+    meta_txt = f"UPI: {upi_disp}  •  Ref: {ref_disp}"
     bbox = draw.textbbox((0, 0), meta_txt, font=f_sub)
     draw.text(((w - (bbox[2] - bbox[0])) // 2, 376), meta_txt, fill=(92, 108, 134, 255), font=f_sub)
 
@@ -1517,7 +1598,7 @@ def build_verified_receipt_card(
     now_ist = format_ist_timestamp()
     buyer_full = format_buyer_display(buyer_name, buyer_username, user_id, hide_user=hide_user)
     plat_upper = f"{str(platform_str or 'android').upper()} / INSTANT VAULT"
-    order_disp = "HIDDEN" if hide_user else f"#{order_id_str}"
+    order_disp = f"#{mask_value_edges(order_id_str)}" if hide_user else f"#{order_id_str}"
 
     rows = [
         (("ORDER ID", order_disp), ("PURCHASE DATE", now_ist)),
@@ -1548,8 +1629,8 @@ def build_verified_receipt_card(
         stamp_sub = "AUTO-DELIVERY ON REFILL"
         stamp_color = (180, 83, 9, 225)
     else:
-        key_lbl = "DIGITAL LICENSE KEY (HIDDEN)" if hide_key else "DIGITAL LICENSE KEY (FULL)"
-        key_disp = "HIDDEN" if hide_key else str(license_key)
+        key_lbl = "DIGITAL LICENSE KEY (MASKED)" if hide_key else "DIGITAL LICENSE KEY (FULL)"
+        key_disp = mask_value_edges(license_key) if hide_key else str(license_key)
         box_fill = (242, 247, 255, 255)
         box_outline = (92, 158, 242, 255)
         stamp_txt = "OFFICIAL VERIFIED"
@@ -1592,6 +1673,11 @@ def _publish_proof_to_channel(
     duration_str,
     utr="",
     queued_stock=False,
+    buyer_name="",
+    buyer_username="",
+    user_id=None,
+    license_key="",
+    upi_id=UPI_ID,
 ):
     if not PROOF_CHANNEL:
         return
@@ -1603,12 +1689,13 @@ def _publish_proof_to_channel(
             amount=amount,
             platform_str=platform_str,
             plan_str=plan_str,
-            buyer_name="",
-            buyer_username="",
-            user_id=None,
-            license_key="",
+            buyer_name=buyer_name,
+            buyer_username=buyer_username,
+            user_id=user_id,
+            license_key=license_key,
             utr=utr,
             status_text=status_text,
+            upi_id=upi_id,
         )
         receipt_bindings = collect_receipt_emoji_bindings(duration_str) + c_bind
         channel_card = build_verified_receipt_card(
@@ -1616,11 +1703,11 @@ def _publish_proof_to_channel(
             amount=amount,
             platform_str=platform_str,
             plan_str=plan_str,
-            buyer_name="",
-            buyer_username="",
-            license_key="",
+            buyer_name=buyer_name,
+            buyer_username=buyer_username,
+            license_key=license_key,
             utr=utr,
-            user_id=None,
+            user_id=user_id,
             queued_stock=queued_stock,
             hide_user=True,
             hide_key=True,
@@ -1944,6 +2031,10 @@ def deliver_key_to_order(order_doc, license_key, admin_chat_id=None):
         duration_str=duration,
         utr=utr_val,
         queued_stock=False,
+        buyer_name=buyer_name,
+        buyer_username=buyer_username,
+        user_id=user_id,
+        license_key=license_key,
     )
     if admin_chat_id:
         replace_ui_message(admin_chat_id, f"Auto-Sent Order `#{order_id}` → `{user_id}`", parse_mode="Markdown")
@@ -2111,6 +2202,10 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             duration_str=duration,
             utr=utr_val,
             queued_stock=True,
+            buyer_name=buyer_name,
+            buyer_username=buyer_username,
+            user_id=user_id,
+            license_key="QUEUED",
         )
         return False, "paid_no_stock", locked_order
 
@@ -2282,6 +2377,7 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
                 payment_info=paid_info,
             )
             if ok and order_doc:
+                u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
                 _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
                 _publish_proof_to_channel(
                     gateway_order_id=gateway_order_id,
@@ -2291,6 +2387,10 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
                     duration_str=order_doc.get("duration", ""),
                     utr=(paid_info or {}).get("utr") or "",
                     queued_stock=False,
+                    buyer_name=u_doc.get("first_name") or "User",
+                    buyer_username=u_doc.get("username") or "",
+                    user_id=user_id,
+                    license_key=result,
                 )
             return
 
@@ -2727,7 +2827,8 @@ def send_welcome(message):
             return
 
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-    replace_ui_message(message.chat.id, feat_text("welcome_msg", user_name=user_name), reply_markup=get_main_menu_keyboard(user_id))
+    w_txt, w_ents = _render_feature_raw("welcome_msg", user_name=user_name)
+    replace_ui_message(message.chat.id, w_txt, extra_entities=w_ents, reply_markup=get_main_menu_keyboard(user_id))
 
 @bot.message_handler(commands=["block"])
 def cmd_block_user(message):
@@ -2885,7 +2986,8 @@ def handle_platform_back(message):
             return
         if st_type in ["qr_manager", "loader_manager", "feature_editor", "plan_editor"]:
             user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
-            replace_ui_message(message.chat.id, feat_text("super_admin"), parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+            sa_txt, sa_ents = _render_feature_raw("super_admin")
+            replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
             return
 
     if st_type == "purchase_plans":
@@ -3018,7 +3120,8 @@ def super_admin_panel(message):
         replace_ui_message(message.chat.id, "Access Denied", parse_mode="Markdown")
         return
     user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
-    replace_ui_message(message.chat.id, feat_text("super_admin"), parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+    sa_txt, sa_ents = _render_feature_raw("super_admin")
+    replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
@@ -3165,14 +3268,16 @@ def send_receipt_preview(chat_id, target):
         utr="601234567890",
         status_text="DELIVERED INSTANTLY ✅",
     )
+    prefix = f"PREVIEW ({target.upper()} — BOLD):\n\n"
+    prefix_units = len(prefix.encode("utf-16-le")) // 2
     send_formatted_with_custom_emojis(
         chat_id,
-        f"PREVIEW ({target.upper()} — BOLD):\n\n{preview_txt}",
+        f"{prefix}{preview_txt}",
         emoji_bindings=p_bind,
         extra_entities=[
             types.MessageEntity(
                 type=e.type,
-                offset=e.offset + len(f"PREVIEW ({target.upper()} — BOLD):\n\n".encode("utf-16-le")) // 2,
+                offset=e.offset + prefix_units,
                 length=e.length,
                 custom_emoji_id=e.custom_emoji_id,
             )
@@ -3186,6 +3291,7 @@ def send_receipt_editor_panel(chat_id):
     lines = [
         "Receipt Card Editor (Buyer / Admin / Channel)\n",
         "Vars: {plan} {platform} {amount} {upi_id} {utr} {ref_tail} {license_key} {order_id} {buyer_name} {buyer_handle} {user_id} {time} {status}\n",
+        "Quote: Telegram Quote (blockquote) + custom emojis supported.\n",
     ]
     for key, title in [("buyer", "Buyer"), ("admin", "Admin"), ("channel", "Channel")]:
         c = tpls[key]
@@ -3235,7 +3341,7 @@ def handle_receipt_editor_callback(call):
         user_states[ADMIN_ID] = {"type": "waiting_rcpt_template", "target": target}
         replace_ui_message(
             call.message.chat.id,
-            f"Send custom paragraph + custom emojis for {target.upper()}:\n\n{cur}",
+            f"Send custom paragraph + Telegram Quote + custom emojis for {target.upper()}:\n\n{cur}",
             reply_markup=get_back_reply_keyboard(),
         )
         return
@@ -3271,6 +3377,8 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
         types.InlineKeyboardButton("Edit Text & Emojis", callback_data=f"editfeat_mode_name_{fkey}"),
         types.InlineKeyboardButton("Clear Emoji", callback_data=f"editfeat_clear_ceid_{fkey}"),
     )
+    if fkey == "welcome_msg":
+        markup.add(types.InlineKeyboardButton("Reset Welcome", callback_data="editfeat_reset_welcome"))
     for i in range(0, len(related_keys), 2):
         pair = related_keys[i:i + 2]
         markup.row(*[build_inline_button(feat_plain_button_text(rk) or rk, callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk) for rk in pair])
@@ -3278,7 +3386,25 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
     rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
     cid_val = feat_custom_id(fkey)
     bindings = [(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if getattr(e, "custom_emoji_id", None)]
-    replace_ui_message(chat_id, f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: {rendered_curr}\n└ ID: `{cid_val or 'None'}`", emoji_bindings=bindings, parse_mode="Markdown", reply_markup=markup)
+    header_prefix = f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: "
+    prefix_units = len(header_prefix.encode("utf-16-le")) // 2
+    shifted_ents = [
+        types.MessageEntity(
+            type=e.type,
+            offset=e.offset + prefix_units,
+            length=e.length,
+            custom_emoji_id=e.custom_emoji_id,
+        )
+        for e in curr_ents
+    ]
+    replace_ui_message(
+        chat_id,
+        f"{header_prefix}{rendered_curr}\n└ ID: `{cid_val or 'None'}`",
+        emoji_bindings=bindings,
+        extra_entities=shifted_ents,
+        parse_mode="Markdown",
+        reply_markup=markup,
+    )
 
 def send_feature_editor_list(chat_id):
     user_states[ADMIN_ID] = {"type": "feature_editor"}
@@ -3316,6 +3442,11 @@ def handle_edit_feature_callback(call):
         toast_ok(call, "toast_editor_list")
         send_feature_editor_list(call.message.chat.id)
         return
+    if payload == "reset_welcome":
+        reset_single_feature("welcome_msg")
+        toast_ok(call, "toast_reset_sent")
+        send_feature_edit_panel(call.message.chat.id, "welcome_msg")
+        return
     if payload == "reset_all":
         reset_all_features(force=True)
         reset_receipt_templates()
@@ -3325,7 +3456,7 @@ def handle_edit_feature_callback(call):
     if payload.startswith("mode_name_"):
         fkey = payload.replace("mode_name_", "", 1)
         user_states[ADMIN_ID] = {"type": "waiting_feat_new_name", "feat_key": fkey}
-        replace_ui_message(call.message.chat.id, f"Key: `{fkey}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, f"Send text / Telegram Quote / emojis for `{fkey}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("mode_ceid_"):
         fkey = payload.replace("mode_ceid_", "", 1)
@@ -3362,8 +3493,8 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_rcpt_template":
         target = state["target"]
-        tmpl_str, t_map = build_template_from_message_with_tokens(message)
-        update_receipt_template(target, template=tmpl_str, token_map=t_map)
+        tmpl_str, t_map, q_spans = build_template_from_message_with_tokens(message)
+        update_receipt_template(target, template=tmpl_str, token_map=t_map, quote_spans=q_spans)
         send_receipt_preview(message.chat.id, target)
         send_receipt_editor_panel(message.chat.id)
         return
@@ -3410,8 +3541,15 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_feat_new_name":
         fkey = state["feat_key"]
-        tmpl_str, t_map = build_template_from_message_with_tokens(message)
-        update_feature_config(fkey, label=tmpl_str, emoji=t_map[0][1] if t_map else "", custom_emoji_id=t_map[0][2] if t_map else None, token_map=t_map)
+        tmpl_str, t_map, q_spans = build_template_from_message_with_tokens(message)
+        update_feature_config(
+            fkey,
+            label=tmpl_str,
+            emoji=t_map[0][1] if t_map else "",
+            custom_emoji_id=t_map[0][2] if t_map else None,
+            token_map=t_map,
+            quote_spans=q_spans,
+        )
         user_states[ADMIN_ID] = {"type": "feature_editor"}
         replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
         return
@@ -3431,7 +3569,7 @@ def handle_admin_state_input(message):
         return
 
     if action_type == "waiting_qr_text_input":
-        tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
+        tmpl_with_tokens, token_map, _ = build_template_from_message_with_tokens(message)
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         replace_ui_message(message.chat.id, feat_text("edit_qr_text"), reply_markup=get_qr_manager_reply_keyboard())
