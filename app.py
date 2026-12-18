@@ -39,6 +39,7 @@ ADMIN_ID = 6795305850
 UPI_ID = "r2fsunilyt@fam"
 UPI_NAME = "R2FSUNILYT"
 OWNER_USERNAME = "R2FSUNILYT"
+CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
 DEFAULT_QR_TEXT_TEMPLATE = (
     "PAYMENT DETAILS\n\n"
@@ -95,7 +96,7 @@ DEFAULT_FEATURES = {
 
     "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "how_to_buy": {"label": "How To Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "support": {"label": "Contact Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -141,7 +142,7 @@ DEFAULT_FEATURES = {
     "del_single": {"label": "Delete Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "del_all": {"label": "Delete All Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "del_platform": {"label": "Delete Platform Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "contact_owner": {"label": "Contact Owner", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "contact_owner": {"label": "Owner Contact", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "order_cancel": {"label": "Order Cancel", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
@@ -177,6 +178,57 @@ DEFAULT_FEATURES = {
     "toast_stock_loaded": {"label": "Stock Loaded", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_order_approved": {"label": "Order Approved", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_order_rejected": {"label": "Order Rejected", "emoji": "", "custom_emoji_id": None, "token_map": []},
+}
+
+FEATURE_CATEGORIES = {
+    "welcome_msg": "Menu",
+    "purchase_header": "Store",
+    "main_menu": "Menu",
+    "purchase": "Menu",
+    "my_keys": "Menu",
+    "how_to_buy": "Menu",
+    "setup": "Menu",
+    "live_stock": "Menu",
+    "support": "Menu",
+    "super_admin": "Admin",
+    "broadcast": "Admin",
+    "gen_key": "Admin",
+    "android": "Store",
+    "ios": "Store",
+    "win_ios": "Store",
+    "aurix_ios": "Store",
+    "plan_btn_android": "Plan",
+    "plan_btn_ios": "Plan",
+    "ios_loader_btn": "Plan",
+    "stock_label": "Plan",
+    "out_of_stock_label": "Plan",
+    "plan_title_android": "Plan",
+    "plan_title_ios": "Plan",
+    "dur_5h": "Plan",
+    "dur_1d": "Plan",
+    "dur_2d": "Plan",
+    "dur_7d": "Plan",
+    "dur_30d": "Plan",
+    "qr": "Admin",
+    "manager": "Admin",
+    "feature_editor": "Admin",
+    "plan_editor": "Admin",
+    "upload_link": "Admin",
+    "add_key": "Admin",
+    "delete_key": "Admin",
+    "stock_mgr": "Admin",
+    "change_qr": "Admin",
+    "custom_qr": "Admin",
+    "edit_qr_text": "Admin",
+    "reset_qr": "Admin",
+    "add_single": "Admin",
+    "add_bulk": "Admin",
+    "del_single": "Admin",
+    "del_all": "Admin",
+    "del_platform": "Admin",
+    "contact_owner": "Menu",
+    "order_cancel": "Store",
+    "back": "Nav",
 }
 
 FEATURE_EDITOR_GRID_KEYS = [
@@ -913,11 +965,14 @@ def build_copy_key_button(license_key):
 
 def get_how_to_buy_text():
     return (
-        f"{feat_text('how_to_buy')}\n\n"
-        f"{feat_text('purchase')}\n\n"
-        f"{feat_label('android')} / {feat_label('ios')}\n\n"
-        f"{feat_label('qr')} (5 min)\n\n"
-        f"{feat_text('contact_owner')}: @{OWNER_USERNAME}"
+        f"🛒 {feat_text('how_to_buy')}:\n\n"
+        f"1. Tap {feat_label('purchase')}s.\n"
+        f"2. Select a product.\n"
+        f"3. Choose its duration.\n"
+        f"4. Tap Pay, scan the QR and pay the exact amount (QR is valid for 5 minutes).\n"
+        f"5. Your key is delivered here automatically after the payment is verified.\n\n"
+        f"Problem? Use 📞 {feat_label('contact_owner')} (@{OWNER_USERNAME}).\n"
+        f"Channel: {CHANNEL_LINK}"
     )
 
 # ============================================================
@@ -2055,6 +2110,11 @@ def handle_plan_editor_callback(call):
             reply_markup=get_back_reply_keyboard(),
         )
 
+def get_feature_category(fkey):
+    if fkey.startswith("toast_"):
+        return "Toast"
+    return FEATURE_CATEGORIES.get(fkey, "Other")
+
 def send_feature_edit_panel(chat_id, fkey):
     if fkey not in DEFAULT_FEATURES:
         return
@@ -2083,12 +2143,14 @@ def send_feature_edit_panel(chat_id, fkey):
     rendered_curr, curr_ents = _render_feature_raw(fkey)
     cid_val = feat_custom_id(fkey)
     cid_txt = f"`{cid_val}`" if cid_val else "`None`"
+    cat_name = get_feature_category(fkey)
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{feat_text('feature_editor')}\n"
+        f"{feat_text('feature_editor')} [{cat_name}]\n"
         f"├ Key: `{fkey}`\n"
         f"├ Text: {rendered_curr}\n"
-        f"└ Emoji ID: {cid_txt}",
+        f"├ Emoji ID: {cid_txt}\n"
+        f"└ Tip: Tap Edit Text & Emojis or send emoji/ID",
         emoji_bindings=[(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if e.custom_emoji_id],
         parse_mode="Markdown",
         reply_markup=markup,
@@ -2107,7 +2169,8 @@ def sa_feature_editor_handler(message):
         pair = ordered_keys[i:i + 2]
         row_btns = []
         for k in pair:
-            btn_lbl = feat_plain_button_text(k) or k
+            cat_tag = get_feature_category(k)[0]
+            btn_lbl = f"[{cat_tag}] {feat_plain_button_text(k) or k}"
             if len(btn_lbl) > 36:
                 btn_lbl = btn_lbl[:33] + "..."
             row_btns.append(
@@ -2117,8 +2180,11 @@ def sa_feature_editor_handler(message):
 
     markup.add(types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"))
 
-    summary_lines = [f"{feat_text('feature_editor')}\n"]
-    for k in ["purchase", "plan_title_android", "plan_title_ios", "plan_btn_android", "plan_btn_ios", "ios_loader_btn", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"]:
+    summary_lines = [
+        f"{feat_text('feature_editor')}\n"
+        "Legend: [M] Menu | [S] Store | [P] Plan | [A] Admin | [N] Nav | [T] Toast\n"
+    ]
+    for k in ["how_to_buy", "purchase", "plan_title_android", "plan_title_ios", "plan_btn_android", "plan_btn_ios", "ios_loader_btn", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"]:
         if k in feats:
             cid = feat_custom_id(k) or "None"
             summary_lines.append(f"• `{k}`: {feat_label(k)} | ID: `{cid}`")
@@ -2161,7 +2227,7 @@ def handle_edit_feature_callback(call):
         user_states[ADMIN_ID] = {"type": "waiting_feat_new_name", "feat_key": fkey}
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"Key: `{fkey}`\nCurrent: `{curr['label']}`",
+            f"Key: `{fkey}` [{get_feature_category(fkey)}]\nCurrent: `{curr['label']}`",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
         )
@@ -2174,7 +2240,7 @@ def handle_edit_feature_callback(call):
         user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
         send_formatted_with_custom_emojis(
             call.message.chat.id,
-            f"Key: `{fkey}`\n{curr['label']}",
+            f"Key: `{fkey}` [{get_feature_category(fkey)}]\n{curr['label']}",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
         )
