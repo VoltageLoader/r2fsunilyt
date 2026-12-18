@@ -1928,7 +1928,7 @@ def broadcast_prompt(message):
     )
 
 # ============================================================
-# GENERATE KEY (STOCK ONLY — NO RANDOM KEYS)
+# GENERATE KEY (STOCK ONLY + COPY KEY BUTTON)
 # ============================================================
 def send_generate_key_home(chat_id, anchor_msg_id=None):
     user_states[ADMIN_ID] = {"type": "gen_key_menu", "nav_stack": ["home", "gen_key_menu"]}
@@ -2032,6 +2032,9 @@ def handle_generate_key_callback(call):
             return
         toast_ok(call, "toast_keys_created")
         keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
+        keys_markup = types.InlineKeyboardMarkup(row_width=1)
+        for k in claimed_keys:
+            keys_markup.add(build_copy_key_button(k))
         replace_ui_message(
             call.message.chat.id,
             f"{feat_text('gen_key')} (From Stock)\n"
@@ -2039,7 +2042,7 @@ def handle_generate_key_callback(call):
             f"└ `{len(claimed_keys)}`:\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
-            reply_markup=get_main_menu_keyboard(ADMIN_ID),
+            reply_markup=keys_markup,
         )
 
 # ============================================================
@@ -2473,6 +2476,9 @@ def handle_admin_state_input(message):
             )
             return
         keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
+        keys_markup = types.InlineKeyboardMarkup(row_width=1)
+        for k in claimed_keys:
+            keys_markup.add(build_copy_key_button(k))
         replace_ui_message(
             message.chat.id,
             f"{feat_text('gen_key')} (From Stock)\n"
@@ -2480,7 +2486,7 @@ def handle_admin_state_input(message):
             f"└ `{len(claimed_keys)}`:\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
-            reply_markup=get_main_menu_keyboard(ADMIN_ID),
+            reply_markup=keys_markup,
         )
         return
 
