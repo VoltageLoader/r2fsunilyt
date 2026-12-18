@@ -258,20 +258,20 @@ DEFAULT_FEATURES = {
     "toast_select_plan": {"label": "Select Plan", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_enter_count": {"label": "Enter Count", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_keys_created": {"label": "Keys Claimed", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_plans_reset": {"label": "Plans Reset", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "toast_plans_reset": {"label": "Plans Reset", "emoji": "", "token_map": []},
     "toast_section_opened": {"label": "Section Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_plan_selected": {"label": "Plan Selected", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_send_price": {"label": "Send Price", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_send_time": {"label": "Send Time", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_editor_list": {"label": "Editor List", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_all_reset": {"label": "All Reset", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_text": {"label": "Send Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_emoji": {"label": "Send Emoji", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_emoji_cleared": {"label": "Emoji Cleared", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_edit_opened": {"label": "Edit Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_choose_method": {"label": "Choose Method", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_no_stock": {"label": "No Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_stock_loaded": {"label": "Stock Loaded", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "toast_all_reset": {"label": "All Reset", "emoji": "", "token_map": []},
+    "toast_send_text": {"label": "Send Text", "emoji": "", "token_map": []},
+    "toast_send_emoji": {"label": "Send Emoji", "emoji": "", "token_map": []},
+    "toast_emoji_cleared": {"label": "Emoji Cleared", "emoji": "", "token_map": []},
+    "toast_edit_opened": {"label": "Edit Opened", "emoji": "", "token_map": []},
+    "toast_choose_method": {"label": "Choose Method", "emoji": "", "token_map": []},
+    "toast_no_stock": {"label": "No Stock", "emoji": "", "token_map": []},
+    "toast_stock_loaded": {"label": "Stock Loaded", "emoji": "", "token_map": []},
 }
 
 FEATURE_EDITOR_HIDE_KEYS = {
@@ -2583,6 +2583,19 @@ def get_support_reply_keyboard():
     add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=0)
     return markup
 
+def get_support_inline_keyboard():
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    owner_lbl = feat_plain_button_text("contact_owner") or "Owner Chat"
+    markup.add(
+        build_inline_button(
+            f"{owner_lbl} (@{OWNER_USERNAME})",
+            url=f"https://t.me/{OWNER_USERNAME}",
+            feat_key="contact_owner",
+        )
+    )
+    markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="ui_back_home", feat_key="back"))
+    return markup
+
 def get_back_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     add_line_by_line_rows(markup, ["back"], pad_width=0)
@@ -3869,7 +3882,7 @@ def handle_admin_stock_inline(call):
 # MAIN REPLY MENU HANDLER
 # ============================================================
 @bot.message_handler(
-    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
+    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support", "contact_owner"]
 )
 def handle_main_reply_menu(message):
     user_id = message.from_user.id
@@ -3895,9 +3908,28 @@ def handle_main_reply_menu(message):
         replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
     elif action == "live_stock":
         send_live_stock_and_prices(message.chat.id)
+    elif action == "contact_owner":
+        user_states[user_id] = {"type": "support"}
+        replace_ui_message(
+            message.chat.id,
+            f"{feat_text('contact_owner')}\nhttps://t.me/{OWNER_USERNAME}",
+            reply_markup=get_support_inline_keyboard(),
+            parse_mode="Markdown",
+        )
     elif action == "support":
         user_states[user_id] = {"type": "support"}
-        replace_ui_message(message.chat.id, f"{feat_text('support')}\n@{OWNER_USERNAME}", reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
+        replace_ui_message(
+            message.chat.id,
+            f"{feat_text('support')}\n@{OWNER_USERNAME}\nhttps://t.me/{OWNER_USERNAME}",
+            reply_markup=get_support_inline_keyboard(),
+            parse_mode="Markdown",
+        )
+        send_formatted_with_custom_emojis(
+            message.chat.id,
+            feat_text("support"),
+            reply_markup=get_support_reply_keyboard(),
+            parse_mode="Markdown",
+        )
 
 # ============================================================
 # IOS PLANS CALLBACK
