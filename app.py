@@ -31,7 +31,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "").strip()
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_fdf8444654f7647b1a1b24202c978267d3ce655c").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -706,6 +706,18 @@ def feat_cfg(key):
     default_item = DEFAULT_FEATURES.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []})
     return get_features().get(key, default_item).copy()
 
+def template_to_human_preview(template_str, token_map=None, quote_spans=None):
+    """Replace raw __CE_...__ tokens with actual custom emojis and return (text, entities)."""
+    rendered, ents = render_template_and_entities(
+        template_str or "",
+        token_map=token_map or [],
+        context_vars=None,
+        quote_spans=quote_spans or [],
+    )
+    # Fallback cleanup if any stray token remains
+    rendered = re.sub(r"__CE_\d+_[^_]+__", "✦", rendered)
+    return rendered, ents
+
 def _render_feature_raw(key, user_name=None):
     f = feat_cfg(key)
     raw_lbl = f.get("label", "")
@@ -716,6 +728,7 @@ def _render_feature_raw(key, user_name=None):
         token_map=f.get("token_map") or [],
         quote_spans=f.get("quote_spans") or [],
     )
+    rendered = re.sub(r"__CE_\d+_[^_]+__", "✦", rendered)
     emo = (f.get("emoji") or "").strip()
     if emo and not (f.get("token_map") or []):
         if not rendered.startswith(emo):
@@ -1087,6 +1100,7 @@ def _apply_full_bold_entities(text, entities_list):
 def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, mono_key=None):
     all_bindings = collect_all_feature_bindings(emoji_bindings)
     clean_text = (text or "").replace("*", "").replace("`", "")
+    clean_text = re.sub(r"__CE_\d+_[^_]+__", "✦", clean_text)
     if not clean_text:
         return bot.send_message(chat_id, " ", reply_markup=reply_markup)
 
@@ -1116,7 +1130,8 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_
     )
 
 def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None, mono_key=None):
-    clean_caption = (caption or "").replace("*", "").replace("`", "")[:1024]
+    clean_caption = (caption or "").replace("*", "").replace("`", "")
+    clean_caption = re.sub(r"__CE_\d+_[^_]+__", "✦", clean_caption)[:1024]
     rebuilt_entities = []
     seen_spans = set()
     max_units = len(clean_caption.encode("utf-16-le")) // 2
@@ -3179,8 +3194,30 @@ def sa_qr_manager_actions(message):
         replace_ui_message(message.chat.id, feat_text("custom_qr"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
     elif qr_act == "edit_qr_text":
         qcfg = get_qr_config()
+        preview_txt, preview_ents = template_to_human_preview(
+            qcfg["text_template"],
+            token_map=qcfg.get("token_map") or [],
+        )
+        prefix = f"{feat_text('edit_qr_text')}\n"
+        prefix_units = len(prefix.encode("utf-16-le")) // 2
+        shifted_ents = [
+            types.MessageEntity(
+                type=e.type,
+                offset=e.offset + prefix_units,
+                length=e.length,
+                custom_emoji_id=e.custom_emoji_id,
+            )
+            for e in preview_ents
+        ]
+        bindings = [(tk[1], str(tk[2])) for tk in (qcfg.get("token_map") or []) if isinstance(tk, (list, tuple)) and len(tk) >= 3]
         user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
-        replace_ui_message(message.chat.id, f"{feat_text('edit_qr_text')}\n`{qcfg['text_template']}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(
+            message.chat.id,
+            f"{prefix}{preview_txt}",
+            emoji_bindings=bindings,
+            extra_entities=shifted_ents,
+            reply_markup=get_back_reply_keyboard(),
+        )
     elif qr_act == "reset_qr":
         reset_qr_customization()
         user_states[ADMIN_ID] = {"type": "qr_manager"}
@@ -3329,9 +3366,14 @@ def send_receipt_editor_panel(chat_id):
         "Vars: {plan} {platform} {amount} {upi_id} {utr} {ref_tail} {license_key} {order_id} {buyer_name} {buyer_handle} {user_id} {time} {status}\n",
         "Quote: Telegram Quote (blockquote) + custom emojis supported.\n",
     ]
+    bindings = []
     for key, title in [("buyer", "Buyer"), ("admin", "Admin"), ("channel", "Channel")]:
         c = tpls[key]
-        lines.append(f"• {title} — Btn: {c['btn_text']} | EmojiID: {c.get('btn_custom_emoji_id') or 'None'}")
+        ceid = c.get("btn_custom_emoji_id")
+        emo_sym = "✦" if ceid else "None"
+        if ceid:
+            bindings.append((emo_sym, str(ceid)))
+        lines.append(f"• {title} — Btn: {c['btn_text']} | Emoji: {emo_sym}")
 
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.row(
@@ -3353,7 +3395,7 @@ def send_receipt_editor_panel(chat_id):
     )
     markup.add(types.InlineKeyboardButton("Reset All 3 Receipts", callback_data="rcpt_reset_all"))
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
-    replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
+    replace_ui_message(chat_id, "\n".join(lines), emoji_bindings=bindings, reply_markup=markup)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("rcpt_"))
 def handle_receipt_editor_callback(call):
@@ -3373,21 +3415,45 @@ def handle_receipt_editor_callback(call):
         return
     if data.startswith("rcpt_edit_txt_"):
         target = data.replace("rcpt_edit_txt_", "", 1)
-        cur = get_receipt_templates()[target]["template"]
+        cur_cfg = get_receipt_templates()[target]
+        preview_txt, preview_ents = template_to_human_preview(
+            cur_cfg["template"],
+            token_map=cur_cfg.get("token_map") or [],
+            quote_spans=cur_cfg.get("quote_spans") or [],
+        )
+        prefix = f"Send custom paragraph + Telegram Quote + custom emojis for {target.upper()}:\n\n"
+        prefix_units = len(prefix.encode("utf-16-le")) // 2
+        shifted_ents = [
+            types.MessageEntity(
+                type=e.type,
+                offset=e.offset + prefix_units,
+                length=e.length,
+                custom_emoji_id=e.custom_emoji_id,
+            )
+            for e in preview_ents
+        ]
+        bindings = [(tk[1], str(tk[2])) for tk in (cur_cfg.get("token_map") or []) if isinstance(tk, (list, tuple)) and len(tk) >= 3]
         user_states[ADMIN_ID] = {"type": "waiting_rcpt_template", "target": target}
         replace_ui_message(
             call.message.chat.id,
-            f"Send custom paragraph + Telegram Quote + custom emojis for {target.upper()}:\n\n{cur}",
+            f"{prefix}{preview_txt}",
+            emoji_bindings=bindings,
+            extra_entities=shifted_ents,
             reply_markup=get_back_reply_keyboard(),
         )
         return
     if data.startswith("rcpt_edit_btn_"):
         target = data.replace("rcpt_edit_btn_", "", 1)
-        cur_btn = get_receipt_templates()[target]["btn_text"]
+        cur_cfg = get_receipt_templates()[target]
+        cur_btn = cur_cfg["btn_text"]
+        ceid = cur_cfg.get("btn_custom_emoji_id")
+        bindings = [("✦", str(ceid))] if ceid else []
+        emo_note = " ✦" if ceid else ""
         user_states[ADMIN_ID] = {"type": "waiting_rcpt_btn", "target": target}
         replace_ui_message(
             call.message.chat.id,
-            f"Send custom button text (or custom emoji) for {target.upper()} (current: {cur_btn}):",
+            f"Send custom button text (or custom emoji) for {target.upper()} (current: {cur_btn}{emo_note}):",
+            emoji_bindings=bindings,
             reply_markup=get_back_reply_keyboard(),
         )
 
@@ -3406,7 +3472,7 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
     if fkey == "receipt_card":
         send_receipt_editor_panel(chat_id)
         return
-    user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
+    user_states[ADMIN_ID] = {"type": "waiting_feat_new_name" if fkey == "welcome_msg" else "waiting_feat_custom_emoji_id", "feat_key": fkey}
     related_keys = [rk for rk in RELATED_FEATURE_GROUPS.get(fkey, []) if rk not in FEATURE_EDITOR_HIDE_KEYS]
     markup = types.InlineKeyboardMarkup(row_width=2)
     markup.row(
@@ -3421,8 +3487,11 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
     rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
     cid_val = feat_custom_id(fkey)
+    emo_preview = "✦" if cid_val else (feat_emoji(fkey) or "None")
     bindings = [(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if getattr(e, "custom_emoji_id", None)]
-    header_prefix = f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: "
+    if cid_val:
+        bindings.append(("✦", str(cid_val)))
+    header_prefix = f"{feat_text('feature_editor')}\n├ Key: {fkey}\n├ Text: "
     prefix_units = len(header_prefix.encode("utf-16-le")) // 2
     shifted_ents = [
         types.MessageEntity(
@@ -3435,10 +3504,9 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
     ]
     replace_ui_message(
         chat_id,
-        f"{header_prefix}{rendered_curr}\n└ ID: `{cid_val or 'None'}`",
+        f"{header_prefix}{rendered_curr}\n└ Emoji: {emo_preview}",
         emoji_bindings=bindings,
         extra_entities=shifted_ents,
-        parse_mode="Markdown",
         reply_markup=markup,
     )
 
@@ -3461,8 +3529,8 @@ def send_feature_editor_list(chat_id):
     lines = [f"{feat_text('feature_editor')}\n"]
     for k in ["welcome_msg", "back", "purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios"]:
         if k in feats:
-            lines.append(f"• `{k}`: {feat_label(k)}")
-    replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
+            lines.append(f"• {k}: {feat_label(k)}")
+    replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
 def sa_feature_editor_handler(message):
@@ -3492,12 +3560,12 @@ def handle_edit_feature_callback(call):
     if payload.startswith("mode_name_"):
         fkey = payload.replace("mode_name_", "", 1)
         user_states[ADMIN_ID] = {"type": "waiting_feat_new_name", "feat_key": fkey}
-        replace_ui_message(call.message.chat.id, f"Send text / Telegram Quote / emojis for `{fkey}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, f"Send text / Telegram Quote / emojis for {fkey}", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("mode_ceid_"):
         fkey = payload.replace("mode_ceid_", "", 1)
         user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
-        replace_ui_message(call.message.chat.id, f"Emoji for `{fkey}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, f"Emoji for {fkey}", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("clear_ceid_"):
         fkey = payload.replace("clear_ceid_", "", 1)
@@ -3603,7 +3671,7 @@ def handle_admin_state_input(message):
         elif text:
             update_feature_config(fkey, emoji=text, custom_emoji_id=None, token_map=[])
         user_states[ADMIN_ID] = {"type": "feature_editor"}
-        replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
+        replace_ui_message(message.chat.id, f"Saved {fkey}", reply_markup=get_super_admin_reply_keyboard())
         return
 
     if action_type == "waiting_qr_text_input":
