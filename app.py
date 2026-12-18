@@ -1119,10 +1119,21 @@ def famgateway_verify_order(gateway_order_id):
         d = body.get("data") if isinstance(body.get("data"), dict) else body
         status_val = str(body.get("status") or d.get("status") or "").strip().lower()
         if status_val == "success":
+            ss_url = (
+                d.get("screenshot_url")
+                or d.get("payment_screenshot")
+                or d.get("screenshot")
+                or d.get("proof_url")
+                or d.get("image_url")
+                or body.get("screenshot_url")
+                or body.get("screenshot")
+                or ""
+            )
             return {
                 "utr": d.get("utr") or body.get("utr") or "",
                 "sender_name": d.get("sender_name") or body.get("sender_name") or "",
                 "amount": d.get("amount") or body.get("amount") or "",
+                "screenshot_url": str(ss_url).strip(),
             }
         return None
     except Exception:
@@ -1209,7 +1220,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
         return_document=True,
     )
     if not locked_order:
-        return False, "already_handled"
+        return False, "already_handled", None
 
     user_id = locked_order["user_id"]
     platform = locked_order.get("platform", "android")
@@ -1222,7 +1233,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
     )
     if not key_row:
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending"}})
-        return False, "out_of_stock"
+        return False, "out_of_stock", None
 
     assigned_key = keys_collection.find_one_and_update(
         {"id": key_row["id"], "status": "unused"},
@@ -1231,7 +1242,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
     )
     if not assigned_key:
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "pending"}})
-        return False, "key_taken"
+        return False, "key_taken", None
 
     orders_collection.update_one({"id": order_id}, {"$set": {"status": "approved"}})
 
@@ -1252,8 +1263,6 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
     license_key = assigned_key["license_key"]
     utr_val = (payment_info or {}).get("utr") or ""
     utr_line = f"\n├ UTR: `{utr_val}`" if utr_val else ""
-    setup_url = get_setup_link(platform)
-    setup_line = f"\nSetup Channel: {setup_url}" if setup_url else f"\nSetup Channel: {CHANNEL_LINK}"
 
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
@@ -1263,14 +1272,48 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
         f"{feat_text('my_keys')}\n"
         f"├ {platform}\n"
         f"├ {plan_display}\n"
-        f"├ `{license_key}`{utr_line}{setup_line}\n\n"
+        f"├ `{license_key}`{utr_line}\n\n"
         f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
         reply_markup=key_markup,
     )
 
-    return True, license_key
+    return True, license_key, locked_order
+
+def _notify_admin_payment_success(order_doc, license_key, gateway_order_id, payment_info):
+    user_id = order_doc.get("user_id")
+    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
+    username = f"@{u_doc['username']}" if u_doc.get("username") else "NO USERNAME"
+    first_name = u_doc.get("first_name") or "User"
+    amount = (payment_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or ""
+    utr = (payment_info or {}).get("utr") or "N/A"
+    ss_url = normalize_url((payment_info or {}).get("screenshot_url") or "")
+
+    admin_caption = (
+        f"Payment Success\n"
+        f"├ Name: {first_name}\n"
+        f"├ Username: {username}\n"
+        f"├ User ID: `{user_id}`\n"
+        f"├ Order ID: `{gateway_order_id}`\n"
+        f"├ Plan: {order_doc.get('plan_display', order_doc.get('duration', ''))}\n"
+        f"├ Amount: ₹{amount}\n"
+        f"├ UTR: `{utr}`\n"
+        f"└ Key: `{license_key}`"
+    )
+
+    if ss_url:
+        try:
+            r = http_session.get(ss_url, timeout=8)
+            if r.status_code == 200 and r.content:
+                bio = io.BytesIO(r.content)
+                bio.name = "payment_ss.jpg"
+                bot.send_photo(ADMIN_ID, photo=bio, caption=admin_caption[:1024], parse_mode="Markdown")
+                return
+        except Exception:
+            pass
+
+    send_formatted_with_custom_emojis(ADMIN_ID, admin_caption, parse_mode="Markdown")
 
 def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None, text_msg_id=None):
     deadline = time.time() + QR_EXPIRE_SECONDS
@@ -1281,22 +1324,15 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
             return
         paid_info = famgateway_verify_order(gateway_order_id)
         if paid_info:
-            ok, result = auto_fulfill_order(
+            ok, result, order_doc = auto_fulfill_order(
                 order_id,
                 chat_id=chat_id,
                 qr_msg_id=qr_msg_id,
                 text_msg_id=text_msg_id,
                 payment_info=paid_info,
             )
-            if ok:
-                send_formatted_with_custom_emojis(
-                    ADMIN_ID,
-                    f"{feat_text('my_keys')}\n"
-                    f"├ `{gateway_order_id}`\n"
-                    f"├ `{user_id}`\n"
-                    f"└ `{result}`",
-                    parse_mode="Markdown",
-                )
+            if ok and order_doc:
+                _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
             return
 
 # ============================================================
@@ -1392,10 +1428,12 @@ def get_purchase_platform_keyboard():
     return markup
 
 def get_setup_platform_keyboard():
+    android_url = get_setup_link("android") or CHANNEL_LINK
+    ios_url = get_setup_link("ios") or CHANNEL_LINK
     markup = types.InlineKeyboardMarkup(row_width=2)
     markup.row(
-        build_inline_button(feat_plain_button_text("android"), callback_data="setup_android", feat_key="android"),
-        build_inline_button(feat_plain_button_text("ios"), callback_data="setup_ios", feat_key="ios"),
+        build_inline_button(feat_plain_button_text("android"), url=android_url, feat_key="android"),
+        build_inline_button(feat_plain_button_text("ios"), url=ios_url, feat_key="ios"),
     )
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
     return markup
@@ -1890,26 +1928,22 @@ def handle_setup_platform_callback(call):
         toast_ok(call, "toast_blocked_user")
         return
     platform = "android" if call.data == "setup_android" else "ios"
-    target_link = get_setup_link(platform)
+    target_link = get_setup_link(platform) or CHANNEL_LINK
     title = feat_text("android") if platform == "android" else feat_text("ios")
     toast_ok(call, "toast_setup_ready")
     markup = types.InlineKeyboardMarkup(row_width=1)
-    if target_link:
-        markup.add(
-            build_inline_button(
-                f"{feat_plain_button_text('setup')} - {feat_plain_button_text(platform)}",
-                url=target_link,
-                feat_key="setup",
-                extra_feat_keys=[platform],
-            )
+    markup.add(
+        build_inline_button(
+            f"{feat_plain_button_text('setup')} - {feat_plain_button_text(platform)}",
+            url=target_link,
+            feat_key="setup",
+            extra_feat_keys=[platform],
         )
-        msg = f"{title}\n{target_link}"
-    else:
-        msg = f"{title}\n@{OWNER_USERNAME}"
+    )
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
     replace_ui_message(
         call.message.chat.id,
-        msg,
+        f"{title}\n{target_link}",
         reply_markup=markup,
         parse_mode="Markdown",
     )
