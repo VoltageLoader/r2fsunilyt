@@ -2103,6 +2103,35 @@ def sa_loader_manager_handler(message):
         reply_markup=get_unified_loader_manager_keyboard(),
     )
 
+@bot.message_handler(
+    func=lambda message: (
+        message.from_user.id == ADMIN_ID
+        and (user_states.get(ADMIN_ID) or {}).get("type") == "loader_manager"
+        and find_feature_key_by_button_text(message.text) in ["upload_link", "add_key", "delete_key", "stock_mgr"]
+    ),
+    content_types=["text"],
+)
+def sa_loader_manager_actions(message):
+    act = find_feature_key_by_button_text(message.text)
+    sub_map = {
+        "upload_link": "upload_setup_link",
+        "add_key": "add_key",
+        "delete_key": "delete_key",
+        "stock_mgr": "stock",
+    }
+    sub_action = sub_map[act]
+    user_states[ADMIN_ID] = {
+        "type": "waiting_loader_action_platform",
+        "sub_action": sub_action,
+        "nav_stack": ["home", "super_admin", "loader_manager"],
+    }
+    replace_ui_message(
+        message.chat.id,
+        f"{feat_text(act)} — Select Platform",
+        parse_mode="Markdown",
+        reply_markup=get_manager_platform_keyboard(),
+    )
+
 def send_plan_editor_home(chat_id, anchor_msg_id=None):
     user_states[ADMIN_ID] = {"type": "plan_editor", "nav_stack": ["home", "super_admin", "plan_editor"]}
     pm = get_all_plans()
