@@ -73,7 +73,6 @@ DEFAULT_RECEIPT_TEMPLATES = {
             "✨ Status: {status}"
         ),
         "token_map": [],
-        "format_map": [],
         "btn_text": "Copy Key",
         "btn_custom_emoji_id": None,
     },
@@ -91,7 +90,6 @@ DEFAULT_RECEIPT_TEMPLATES = {
             "✨ Status: {status}"
         ),
         "token_map": [],
-        "format_map": [],
         "btn_text": "Open Buyer DM",
         "btn_custom_emoji_id": None,
     },
@@ -101,14 +99,13 @@ DEFAULT_RECEIPT_TEMPLATES = {
             "🛒 Product: {plan} ×1\n"
             "📱 Category: {platform}\n"
             "💰 Amount: {amount}\n"
-            "💳 Method: {upi_id} · UTR: {utr}\n"
-            "👤 Buyer: {buyer_name} ({buyer_handle})\n"
-            "🔑 License: {license_key}\n"
+            "💳 Method: UPI QR · ••••{ref_tail}\n"
+            "👤 Buyer: HIDDEN\n"
+            "🔑 License: HIDDEN\n"
             "🕒 Time: {time}\n"
             "✨ Status: {status}"
         ),
         "token_map": [],
-        "format_map": [],
         "btn_text": "Purchase Key",
         "btn_custom_emoji_id": None,
     },
@@ -401,8 +398,6 @@ def get_receipt_templates(force_refresh=False):
                         base["template"] = raw["template"]
                     if isinstance(raw.get("token_map"), list):
                         base["token_map"] = raw["token_map"]
-                    if isinstance(raw.get("format_map"), list):
-                        base["format_map"] = raw["format_map"]
                     if isinstance(raw.get("btn_text"), str) and raw["btn_text"].strip():
                         base["btn_text"] = raw["btn_text"].strip()
                     ceid = raw.get("btn_custom_emoji_id")
@@ -415,7 +410,7 @@ def get_receipt_templates(force_refresh=False):
     _RECEIPT_TPL_CACHE["expires_at"] = now + 60.0
     return merged
 
-def update_receipt_template(target, template=None, token_map=None, format_map=None, btn_text=None, btn_custom_emoji_id=None, clear_btn_emoji=False):
+def update_receipt_template(target, template=None, token_map=None, btn_text=None, btn_custom_emoji_id=None, clear_btn_emoji=False):
     if target not in DEFAULT_RECEIPT_TEMPLATES:
         return False
     current = {k: v.copy() for k, v in get_receipt_templates(force_refresh=True).items()}
@@ -424,8 +419,6 @@ def update_receipt_template(target, template=None, token_map=None, format_map=No
         cfg["template"] = template
     if token_map is not None:
         cfg["token_map"] = token_map
-    if format_map is not None:
-        cfg["format_map"] = format_map
     if btn_text is not None and btn_text.strip():
         cfg["btn_text"] = btn_text.strip()
     if clear_btn_emoji:
@@ -891,167 +884,30 @@ def build_template_from_message_with_tokens(message):
     token_map = [(tk["token"], tk["emo_char"], tk["custom_emoji_id"]) for tk in tokens]
     return template_with_tokens, token_map
 
-def _utf16_offset_to_char_index(text, offset):
-    raw = text.encode("utf-16-le")
-    return len(raw[:max(0, offset) * 2].decode("utf-16-le", errors="ignore"))
-
-def build_receipt_template_from_message(message):
-    """Store message text, custom emoji placeholders and Telegram formatting spans."""
-    source = message.text or message.caption or ""
-    entities = list(message.entities or []) + list(message.caption_entities or [])
-    custom = extract_custom_emoji_tokens_from_message(message)
-    replacements = []
-    for item in custom:
-        replacements.append((item["offset"], item["offset"] + item["length"], item["token"]))
-    # Build custom-emoji-tokenized text first, tracking source UTF-16 boundaries.
-    chunks = []
-    cursor_units = 0
-    source_units = len(source.encode("utf-16-le")) // 2
-    for start, end, token in sorted(replacements):
-        if start < cursor_units or end > source_units:
-            continue
-        a = _utf16_offset_to_char_index(source, cursor_units)
-        b = _utf16_offset_to_char_index(source, start)
-        chunks.append(source[a:b])
-        chunks.append(token)
-        cursor_units = end
-    chunks.append(source[_utf16_offset_to_char_index(source, cursor_units):])
-    tokenized = "".join(chunks)
-    token_map = [(x["token"], x["emo_char"], x["custom_emoji_id"]) for x in custom]
-
-    # Formatting markers are placed at source boundaries; custom emoji entities are handled separately.
-    supported = {"bold", "italic", "underline", "strikethrough", "spoiler", "code", "pre", "blockquote", "expandable_blockquote", "text_link"}
-    starts, ends = {}, {}
-    format_map = []
-    idx = 0
-    for ent in entities:
-        typ = getattr(ent, "type", "")
-        if typ not in supported:
-            continue
-        start, end = int(ent.offset), int(ent.offset + ent.length)
-        if start < 0 or end > source_units or end <= start:
-            continue
-        # Avoid wrapping custom emoji placeholders; formatting around them remains valid.
-        sm = f"__FMT_S_{idx}__"
-        em = f"__FMT_E_{idx}__"
-        meta = {"start": sm, "end": em, "type": typ}
-        if typ == "text_link":
-            meta["url"] = getattr(ent, "url", None)
-        if typ == "pre":
-            meta["language"] = getattr(ent, "language", None)
-        format_map.append(meta)
-        starts.setdefault(start, []).append(sm)
-        ends.setdefault(end, []).append(em)
-        idx += 1
-
-    # Insert markers into the tokenized text by source positions, accounting for CE replacements.
-    events = []
-    for pos, markers in starts.items():
-        events.append((pos, 0, markers))
-    for pos, markers in ends.items():
-        events.append((pos, 1, markers))
-    if events:
-        # Rebuild from original source while replacing custom emoji spans and injecting markers.
-        all_positions = sorted(set(starts) | set(ends) | {x[0] for x in replacements} | {x[1] for x in replacements})
-        out, cur = [], 0
-        repl_by_start = {a: (b, tok) for a, b, tok in replacements}
-        for pos in all_positions:
-            if pos < cur:
-                continue
-            out.append(source[_utf16_offset_to_char_index(source, cur):_utf16_offset_to_char_index(source, pos)])
-            # Closing markers first, then opening markers at a shared boundary.
-            for marker in ends.get(pos, []):
-                out.append(marker)
-            for marker in starts.get(pos, []):
-                out.append(marker)
-            if pos in repl_by_start:
-                end, tok = repl_by_start[pos]
-                out.append(tok)
-                cur = end
-            else:
-                cur = pos
-        out.append(source[_utf16_offset_to_char_index(source, cur):])
-        tokenized = "".join(out)
-    return tokenized, token_map, format_map
-
-def _apply_format_markers(rendered, format_map, token_map=None):
-    marker_lookup = {}
-    for item in (format_map or []):
-        if not isinstance(item, dict):
-            continue
-        start_marker, end_marker = item.get("start"), item.get("end")
-        if start_marker and end_marker:
-            marker_lookup[start_marker] = ("format", item, "start")
-            marker_lookup[end_marker] = ("format", item, "end")
-
-    emoji_lookup = {}
-    for token_item in (token_map or []):
-        if isinstance(token_item, (list, tuple)) and len(token_item) >= 3:
-            emoji_lookup[str(token_item[0])] = (str(token_item[1]), str(token_item[2]))
-    for token, (emoji_char, emoji_id) in emoji_lookup.items():
-        marker_lookup[token] = ("emoji", emoji_char, emoji_id)
-
-    if not marker_lookup:
-        return rendered, []
-
-    pattern = re.compile("|".join(re.escape(x) for x in sorted(marker_lookup, key=len, reverse=True)))
-    pieces = []
-    current_char = 0
-    current_units = 0
-    spans = {}
-    entities = []
-    for match in pattern.finditer(rendered):
-        segment = rendered[current_char:match.start()]
-        pieces.append(segment)
-        current_units += len(segment.encode("utf-16-le")) // 2
-        marker_data = marker_lookup[match.group(0)]
-        if marker_data[0] == "emoji":
-            emoji_char, emoji_id = marker_data[1], marker_data[2]
-            emoji_units = len(emoji_char.encode("utf-16-le")) // 2
-            entities.append(types.MessageEntity(
-                type="custom_emoji", offset=current_units,
-                length=emoji_units, custom_emoji_id=emoji_id
-            ))
-            pieces.append(emoji_char)
-            current_units += emoji_units
-        else:
-            _, item, edge = marker_data
-            ident = item.get("start")
-            if edge == "start":
-                spans.setdefault(ident, {})["start"] = current_units
-            else:
-                spans.setdefault(ident, {})["end"] = current_units
-        current_char = match.end()
-    tail = rendered[current_char:]
-    pieces.append(tail)
-    clean = "".join(pieces)
-
-    for item in (format_map or []):
-        if not isinstance(item, dict):
-            continue
-        span = spans.get(item.get("start"), {})
-        if "start" not in span or "end" not in span or span["end"] <= span["start"]:
-            continue
-        kwargs = {}
-        if item.get("type") == "text_link" and item.get("url"):
-            kwargs["url"] = item["url"]
-        if item.get("type") == "pre" and item.get("language"):
-            kwargs["language"] = item["language"]
-        try:
-            entities.append(types.MessageEntity(
-                type=item["type"], offset=span["start"],
-                length=span["end"] - span["start"], **kwargs
-            ))
-        except Exception:
-            pass
-    return clean, entities
-
-def render_template_and_entities(template_str, token_map=None, context_vars=None, format_map=None):
+def render_template_and_entities(template_str, token_map=None, context_vars=None):
     rendered = template_str or ""
     if context_vars:
         for k, v in context_vars.items():
             rendered = rendered.replace(f"{{{k}}}", str(v))
-    return _apply_format_markers(rendered, format_map, token_map)
+
+    entities = []
+    for tok_item in (token_map or []):
+        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 3:
+            tok_str, emo_char, ceid = tok_item[0], tok_item[1], str(tok_item[2])
+            while tok_str in rendered:
+                idx_char = rendered.find(tok_str)
+                prefix_units = len(rendered[:idx_char].encode("utf-16-le")) // 2
+                emo_units = len(emo_char.encode("utf-16-le")) // 2
+                rendered = rendered[:idx_char] + emo_char + rendered[idx_char + len(tok_str):]
+                entities.append(
+                    types.MessageEntity(
+                        type="custom_emoji",
+                        offset=prefix_units,
+                        length=emo_units,
+                        custom_emoji_id=ceid,
+                    )
+                )
+    return rendered, entities
 
 def collect_all_feature_bindings(extra_bindings=None):
     bindings = []
@@ -1121,17 +977,18 @@ def _append_mono_entity(text, entities_list, target_value):
 def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, mono_key=None):
     all_bindings = collect_all_feature_bindings(emoji_bindings)
     if (all_bindings or extra_entities or mono_key) and text:
-        clean_text = text
+        clean_text = text.replace("*", "").replace("`", "")
         rebuilt_entities = []
         seen_spans = set()
         max_units = len(clean_text.encode("utf-16-le")) // 2
         for ent in (extra_entities or []):
-            span = (getattr(ent, "offset", -1), getattr(ent, "length", -1), getattr(ent, "type", None))
-            if span[0] >= 0 and span[1] > 0 and span[0] + span[1] <= max_units and span not in seen_spans:
-                seen_spans.add(span)
-                rebuilt_entities.append(ent)
+            if getattr(ent, "type", None) == "custom_emoji" and getattr(ent, "custom_emoji_id", None):
+                span = (ent.offset, ent.length)
+                if span not in seen_spans and ent.offset + ent.length <= max_units:
+                    seen_spans.add(span)
+                    rebuilt_entities.append(ent)
         for ent in _build_entities_from_bindings(clean_text, all_bindings):
-            span = (ent.offset, ent.length, getattr(ent, "type", None))
+            span = (ent.offset, ent.length)
             if span not in seen_spans:
                 seen_spans.add(span)
                 rebuilt_entities.append(ent)
@@ -1151,21 +1008,22 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_
     )
 
 def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None, mono_key=None):
-    clean_caption = (caption or "")[:1024]
+    clean_caption = (caption or "").replace("*", "").replace("`", "")[:1024]
     rebuilt_entities = []
     seen_spans = set()
     max_units = len(clean_caption.encode("utf-16-le")) // 2
 
     for ent in (extra_entities or []):
-        span = (getattr(ent, "offset", -1), getattr(ent, "length", -1), getattr(ent, "type", None))
-        if span[0] >= 0 and span[1] > 0 and span[0] + span[1] <= max_units and span not in seen_spans:
-            seen_spans.add(span)
-            rebuilt_entities.append(ent)
+        if getattr(ent, "type", None) == "custom_emoji" and getattr(ent, "custom_emoji_id", None):
+            span = (ent.offset, ent.length)
+            if span not in seen_spans and ent.offset + ent.length <= max_units:
+                seen_spans.add(span)
+                rebuilt_entities.append(ent)
 
     all_bindings = collect_all_feature_bindings(emoji_bindings)
     if all_bindings and clean_caption:
         for ent in _build_entities_from_bindings(clean_caption, all_bindings):
-            span = (ent.offset, ent.length, getattr(ent, "type", None))
+            span = (ent.offset, ent.length)
             if span not in seen_spans:
                 seen_spans.add(span)
                 rebuilt_entities.append(ent)
@@ -1429,21 +1287,6 @@ def get_next_id(sequence_name):
 # ============================================================
 # HELPER: FORMAT IDENTITY & CUSTOM RECEIPT CAPTIONS
 # ============================================================
-def mask_receipt_identifier(value):
-    """Expose only the first two and last two characters of a public identifier."""
-    raw = str(value or "")
-    if not raw or raw == "HIDDEN":
-        return "HIDDEN"
-    if len(raw) <= 4:
-        return raw[0] + ("•" * max(0, len(raw) - 2)) + (raw[-1] if len(raw) > 1 else "")
-    return raw[:2] + ("•" * min(8, len(raw) - 4)) + raw[-2:]
-
-def mask_license_key(value):
-    return mask_receipt_identifier(value)
-
-def mask_upi_id(value):
-    return mask_receipt_identifier(value)
-
 def format_buyer_display(name, username=None, user_id=None, hide_user=False):
     if hide_user:
         return "HIDDEN"
@@ -1486,17 +1329,17 @@ def render_receipt_target_caption(
 
     if target == "channel":
         ctx = {
-            "order_id": mask_receipt_identifier(order_id_str),
+            "order_id": "HIDDEN",
             "amount": amt_str,
             "platform": plat_upper,
             "plan": plan_str,
-            "upi_id": mask_upi_id(upi_id or UPI_ID),
-            "utr": mask_receipt_identifier(utr),
-            "ref_tail": mask_receipt_identifier(ref_tail),
-            "buyer_name": mask_receipt_identifier(buyer_name),
-            "buyer_handle": mask_receipt_identifier(handle),
-            "user_id": mask_receipt_identifier(user_id),
-            "license_key": mask_license_key(license_key),
+            "upi_id": "HIDDEN",
+            "utr": "HIDDEN",
+            "ref_tail": ref_tail,
+            "buyer_name": "HIDDEN",
+            "buyer_handle": "HIDDEN",
+            "user_id": "HIDDEN",
+            "license_key": "HIDDEN",
             "time": time_str,
             "status": status_text,
         }
@@ -1521,7 +1364,6 @@ def render_receipt_target_caption(
         t_cfg.get("template", ""),
         token_map=t_cfg.get("token_map") or [],
         context_vars=ctx,
-        format_map=t_cfg.get("format_map") or [],
     )
     bindings = [
         (item[1], str(item[2]))
@@ -1593,9 +1435,6 @@ def build_verified_receipt_card(
     queued_stock=False,
     hide_user=False,
     hide_key=False,
-    hide_reference=False,
-    public_mask=False,
-    upi_id="",
 ):
     if not HAS_PIL:
         return None
@@ -1656,14 +1495,8 @@ def build_verified_receipt_card(
     bbox = draw.textbbox((0, 0), amt_disp, font=f_amt)
     draw.text(((w - (bbox[2] - bbox[0])) // 2, 284), amt_disp, fill=(15, 102, 214, 255), font=f_amt)
 
-    ref_value = str(utr or order_id_str or "")
-    if hide_reference:
-        meta_txt = "Paid via UPI QR  •  Ref: HIDDEN"
-    elif public_mask:
-        meta_txt = f"UPI: {mask_upi_id(upi_id)}  •  UTR: {mask_receipt_identifier(utr)}"
-    else:
-        ref_tail = ref_value[-4:] if ref_value else "0000"
-        meta_txt = f"Paid via UPI QR  •  Ref: ••••{ref_tail}"
+    ref_tail = str(utr or order_id_str)[-4:] if (utr or order_id_str) else "0000"
+    meta_txt = f"Paid via UPI QR  •  Ref: ••••{ref_tail}"
     bbox = draw.textbbox((0, 0), meta_txt, font=f_sub)
     draw.text(((w - (bbox[2] - bbox[0])) // 2, 376), meta_txt, fill=(92, 108, 134, 255), font=f_sub)
 
@@ -1672,14 +1505,9 @@ def build_verified_receipt_card(
         draw.line([(x, dash_y), (x + 12, dash_y)], fill=(195, 208, 226, 255), width=2)
 
     now_ist = format_ist_timestamp()
-    if public_mask:
-        buyer_handle = f"@{str(buyer_username).lstrip('@')}" if buyer_username else "NO USERNAME"
-        buyer_full = f"{mask_receipt_identifier(buyer_name)} ({mask_receipt_identifier(buyer_handle)} · {mask_receipt_identifier(user_id)})"
-        order_disp = f"#{mask_receipt_identifier(order_id_str)}"
-    else:
-        buyer_full = format_buyer_display(buyer_name, buyer_username, user_id, hide_user=hide_user)
-        order_disp = "HIDDEN" if hide_user else f"#{order_id_str}"
+    buyer_full = format_buyer_display(buyer_name, buyer_username, user_id, hide_user=hide_user)
     plat_upper = f"{str(platform_str or 'android').upper()} / INSTANT VAULT"
+    order_disp = "HIDDEN" if hide_user else f"#{order_id_str}"
 
     rows = [
         (("ORDER ID", order_disp), ("PURCHASE DATE", now_ist)),
@@ -1710,8 +1538,7 @@ def build_verified_receipt_card(
         stamp_sub = "AUTO-DELIVERY ON REFILL"
         stamp_color = (180, 83, 9, 225)
     else:
-        is_masked = "•" in str(license_key or "")
-        key_lbl = "DIGITAL LICENSE KEY (HIDDEN)" if hide_key else ("DIGITAL LICENSE KEY (MASKED)" if is_masked else "DIGITAL LICENSE KEY (FULL)")
+        key_lbl = "DIGITAL LICENSE KEY (HIDDEN)" if hide_key else "DIGITAL LICENSE KEY (FULL)"
         key_disp = "HIDDEN" if hide_key else str(license_key)
         box_fill = (242, 247, 255, 255)
         box_outline = (92, 158, 242, 255)
@@ -1755,10 +1582,6 @@ def _publish_proof_to_channel(
     duration_str,
     utr="",
     queued_stock=False,
-    license_key="",
-    buyer_name="",
-    buyer_username="",
-    user_id=None,
 ):
     if not PROOF_CHANNEL:
         return
@@ -1770,10 +1593,10 @@ def _publish_proof_to_channel(
             amount=amount,
             platform_str=platform_str,
             plan_str=plan_str,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            user_id=user_id,
-            license_key=license_key,
+            buyer_name="",
+            buyer_username="",
+            user_id=None,
+            license_key="",
             utr=utr,
             status_text=status_text,
         )
@@ -1783,17 +1606,14 @@ def _publish_proof_to_channel(
             amount=amount,
             platform_str=platform_str,
             plan_str=plan_str,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            license_key=("WAIT FOR STOCK" if queued_stock else mask_license_key(license_key)),
+            buyer_name="",
+            buyer_username="",
+            license_key="",
             utr=utr,
-            user_id=user_id,
+            user_id=None,
             queued_stock=queued_stock,
-            hide_user=False,
-            hide_key=queued_stock,
-            hide_reference=False,
-            public_mask=True,
-            upi_id=UPI_ID,
+            hide_user=True,
+            hide_key=True,
         )
         channel_markup = get_channel_proof_inline_keyboard(platform_str, duration_str, amount)
         if channel_card:
@@ -2114,10 +1934,6 @@ def deliver_key_to_order(order_doc, license_key, admin_chat_id=None):
         duration_str=duration,
         utr=utr_val,
         queued_stock=False,
-        license_key=license_key,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        user_id=user_id,
     )
     if admin_chat_id:
         replace_ui_message(admin_chat_id, f"Auto-Sent Order `#{order_id}` → `{user_id}`", parse_mode="Markdown")
@@ -2455,7 +2271,17 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
                 text_msg_id=text_msg_id,
                 payment_info=paid_info,
             )
-            # auto_fulfill_order already sends the buyer, admin and channel receipts.
+            if ok and order_doc:
+                _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
+                _publish_proof_to_channel(
+                    gateway_order_id=gateway_order_id,
+                    amount=(paid_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or "",
+                    platform_str=order_doc.get("platform", "android"),
+                    plan_str=order_doc.get("plan_display", order_doc.get("duration", "")),
+                    duration_str=order_doc.get("duration", ""),
+                    utr=(paid_info or {}).get("utr") or "",
+                    queued_stock=False,
+                )
             return
 
 # ============================================================
@@ -3321,7 +3147,6 @@ def send_receipt_editor_panel(chat_id):
     lines = [
         "Receipt Card Editor (Buyer / Admin / Channel)\n",
         "Vars: {plan} {platform} {amount} {upi_id} {utr} {ref_tail} {license_key} {order_id} {buyer_name} {buyer_handle} {user_id} {time} {status}\n",
-        "Formatting: Telegram bold / italic / underline / strikethrough / monospace / spoiler / links + custom emojis are saved.\n",
     ]
     for key, title in [("buyer", "Buyer"), ("admin", "Admin"), ("channel", "Channel")]:
         c = tpls[key]
@@ -3488,8 +3313,8 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_rcpt_template":
         target = state["target"]
-        tmpl_str, t_map, f_map = build_receipt_template_from_message(message)
-        update_receipt_template(target, template=tmpl_str, token_map=t_map, format_map=f_map)
+        tmpl_str, t_map = build_template_from_message_with_tokens(message)
+        update_receipt_template(target, template=tmpl_str, token_map=t_map)
         send_receipt_editor_panel(message.chat.id)
         return
 
