@@ -112,7 +112,7 @@ DEFAULT_RECEIPT_TEMPLATES = {
 }
 
 DEFAULT_ANDROID_PLANS = [
-    {"id": "android_5h", "duration": "5 Hour", "amount": 30, "fkey": "dur_5h"},
+    {"id": "android_5h", "duration": "5 Hour", "amount": 25, "fkey": "dur_5h"},
     {"id": "android_1d", "duration": "1 Day", "amount": 100, "fkey": "dur_1d"},
     {"id": "android_2d", "duration": "2 Day", "amount": 180, "fkey": "dur_2d"},
     {"id": "android_7d", "duration": "7 Day", "amount": 399, "fkey": "dur_7d"},
@@ -1178,10 +1178,16 @@ def get_admin_proof_inline_keyboard(user_id, username=None):
 
 def _encode_plan_payload(platform_str, duration_str, amount=None):
     plat = "ios" if "ios" in str(platform_str or "").lower() else "android"
-    dur_slug = re.sub(r"[^a-z0-9]+", "_", (duration_str or "1d").strip().lower()).strip("_")
-    amt_part = re.sub(r"[^\d]", "", str(amount or ""))
-    raw = f"buy_{plat}_{dur_slug}_{amt_part}" if amt_part else f"buy_{plat}_{dur_slug}"
-    return raw[:64]
+    d_low = (duration_str or "1d").strip().lower()
+    dur_code_map = {
+        "5 hour": "5h", "5h": "5h",
+        "1 day": "1d", "1d": "1d",
+        "2 day": "2d", "2d": "2d",
+        "7 day": "7d", "7d": "7d",
+        "30 day": "30d", "30d": "30d",
+    }
+    dur_code = dur_code_map.get(d_low) or re.sub(r"[^a-z0-9]+", "", d_low) or "1d"
+    return f"buy_{plat}_{dur_code}"[:64]
 
 def _decode_plan_payload(payload_str):
     p = (payload_str or "").strip().lower()
@@ -1191,30 +1197,39 @@ def _decode_plan_payload(payload_str):
     if len(parts) < 3:
         return None
     plat = "ios" if parts[1] == "ios" else "android"
-    amount = int(parts[-1]) if parts[-1].isdigit() else None
-    dur_tokens = parts[2:-1] if amount is not None else parts[2:]
+    dur_raw = "_".join(parts[2:])
     dur_map = {
-        "5_hour": "5 Hour", "5h": "5 Hour",
-        "1_day": "1 Day", "1d": "1 Day",
-        "2_day": "2 Day", "2d": "2 Day",
-        "7_day": "7 Day", "7d": "7 Day",
-        "30_day": "30 Day", "30d": "30 Day",
+        "5h": "5 Hour", "5_hour": "5 Hour",
+        "1d": "1 Day", "1_day": "1 Day",
+        "2d": "2 Day", "2_day": "2 Day",
+        "7d": "7 Day", "7_day": "7 Day",
+        "30d": "30 Day", "30_day": "30 Day",
     }
-    dur_key = "_".join(dur_tokens)
-    duration = dur_map.get(dur_key)
+    duration = dur_map.get(dur_raw)
     if not duration:
         all_plans = get_all_plans()
         groups = ["win_ios", "aurix_ios"] if plat == "ios" else ["android"]
         for gk in groups:
             for item in all_plans.get(gk, []):
-                slug = re.sub(r"[^a-z0-9]+", "_", item["duration"].lower()).strip("_")
-                if slug == dur_key or (amount and item["amount"] == amount):
+                slug = re.sub(r"[^a-z0-9]+", "", item["duration"].lower())
+                if slug == dur_raw.replace("_", ""):
                     duration = item["duration"]
-                    amount = amount or item["amount"]
                     break
             if duration:
                 break
-    return {"platform": plat, "duration": duration, "amount": amount}
+    if not duration:
+        return None
+
+    pm = get_all_plans()
+    groups = ["win_ios", "aurix_ios"] if plat == "ios" else ["android"]
+    db_amount = None
+    for gk in groups:
+        match = next((x["amount"] for x in pm.get(gk, []) if x["duration"] == duration), None)
+        if match is not None:
+            db_amount = int(match)
+            break
+
+    return {"platform": plat, "duration": duration, "amount": db_amount}
 
 def get_channel_proof_inline_keyboard(platform_str="android", duration_str="", amount=None):
     cfg = get_receipt_templates()["channel"]
@@ -2691,21 +2706,15 @@ def send_welcome(message):
             )
             return
         decoded = _decode_plan_payload(arg)
-        if decoded and decoded.get("duration"):
-            plat = decoded["platform"]
-            dur = decoded["duration"]
-            amt = decoded.get("amount")
-            if not amt:
-                pm = get_all_plans()
-                groups = ["win_ios", "aurix_ios"] if plat == "ios" else ["android"]
-                for gk in groups:
-                    match = next((x["amount"] for x in pm.get(gk, []) if x["duration"] == dur), None)
-                    if match:
-                        amt = match
-                        break
-            if amt:
-                start_plan_checkout(message.chat.id, message.from_user, plat, dur, int(amt))
-                return
+        if decoded and decoded.get("duration") and decoded.get("amount"):
+            start_plan_checkout(
+                message.chat.id,
+                message.from_user,
+                decoded["platform"],
+                decoded["duration"],
+                int(decoded["amount"]),
+            )
+            return
 
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
     replace_ui_message(message.chat.id, feat_text("welcome_msg", user_name=user_name), reply_markup=get_main_menu_keyboard(user_id))
