@@ -27,7 +27,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_bf363d2dcbdc43ca63e8fcefdc5e886a133d09f3").strip()
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_fdf8444654f7647b1a1b24202c978267d3ce655c").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
