@@ -806,6 +806,25 @@ def build_template_from_message_with_tokens(message):
 
     return template_with_tokens, token_map, style_spans
 
+def get_name_premium_emoji_binding():
+    for fk in ["welcome_msg", "purchase_header"]:
+        cfg = feat_cfg(fk)
+        emo = (cfg.get("emoji") or "").strip()
+        ceid = cfg.get("custom_emoji_id")
+        if emo and ceid:
+            return emo, str(ceid).strip()
+        for tk in (cfg.get("token_map") or []):
+            if isinstance(tk, (list, tuple)) and len(tk) >= 3 and tk[1] and tk[2]:
+                return str(tk[1]).strip(), str(tk[2]).strip()
+    return None, None
+
+def prepend_name_premium_emoji(name_str):
+    clean_name = str(name_str or "User").strip()
+    emo, ceid = get_name_premium_emoji_binding()
+    if emo and ceid and not clean_name.startswith(emo):
+        return f"{emo} {clean_name}".strip()
+    return clean_name
+
 def render_template_and_entities(template_str, token_map=None, context_vars=None, style_spans=None):
     rendered = template_str or ""
     spans = [dict(s) for s in (style_spans or []) if isinstance(s, dict)]
@@ -813,7 +832,7 @@ def render_template_and_entities(template_str, token_map=None, context_vars=None
     if context_vars:
         for k, v in context_vars.items():
             ph = f"{{{k}}}"
-            val = str(v)
+            val = prepend_name_premium_emoji(v) if k in ("name", "user", "buyer_name") else str(v)
             while ph in rendered:
                 idx = rendered.find(ph)
                 diff = len(val) - len(ph)
@@ -1127,7 +1146,8 @@ def feat_label(key, user_name=None):
 def format_feature_template(key, **kwargs):
     tpl = feat_label(key)
     for k, v in kwargs.items():
-        tpl = tpl.replace(f"{{{k}}}", str(v))
+        val = prepend_name_premium_emoji(v) if k in ("name", "user", "buyer_name") else str(v)
+        tpl = tpl.replace(f"{{{k}}}", val)
     return tpl.strip()
 
 def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra_feat_keys=None):
@@ -1188,31 +1208,34 @@ def ios_loader_feat(loader_key):
     return cfg
 
 def is_order_cancel_text(text):
-    cleaned = (text or "").strip().lower()
+    cleaned = " ".join((text or "").strip().lower().split())
     if not cleaned:
         return False
     if cleaned in {"order cancel", "cancel order"}:
         return True
-    lbl = feat_plain_button_text("order_cancel").lower()
-    raw_lbl = feat_label("order_cancel").lower()
+    lbl = " ".join(feat_plain_button_text("order_cancel").lower().split())
+    raw_lbl = " ".join(feat_label("order_cancel").lower().split())
     return cleaned in {x for x in (lbl, raw_lbl) if x}
 
 def find_feature_key_by_button_text(text):
-    cleaned = (text or "").strip()
+    cleaned = " ".join((text or "").strip().split())
     if not cleaned:
         return None
     if is_order_cancel_text(cleaned):
         return "order_cancel"
+    low = cleaned.lower()
     features = get_features()
     for k in features.keys():
         if k.startswith("toast_") or k in ["welcome_msg", "purchase_header", "how_to_buy"]:
             continue
-        btn_txt = feat_plain_button_text(k)
-        raw_lbl = feat_label(k)
-        if cleaned.lower() in [btn_txt.lower(), raw_lbl.lower()]:
+        btn_txt = " ".join(feat_plain_button_text(k).lower().split())
+        raw_lbl = " ".join(feat_label(k).lower().split())
+        if low in {x for x in (btn_txt, raw_lbl) if x}:
             return k
-    if cleaned.lower() == "how to buy":
+    if low == "how to buy":
         return "how_to_buy"
+    if low == "back":
+        return "back"
     return None
 
 # ============================================================
@@ -1449,7 +1472,7 @@ def get_next_id(sequence_name):
 # HELPER: FORMAT IDENTITY & CUSTOM RECEIPT CAPTIONS
 # ============================================================
 def format_buyer_display(name, username=None, user_id=None, hide_user=False):
-    clean_name = (name or "User").strip()
+    clean_name = prepend_name_premium_emoji((name or "User").strip())
     raw_handle = f"@{str(username).lstrip('@')}" if username else "NO_USER"
     if hide_user:
         m_name = mask_keep_edges(clean_name)
@@ -1517,7 +1540,7 @@ def render_receipt_target_caption(
             "upi_id": upi_id or UPI_ID,
             "utr": str(utr or "AUTO"),
             "ref_tail": ref_src[-4:],
-            "buyer_name": str(buyer_name or "User"),
+            "buyer_name": prepend_name_premium_emoji(buyer_name or "User"),
             "buyer_handle": f"@{str(buyer_username).lstrip('@')}" if buyer_username else "NO USERNAME",
             "user_id": str(user_id or ""),
             "license_key": str(license_key or ""),
@@ -2009,7 +2032,7 @@ def forward_message_to_admin(message):
         if user_id not in user_last_notif or (current_time - user_last_notif[user_id]) > 86400:
             user_last_notif[user_id] = current_time
             username = f"@{user.username}" if user.username else "NO USERNAME"
-            first_name = get_raw_user_name(user)
+            first_name = prepend_name_premium_emoji(get_raw_user_name(user))
             info_text = (
                 f"{feat_text('support')}\n"
                 f"├ Name: {first_name}\n"
@@ -3589,6 +3612,25 @@ def handle_admin_state_input(message):
     action_type = state["type"]
     text = (message.text or "").strip()
 
+    if action_type == "waiting_broadcast_message":
+        if find_feature_key_by_button_text(text) == "back":
+            handle_platform_back(message)
+            return
+        user_states[ADMIN_ID] = {"type": "home"}
+        users = list(users_collection.find({}, {"user_id": 1}))
+        sent_count, fail_count = 0, 0
+        for u in users:
+            uid = u["user_id"]
+            if uid == ADMIN_ID or is_blocked(uid):
+                continue
+            try:
+                bot.copy_message(chat_id=uid, from_chat_id=message.chat.id, message_id=message.id)
+                sent_count += 1
+            except Exception:
+                fail_count += 1
+        replace_ui_message(message.chat.id, f"Sent: {sent_count} | Failed: {fail_count}", reply_markup=get_main_menu_keyboard(ADMIN_ID), force_bold_all=True)
+        return
+
     if find_feature_key_by_button_text(text) == "back":
         handle_platform_back(message)
         return
@@ -3744,22 +3786,6 @@ def handle_admin_state_input(message):
         elif add_act == "add_bulk":
             user_states[ADMIN_ID] = {**state, "type": "waiting_bulk_keys"}
             replace_ui_message(message.chat.id, feat_text("add_bulk"), reply_markup=get_back_reply_keyboard(), force_bold_all=True)
-        return
-
-    if action_type == "waiting_broadcast_message":
-        user_states[ADMIN_ID] = {"type": "home"}
-        users = list(users_collection.find({}, {"user_id": 1}))
-        sent_count, fail_count = 0, 0
-        for u in users:
-            uid = u["user_id"]
-            if uid == ADMIN_ID or is_blocked(uid):
-                continue
-            try:
-                bot.copy_message(chat_id=uid, from_chat_id=message.chat.id, message_id=message.id)
-                sent_count += 1
-            except Exception:
-                fail_count += 1
-        replace_ui_message(message.chat.id, f"Sent: {sent_count} | Failed: {fail_count}", reply_markup=get_main_menu_keyboard(ADMIN_ID), force_bold_all=True)
         return
 
     if action_type == "waiting_custom_qr_amount":
