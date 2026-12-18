@@ -186,7 +186,6 @@ DEFAULT_FEATURES = {
 
 FEATURE_EDITOR_HIDE_KEYS = {
     "main_menu",
-    "purchase_header",
     "plan_btn_android",
     "plan_btn_ios",
     "ios_loader_btn",
@@ -200,6 +199,7 @@ FEATURE_EDITOR_HIDE_KEYS = {
 
 FEATURE_CATEGORIES = {
     "welcome_msg": "Menu",
+    "purchase_header": "Menu",
     "purchase": "Menu",
     "my_keys": "Menu",
     "how_to_buy": "Menu",
@@ -238,29 +238,30 @@ FEATURE_CATEGORIES = {
 }
 
 FEATURE_EDITOR_GRID_KEYS = [
-    "welcome_msg", "purchase",
-    "my_keys", "how_to_buy",
-    "setup", "live_stock",
-    "support", "contact_owner",
-    "android", "ios",
-    "win_ios", "aurix_ios",
-    "dur_5h", "dur_1d",
-    "dur_2d", "dur_7d",
-    "dur_30d", "gen_key",
-    "super_admin", "broadcast",
-    "qr", "manager",
-    "feature_editor", "plan_editor",
-    "upload_link", "add_key",
-    "delete_key", "stock_mgr",
-    "custom_qr", "edit_qr_text",
-    "reset_qr",
+    "welcome_msg", "purchase_header",
+    "purchase", "my_keys",
+    "how_to_buy", "setup",
+    "live_stock", "support",
+    "contact_owner", "android",
+    "ios", "win_ios",
+    "aurix_ios", "dur_5h",
+    "dur_1d", "dur_2d",
+    "dur_7d", "dur_30d",
+    "gen_key", "super_admin",
+    "broadcast", "qr",
+    "manager", "feature_editor",
+    "plan_editor", "upload_link",
+    "add_key", "delete_key",
+    "stock_mgr", "custom_qr",
+    "edit_qr_text", "reset_qr",
     "add_single", "add_bulk",
     "del_single", "del_all",
     "del_platform",
 ]
 
 RELATED_FEATURE_GROUPS = {
-    "purchase": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "purchase": ["purchase_header", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
+    "purchase_header": ["purchase", "android", "ios", "win_ios", "aurix_ios"],
     "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
@@ -452,7 +453,7 @@ def get_features(force_refresh=False):
         doc = settings_collection.find_one({"_id": "custom_features"})
         if doc and isinstance(doc.get("features"), dict):
             for k, v in doc["features"].items():
-                if not isinstance(v, dict):
+                if k not in DEFAULT_FEATURES or not isinstance(v, dict):
                     continue
                 base = features.get(k, {"label": k.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": []}).copy()
                 if isinstance(v.get("label"), str) and v["label"].strip():
@@ -1792,7 +1793,7 @@ def handle_platform_back(message):
 
         if st_type in ["waiting_feat_edit_choice", "waiting_feat_new_name", "waiting_feat_new_emoji", "waiting_feat_custom_emoji_id"]:
             user_states[ADMIN_ID] = {"type": "feature_editor", "nav_stack": ["home", "super_admin", "feature_editor"]}
-            sa_feature_editor_handler(message)
+            send_feature_editor_list(message.chat.id)
             return
 
         if st_type in ["waiting_plan_new_price", "waiting_plan_new_duration"]:
@@ -2251,16 +2252,17 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
     for i in range(0, len(related_keys), 2):
         pair = related_keys[i:i + 2]
         row_btns = [
-            build_inline_button(feat_plain_button_text(rk), callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk)
+            build_inline_button(feat_plain_button_text(rk) or rk, callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk)
             for rk in pair
         ]
         markup.row(*row_btns)
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="editfeat_back_list", feat_key="back"))
+    markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
 
-    rendered_curr, curr_ents = _render_feature_raw(fkey)
+    rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
     cid_val = feat_custom_id(fkey)
     cid_txt = f"`{cid_val}`" if cid_val else "`None`"
     cat_name = get_feature_category(fkey)
+    bindings = [(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if getattr(e, "custom_emoji_id", None)]
     replace_ui_message(
         chat_id,
         f"{feat_text('feature_editor')} [{cat_name}]\n"
@@ -2268,15 +2270,14 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
         f"├ Text: {rendered_curr}\n"
         f"├ Emoji ID: {cid_txt}\n"
         f"└ Tip: Tap Edit Text & Emojis or send emoji/ID",
-        emoji_bindings=[(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if e.custom_emoji_id],
+        emoji_bindings=bindings,
         parse_mode="Markdown",
         reply_markup=markup,
     )
 
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
-def sa_feature_editor_handler(message):
+def send_feature_editor_list(chat_id):
     user_states[ADMIN_ID] = {"type": "feature_editor", "nav_stack": ["home", "super_admin", "feature_editor"]}
-    feats = get_features()
+    feats = get_features(force_refresh=True)
     ordered_keys = get_visible_feature_keys()
 
     markup = types.InlineKeyboardMarkup(row_width=2)
@@ -2285,7 +2286,8 @@ def sa_feature_editor_handler(message):
         row_btns = []
         for k in pair:
             cat_tag = get_feature_category(k)[0]
-            btn_lbl = f"[{cat_tag}] {feat_plain_button_text(k) or k}"
+            base_lbl = feat_plain_button_text(k) or k
+            btn_lbl = f"[{cat_tag}] {base_lbl}"
             if len(btn_lbl) > 36:
                 btn_lbl = btn_lbl[:33] + "..."
             row_btns.append(build_inline_button(btn_lbl, callback_data=f"editfeat_{k}", feat_key=k))
@@ -2297,17 +2299,21 @@ def sa_feature_editor_handler(message):
         f"{feat_text('feature_editor')}\n"
         "Legend: [M] Menu | [S] Store | [P] Plan | [A] Admin\n"
     ]
-    for k in ["how_to_buy", "purchase", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"]:
+    for k in ["purchase_header", "how_to_buy", "purchase", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"]:
         if k in feats:
             cid = feat_custom_id(k) or "None"
             summary_lines.append(f"• `{k}`: {feat_label(k)} | ID: `{cid}`")
 
     replace_ui_message(
-        message.chat.id,
+        chat_id,
         "\n".join(summary_lines),
         parse_mode="Markdown",
         reply_markup=markup,
     )
+
+@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
+def sa_feature_editor_handler(message):
+    send_feature_editor_list(message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("editfeat_"))
 def handle_edit_feature_callback(call):
@@ -2318,14 +2324,14 @@ def handle_edit_feature_callback(call):
     payload = call.data.replace("editfeat_", "", 1)
     if payload == "back_list":
         toast_ok(call, "toast_editor_list")
-        sa_feature_editor_handler(call.message)
+        send_feature_editor_list(call.message.chat.id)
         return
 
     if payload == "reset_all":
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("Yes, Reset All", callback_data="editfeat_confirm_reset"),
-            build_inline_button(feat_plain_button_text("back"), callback_data="editfeat_back_list", feat_key="back"),
+            build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"),
         )
         replace_ui_message(
             call.message.chat.id,
