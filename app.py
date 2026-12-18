@@ -31,7 +31,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_71b7295a7cd83824b519ae56af80c870fe67f162").strip()
+FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_fdf8444654f7647b1a1b24202c978267d3ce655c").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -221,7 +221,7 @@ DEFAULT_FEATURES = {
     "dur_30d": {"label": "30 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
     "qr": {"label": "Qr Manager", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "manager": {"label": "R2F Maneger", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "manager": {"label": "Loader Mgr", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "feature_editor": {"label": "Feature Edit", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "plan_editor": {"label": "Price Edit", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "upload_link": {"label": "Upload Link", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -265,7 +265,7 @@ DEFAULT_FEATURES = {
     "toast_send_time": {"label": "Send Time", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_editor_list": {"label": "Editor List", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_all_reset": {"label": "All Reset", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_text": {"label": "Send Text", "emoji": "", "token_map": []},
+    "toast_send_text": {"label": "Send Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_send_emoji": {"label": "Send Emoji", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_emoji_cleared": {"label": "Emoji Cleared", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_edit_opened": {"label": "Edit Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -1794,27 +1794,25 @@ def _publish_proof_to_channel(
         print(f"PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {e}")
 
 # ============================================================
-# HELPER: BUILD STYLED QR CARD IMAGE (API QR ONLY)
+# HELPER: BUILD STYLED QR CARD IMAGE
 # ============================================================
-def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
+def _fetch_qr_pil_image(upi_url, qr_url=None):
     if not HAS_PIL:
         return None
     if qr_url:
         try:
-            r = http_session.get(qr_url, timeout=8)
+            r = http_session.get(qr_url, timeout=5)
             if r.status_code == 200 and r.content:
                 return Image.open(io.BytesIO(r.content)).convert("RGB")
-        except Exception as e:
-            print(f"API QR FETCH ERROR: {e}")
-    if upi_url and HAS_QRCODE:
+        except Exception:
+            pass
+    if HAS_QRCODE:
         return qrcode.make(upi_url).convert("RGB")
     return None
 
 def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
-    qr_pil = _fetch_api_qr_pil_image(qr_url=qr_url, upi_url=upi_url)
+    qr_pil = _fetch_qr_pil_image(upi_url, qr_url=qr_url)
     if not HAS_PIL or qr_pil is None:
-        if qr_url:
-            return qr_url
         return build_qr_payload(upi_url, "qr")
 
     card_w, card_h = 640, 820
@@ -1844,7 +1842,7 @@ def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref=
 
     if order_ref:
         draw.text((48, 650), f"ORDER: {order_ref}", fill=(175, 188, 215), font=font_md)
-    draw.text((48, 686), "API GATEWAY QR  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
+    draw.text((48, 686), "UPI INSTANT PAY  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
     draw.text((48, 722), "VALID FOR 10 MINUTES", fill=(255, 130, 130), font=font_md)
 
     bio = io.BytesIO()
@@ -2583,19 +2581,6 @@ def get_key_method_reply_keyboard():
 def get_support_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=0)
-    return markup
-
-def get_support_inline_keyboard():
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    owner_lbl = feat_plain_button_text("contact_owner") or "Owner Chat"
-    markup.add(
-        build_inline_button(
-            f"{owner_lbl} (@{OWNER_USERNAME})",
-            url=f"https://t.me/{OWNER_USERNAME}",
-            feat_key="contact_owner",
-        )
-    )
-    markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="ui_back_home", feat_key="back"))
     return markup
 
 def get_back_reply_keyboard():
@@ -3803,20 +3788,9 @@ def handle_admin_state_input(message):
         if amount <= 0:
             replace_ui_message(message.chat.id, "Invalid amount", parse_mode="Markdown")
             return
-        try:
-            fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(message.from_user))
-        except Exception as e:
-            replace_ui_message(message.chat.id, f"API QR Error: `{e}`", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
-            user_states[ADMIN_ID] = {"type": "qr_manager"}
-            return
-
-        gw_order_id = fg_order["gateway_order_id"]
-        payable_amount = fg_order["payable_amount"]
-        qr_url = fg_order.get("qr_url")
-        upi_url = fg_order.get("upi_intent") or f"upi://pay?pa={fg_order.get('upi_id') or UPI_ID}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gw_order_id}"
-        qr_card = build_styled_qr_card(upi_url, "CUSTOM API", f"₹{payable_amount}", payable_amount, order_ref=gw_order_id, qr_url=qr_url)
-        caption_txt, qr_bind, qr_ents = build_qr_caption(payable_amount, "CUSTOM API", f"₹{payable_amount}", order_ref=gw_order_id, upi_vpa=fg_order.get("upi_id") or UPI_ID)
-        send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=caption_txt, emoji_bindings=qr_bind, extra_entities=qr_ents, reply_markup=get_qr_manager_reply_keyboard())
+        upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount:.2f}&cu=INR"
+        qr_card = build_styled_qr_card(upi_url, "CUSTOM", f"₹{amount}", amount, order_ref=f"CUSTOM-{int(time.time())}")
+        send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=f"Custom QR ₹{amount}", reply_markup=get_qr_manager_reply_keyboard())
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         return
 
@@ -3895,7 +3869,7 @@ def handle_admin_stock_inline(call):
 # MAIN REPLY MENU HANDLER
 # ============================================================
 @bot.message_handler(
-    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support", "contact_owner"]
+    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
 )
 def handle_main_reply_menu(message):
     user_id = message.from_user.id
@@ -3921,28 +3895,9 @@ def handle_main_reply_menu(message):
         replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
     elif action == "live_stock":
         send_live_stock_and_prices(message.chat.id)
-    elif action == "contact_owner":
-        user_states[user_id] = {"type": "support"}
-        replace_ui_message(
-            message.chat.id,
-            f"{feat_text('contact_owner')}\nhttps://t.me/{OWNER_USERNAME}",
-            reply_markup=get_support_inline_keyboard(),
-            parse_mode="Markdown",
-        )
     elif action == "support":
         user_states[user_id] = {"type": "support"}
-        replace_ui_message(
-            message.chat.id,
-            f"{feat_text('support')}\n@{OWNER_USERNAME}\nhttps://t.me/{OWNER_USERNAME}",
-            reply_markup=get_support_inline_keyboard(),
-            parse_mode="Markdown",
-        )
-        send_formatted_with_custom_emojis(
-            message.chat.id,
-            feat_text("support"),
-            reply_markup=get_support_reply_keyboard(),
-            parse_mode="Markdown",
-        )
+        replace_ui_message(message.chat.id, f"{feat_text('support')}\n@{OWNER_USERNAME}", reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
 
 # ============================================================
 # IOS PLANS CALLBACK
