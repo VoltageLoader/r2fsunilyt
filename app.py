@@ -626,24 +626,23 @@ def get_features(force_refresh=False):
             for k, v in doc["features"].items():
                 if k not in DEFAULT_FEATURES or not isinstance(v, dict):
                     continue
-                base = features.get(k, {"label": k.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []}).copy()
+                base = features[k].copy()
                 if isinstance(v.get("label"), str) and v["label"].strip():
                     base["label"] = v["label"]
                 if isinstance(v.get("emoji"), str):
                     base["emoji"] = v["emoji"]
                 ceid = v.get("custom_emoji_id")
-                if isinstance(ceid, str) and ceid.strip():
-                    base["custom_emoji_id"] = ceid.strip()
+                base["custom_emoji_id"] = str(ceid).strip() if ceid else None
                 if isinstance(v.get("token_map"), list):
                     base["token_map"] = v["token_map"]
                 if isinstance(v.get("quote_spans"), list):
                     base["quote_spans"] = v["quote_spans"]
                 features[k] = base
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"GET_FEATURES ERROR: {e}")
 
     _FEATURES_CACHE["data"] = features
-    _FEATURES_CACHE["expires_at"] = now + 60.0
+    _FEATURES_CACHE["expires_at"] = now + 15.0
     return features
 
 def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, clear_custom_emoji=False, token_map=None, quote_spans=None):
@@ -668,7 +667,7 @@ def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, cle
 
     features[key] = base
     _FEATURES_CACHE["data"] = features
-    _FEATURES_CACHE["expires_at"] = time.time() + 60.0
+    _FEATURES_CACHE["expires_at"] = time.time() + 15.0
 
     settings_collection.update_one(
         {"_id": "custom_features"},
@@ -682,7 +681,7 @@ def reset_single_feature(key):
     features = {k: v.copy() for k, v in get_features(force_refresh=True).items()}
     features[key] = DEFAULT_FEATURES[key].copy()
     _FEATURES_CACHE["data"] = features
-    _FEATURES_CACHE["expires_at"] = time.time() + 60.0
+    _FEATURES_CACHE["expires_at"] = time.time() + 15.0
     settings_collection.update_one(
         {"_id": "custom_features"},
         {"$set": {"features": features}},
@@ -695,7 +694,7 @@ def reset_all_features(force=False):
         return False
     reset_map = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
     _FEATURES_CACHE["data"] = reset_map
-    _FEATURES_CACHE["expires_at"] = time.time() + 60.0
+    _FEATURES_CACHE["expires_at"] = time.time() + 15.0
     settings_collection.update_one(
         {"_id": "custom_features"},
         {"$set": {"features": reset_map}},
@@ -2477,8 +2476,6 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text
 # ============================================================
 def build_reply_keyboard_button(feat_key, pad_to=0):
     display_text = feat_plain_button_text(feat_key)
-    if pad_to and len(display_text) < pad_to:
-        display_text = display_text.ljust(pad_to)
     custom_id = feat_custom_id(feat_key)
     if custom_id:
         try:
@@ -2492,13 +2489,10 @@ def build_reply_keyboard_button(feat_key, pad_to=0):
             return btn
     return types.KeyboardButton(text=display_text)
 
-def add_line_by_line_rows(markup, keys_list, pad_width=14):
+def add_line_by_line_rows(markup, keys_list, pad_width=0):
     for i in range(0, len(keys_list), 2):
         pair = keys_list[i:i + 2]
-        if len(pair) == 2:
-            buttons = [build_reply_keyboard_button(k, pad_to=pad_width) for k in pair]
-        else:
-            buttons = [build_reply_keyboard_button(pair[0], pad_to=0)]
+        buttons = [build_reply_keyboard_button(k, pad_to=0) for k in pair]
         markup.row(*buttons)
 
 def get_main_menu_keyboard(user_id=None):
@@ -2506,7 +2500,7 @@ def get_main_menu_keyboard(user_id=None):
     main_keys = ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
     if user_id == ADMIN_ID:
         main_keys.extend(["super_admin", "broadcast", "gen_key"])
-    add_line_by_line_rows(markup, main_keys, pad_width=15)
+    add_line_by_line_rows(markup, main_keys, pad_width=0)
     return markup
 
 def get_purchase_platform_keyboard():
@@ -2531,43 +2525,43 @@ def get_setup_platform_keyboard():
 
 def get_super_admin_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"], pad_width=14)
+    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"], pad_width=0)
     return markup
 
 def get_unified_loader_manager_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"], pad_width=14)
+    add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"], pad_width=0)
     return markup
 
 def get_manager_platform_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["android", "ios", "back"], pad_width=12)
+    add_line_by_line_rows(markup, ["android", "ios", "back"], pad_width=0)
     return markup
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=14)
+    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=0)
     return markup
 
 def get_delete_options_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["del_single", "del_all", "del_platform", "back"], pad_width=12)
+    add_line_by_line_rows(markup, ["del_single", "del_all", "del_platform", "back"], pad_width=0)
     return markup
 
 def get_durations_reply_keyboard(durations):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     d_keys = [DURATION_FEATURE_KEYS[d] for d in durations if d in DURATION_FEATURE_KEYS]
-    add_line_by_line_rows(markup, d_keys + ["back"], pad_width=10)
+    add_line_by_line_rows(markup, d_keys + ["back"], pad_width=0)
     return markup
 
 def get_key_method_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"], pad_width=12)
+    add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"], pad_width=0)
     return markup
 
 def get_support_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=12)
+    add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=0)
     return markup
 
 def get_back_reply_keyboard():
@@ -3584,16 +3578,18 @@ def handle_admin_state_input(message):
     if action_type == "waiting_feat_new_name":
         fkey = state["feat_key"]
         tmpl_str, t_map, q_spans = build_template_from_message_with_tokens(message)
+        first_emo = t_map[0][1] if t_map else ""
+        first_ceid = t_map[0][2] if t_map else None
         update_feature_config(
             fkey,
             label=tmpl_str,
-            emoji=t_map[0][1] if t_map else "",
-            custom_emoji_id=t_map[0][2] if t_map else None,
+            emoji=first_emo,
+            custom_emoji_id=first_ceid,
             token_map=t_map,
             quote_spans=q_spans,
         )
-        user_states[ADMIN_ID] = {"type": "feature_editor"}
-        replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
+        get_features(force_refresh=True)
+        send_feature_edit_panel(message.chat.id, fkey)
         return
 
     if action_type in ["waiting_feat_custom_emoji_id", "waiting_feat_new_emoji"]:
