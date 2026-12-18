@@ -20,6 +20,12 @@ try:
 except Exception:
     HAS_QRCODE = False
 
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    HAS_PIL = True
+except Exception:
+    HAS_PIL = False
+
 # ============================================================
 # CONFIGURATION
 # ============================================================
@@ -42,17 +48,17 @@ OWNER_USERNAME = "R2FSUNILYT"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 
 DEFAULT_QR_TEXT_TEMPLATE = (
-    "PAYMENT DETAILS\n\n"
-    "AMOUNT: ₹{amount}\n"
-    "PLATFORM: {platform}\n"
-    "PLAN: {plan}\n"
-    'UPI ID: "{upi_id}"\n\n'
-    "AUTO VERIFICATION ACTIVE\n"
-    "QR VALID FOR 5 MINUTES"
+    "{platform} · {plan} ×1\n"
+    "Method: UPI Instant Pay\n"
+    "Exact Payable: ₹{amount}\n"
+    "Order ID:\n"
+    "{order_id} Expires in 5 minutes\n"
+    "Scan this QR with PhonePe, GPay, Paytm, or BHIM.\n\n"
+    "Keys + Setup Channel are delivered automatically once payment confirms!"
 )
 
 DEFAULT_ANDROID_PLANS = [
-    {"id": "android_5h", "duration": "5 Hour", "amount": 35, "fkey": "dur_5h"},
+    {"id": "android_5h", "duration": "5 Hour", "amount": 30, "fkey": "dur_5h"},
     {"id": "android_1d", "duration": "1 Day", "amount": 100, "fkey": "dur_1d"},
     {"id": "android_2d", "duration": "2 Day", "amount": 180, "fkey": "dur_2d"},
     {"id": "android_7d", "duration": "7 Day", "amount": 399, "fkey": "dur_7d"},
@@ -87,7 +93,7 @@ def get_raw_user_name(user_obj):
     return raw if raw else "User"
 
 # ============================================================
-# ALL EDITABLE FEATURES, MESSAGES & TOASTS (ZERO DEFAULT EMOJIS)
+# ALL EDITABLE FEATURES, MESSAGES & TOASTS (SAFE EMOJI SYSTEM)
 # ============================================================
 DEFAULT_FEATURES = {
     "welcome_msg": {"label": "Welcome {name}", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -148,8 +154,8 @@ DEFAULT_FEATURES = {
     "toast_store_opened": {"label": "Store Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_setup_ready": {"label": "Setup Ready", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_plans_loaded": {"label": "Plans Loaded", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_qr_ready": {"label": "QR Ready", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_qr_expired": {"label": "Expired QR", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "toast_qr_ready": {"label": "QR Ready", "emoji": "", "token_map": []},
+    "toast_qr_expired": {"label": "Expired QR", "emoji": "", "token_map": []},
     "toast_out_stock": {"label": "Out Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_gateway_error": {"label": "Gateway Error", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_key_copied": {"label": "Key Copied", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -880,9 +886,6 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
         reply_markup=reply_markup,
     )
 
-# ============================================================
-# FAST NON-DELETING UI HELPER (NO LAG, NO MENU LOSS)
-# ============================================================
 def replace_ui_message(chat_id, text, emoji_bindings=None, reply_markup=None, parse_mode=None, anchor_msg_id=None):
     return send_formatted_with_custom_emojis(
         chat_id,
@@ -929,8 +932,9 @@ def reset_qr_customization():
 
 def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_ID):
     qcfg = get_qr_config()
+    amt_str = f"{float(amount):.2f}" if str(amount).replace(".", "", 1).isdigit() else str(amount)
     ctx = {
-        "amount": amount,
+        "amount": amt_str,
         "platform": platform,
         "plan": plan_display,
         "upi_id": upi_vpa or UPI_ID,
@@ -943,8 +947,6 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         token_map=qcfg.get("token_map") or [],
         context_vars=ctx,
     )
-    if order_ref and "ORDER ID:" not in rendered.upper():
-        rendered = f"{rendered}\nORDER ID: `{order_ref}`"
     bindings = []
     for item in (qcfg.get("token_map") or []):
         if isinstance(item, (list, tuple)) and len(item) >= 3:
@@ -1005,8 +1007,67 @@ def parse_duration_seconds(duration_str):
     return 86400
 
 # ============================================================
-# HELPER: BUILD QR PHOTO / FALLBACK URL
+# HELPER: BUILD STYLED QR CARD IMAGE (PLATFORM + PRICE + BG)
 # ============================================================
+def _fetch_qr_pil_image(upi_url, qr_url=None):
+    if not HAS_PIL:
+        return None
+    if qr_url:
+        try:
+            r = http_session.get(qr_url, timeout=5)
+            if r.status_code == 200 and r.content:
+                img = Image.open(io.BytesIO(r.content)).convert("RGB")
+                return img
+        except Exception:
+            pass
+    if HAS_QRCODE:
+        qr_img = qrcode.make(upi_url).convert("RGB")
+        return qr_img
+    return None
+
+def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
+    qr_pil = _fetch_qr_pil_image(upi_url, qr_url=qr_url)
+    if not HAS_PIL or qr_pil is None:
+        return build_qr_payload(upi_url, "qr")
+
+    card_w, card_h = 640, 820
+    card = Image.new("RGB", (card_w, card_h), (15, 18, 28))
+    draw = ImageDraw.Draw(card)
+
+    # Subtle accent header & border
+    draw.rectangle([0, 0, card_w, 12], fill=(0, 200, 150))
+    draw.rounded_rectangle([24, 24, card_w - 24, card_h - 24], radius=24, outline=(45, 55, 78), width=2)
+
+    font_lg = ImageFont.load_default()
+    font_md = ImageFont.load_default()
+
+    amt_str = f"₹{float(amount):.2f}" if str(amount).replace(".", "", 1).isdigit() else f"₹{amount}"
+    plat_lbl = str(platform_title).upper()
+    plan_lbl = f"{plan_title}  •  {amt_str}"
+
+    draw.text((48, 52), OWNER_USERNAME, fill=(0, 220, 165), font=font_lg)
+    draw.text((48, 86), f"PLATFORM: {plat_lbl}", fill=(240, 244, 255), font=font_lg)
+    draw.text((48, 122), f"PLAN & PRICE: {plan_lbl}", fill=(255, 212, 85), font=font_lg)
+
+    # QR box
+    qr_box_size = 420
+    qr_resized = qr_pil.resize((qr_box_size, qr_box_size))
+    qr_x = (card_w - qr_box_size) // 2
+    qr_y = 180
+    draw.rounded_rectangle([qr_x - 18, qr_y - 18, qr_x + qr_box_size + 18, qr_y + qr_box_size + 18], radius=20, fill=(255, 255, 255))
+    card.paste(qr_resized, (qr_x, qr_y))
+
+    if order_ref:
+        draw.text((48, 650), f"ORDER: {order_ref}", fill=(175, 188, 215), font=font_md)
+    draw.text((48, 686), "UPI INSTANT PAY  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
+    draw.text((48, 722), "VALID FOR 5 MINUTES", fill=(255, 130, 130), font=font_md)
+
+    bio = io.BytesIO()
+    card.save(bio, format="PNG")
+    bio.seek(0)
+    bio.name = "qr_card.png"
+    return bio
+
 def build_qr_payload(upi_url, tag="qr"):
     if HAS_QRCODE:
         qr_img = qrcode.make(upi_url)
@@ -1157,7 +1218,7 @@ def forward_message_to_admin(message):
 # ============================================================
 # AUTO PAYMENT VERIFICATION & KEY DELIVERY
 # ============================================================
-def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None):
+def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None, payment_info=None):
     locked_order = orders_collection.find_one_and_update(
         {"id": order_id, "status": "pending"},
         {"$set": {"status": "processing"}},
@@ -1192,19 +1253,23 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
 
     st = user_states.get(user_id)
     target_qr_id = qr_msg_id or (st.get("qr_msg_id") if st and st.get("order_id") == order_id else None)
+    target_txt_id = text_msg_id or (st.get("text_msg_id") if st and st.get("order_id") == order_id else None)
     target_chat_id = chat_id or user_id
     if st and st.get("order_id") == order_id:
         user_states.pop(user_id, None)
 
-    if target_qr_id:
-        try:
-            bot.delete_message(target_chat_id, target_qr_id)
-        except Exception:
-            pass
+    for mid in [target_qr_id, target_txt_id]:
+        if mid:
+            try:
+                bot.delete_message(target_chat_id, mid)
+            except Exception:
+                pass
 
     license_key = assigned_key["license_key"]
     utr_val = (payment_info or {}).get("utr") or ""
     utr_line = f"\n├ UTR: `{utr_val}`" if utr_val else ""
+    setup_url = get_setup_link(platform)
+    setup_line = f"\nSetup Channel: {setup_url}" if setup_url else f"\nSetup Channel: {CHANNEL_LINK}"
 
     key_markup = types.InlineKeyboardMarkup(row_width=1)
     key_markup.add(build_copy_key_button(license_key))
@@ -1214,7 +1279,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
         f"{feat_text('my_keys')}\n"
         f"├ {platform}\n"
         f"├ {plan_display}\n"
-        f"├ `{license_key}`{utr_line}\n\n"
+        f"├ `{license_key}`{utr_line}{setup_line}\n\n"
         f"{feat_text('contact_owner')} @{OWNER_USERNAME}",
         emoji_bindings=build_duration_emoji_bindings(duration),
         parse_mode="Markdown",
@@ -1223,7 +1288,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, payment_info=None
 
     return True, license_key
 
-def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None):
+def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None, text_msg_id=None):
     deadline = time.time() + 300
     while time.time() < deadline:
         time.sleep(5)
@@ -1236,6 +1301,7 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
                 order_id,
                 chat_id=chat_id,
                 qr_msg_id=qr_msg_id,
+                text_msg_id=text_msg_id,
                 payment_info=paid_info,
             )
             if ok:
@@ -1252,24 +1318,26 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
 # ============================================================
 # BACKGROUND WORKER (EXPIRED QR TOAST + CLEAN MESSAGE)
 # ============================================================
-def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None):
+def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text_msg_id=None):
     time.sleep(300)
     try:
         row = orders_collection.find_one({"id": order_id}, {"status": 1})
         if row and row.get("status") == "pending":
             orders_collection.update_one({"id": order_id}, {"$set": {"status": "expired"}})
             target_qr_id = qr_msg_id
+            target_txt_id = text_msg_id
             st = user_states.get(user_id)
             if st and st.get("order_id") == order_id:
-                if st.get("qr_msg_id"):
-                    target_qr_id = st["qr_msg_id"]
+                target_qr_id = st.get("qr_msg_id") or target_qr_id
+                target_txt_id = st.get("text_msg_id") or target_txt_id
                 user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
 
-            if target_qr_id:
-                try:
-                    bot.delete_message(chat_id, target_qr_id)
-                except Exception:
-                    pass
+            for mid in [target_qr_id, target_txt_id]:
+                if mid:
+                    try:
+                        bot.delete_message(chat_id, mid)
+                    except Exception:
+                        pass
 
             try:
                 replace_ui_message(
@@ -1412,12 +1480,12 @@ def handle_cancel_button(message):
         return
 
     state = user_states.pop(user_id, None) or {}
-    qr_msg_id = state.get("qr_msg_id")
-    if qr_msg_id:
-        try:
-            bot.delete_message(message.chat.id, qr_msg_id)
-        except Exception:
-            pass
+    for mid in [state.get("qr_msg_id"), state.get("text_msg_id")]:
+        if mid:
+            try:
+                bot.delete_message(message.chat.id, mid)
+            except Exception:
+                pass
 
     order_id = state.get("order_id")
     if order_id is not None:
@@ -1525,7 +1593,6 @@ def send_android_plans_inline(chat_id, anchor_msg_id=None):
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
-        anchor_msg_id=anchor_msg_id,
     )
 
 def send_ios_loaders_inline(chat_id, anchor_msg_id=None):
@@ -1572,7 +1639,6 @@ def send_ios_loaders_inline(chat_id, anchor_msg_id=None):
         emoji_bindings=extra_bindings,
         reply_markup=markup,
         parse_mode="Markdown",
-        anchor_msg_id=anchor_msg_id,
     )
 
 def send_live_stock_and_prices(chat_id):
@@ -2512,7 +2578,7 @@ def handle_admin_state_input(message):
         tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        preview_txt, preview_binds, _ = build_qr_caption(35, "android", "5 Hour")
+        preview_txt, preview_binds, _ = build_qr_caption(30, "android", "5 Hour", order_ref="PREVIEW")
         replace_ui_message(
             message.chat.id,
             f"{feat_text('edit_qr_text')}\n\n{preview_txt}",
@@ -2679,9 +2745,14 @@ def handle_admin_state_input(message):
                 raise ValueError("Invalid amount")
             fg_order = famgateway_create_order(amount, customer_name="CustomQR")
             payable_amt = fg_order["payable_amount"]
-            qr_photo = fg_order.get("qr_url") or build_qr_payload(
-                fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR",
-                f"custom_{amount}",
+            upi_url = fg_order.get("upi_intent") or f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={payable_amt}&cu=INR"
+            qr_card = build_styled_qr_card(
+                upi_url=upi_url,
+                platform_title="CUSTOM",
+                plan_title=f"₹{amount}",
+                amount=payable_amt,
+                order_ref=fg_order["gateway_order_id"],
+                qr_url=fg_order.get("qr_url"),
             )
             cap_txt, cap_binds, cap_ents = build_qr_caption(
                 payable_amt,
@@ -2690,12 +2761,11 @@ def handle_admin_state_input(message):
                 order_ref=fg_order["gateway_order_id"],
                 upi_vpa=fg_order.get("upi_id") or UPI_ID,
             )
-            send_photo_with_custom_emojis(
+            bot.send_photo(message.chat.id, photo=qr_card)
+            send_formatted_with_custom_emojis(
                 message.chat.id,
-                photo=qr_photo,
-                caption=cap_txt,
+                text=cap_txt,
                 emoji_bindings=cap_binds,
-                extra_entities=cap_ents,
             )
         except Exception as e:
             replace_ui_message(message.chat.id, f"`{e}`", parse_mode="Markdown")
@@ -3061,7 +3131,7 @@ def handle_delete_my_key(call):
             pass
 
 # ============================================================
-# HANDLE PLAN (DELETE PRICE MSG -> SHOW QR ONLY HERE)
+# HANDLE PLAN (DELETE PRICE MSG -> QR CARD TOP + TEXT BELOW)
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -3083,14 +3153,13 @@ def handle_plan(call):
         lf = ios_loader_feat(lkey)
         duration = "_".join(parts[4:-1]).replace("_", " ")
         df = dur_feat(duration)
-        l_pref = format_inline_plan_prefix(lf)
-        d_pref = format_inline_plan_prefix(df)
-        plan_display = f"{l_pref}{lf['label']} • {d_pref}{df['label']}"
+        platform_label = lf["label"]
+        plan_display = df["label"]
     else:
         duration = "_".join(parts[2:-1]).replace("_", " ")
         df = dur_feat(duration)
-        d_pref = format_inline_plan_prefix(df)
-        plan_display = f"{d_pref}{df['label']}"
+        platform_label = feat_label("android")
+        plan_display = df["label"]
 
     unused_cnt = keys_collection.count_documents(
         {"platform": platform, "duration": duration, "status": "unused"}
@@ -3099,7 +3168,7 @@ def handle_plan(call):
         toast_ok(call, "toast_out_stock")
         replace_ui_message(
             call.message.chat.id,
-            f"{feat_label('out_of_stock_label')} ({platform} • {df['label']})",
+            f"{feat_label('out_of_stock_label')} ({platform_label} • {df['label']})",
             parse_mode="Markdown",
         )
         return
@@ -3130,63 +3199,66 @@ def handle_plan(call):
         "user_id": user_id,
         "platform": platform,
         "duration": duration,
-        "plan_display": plan_display,
+        "plan_display": f"{platform_label} · {plan_display}",
         "amount": amount,
         "payable_amount": payable_amount,
         "created_at": current_time,
         "status": "pending",
     })
 
-    caption_text, qr_bindings, qr_custom_ents = build_qr_caption(
+    caption_text, qr_bindings, _ = build_qr_caption(
         payable_amount,
-        platform,
+        platform_label,
         plan_display,
         order_ref=gateway_order_id,
         upi_vpa=gw_upi_id,
     )
 
-    sent_msg = None
-    try:
-        photo_target = qr_url or build_qr_payload(
-            upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}",
-            f"order_{order_id}",
-        )
-        sent_msg = send_photo_with_custom_emojis(
-            chat_id=call.message.chat.id,
-            photo=photo_target,
-            caption=caption_text,
-            emoji_bindings=qr_bindings,
-            extra_entities=qr_custom_ents,
-            reply_markup=get_payment_reply_keyboard(),
-        )
-    except Exception:
-        sent_msg = send_formatted_with_custom_emojis(
-            chat_id=call.message.chat.id,
-            text=caption_text,
-            emoji_bindings=qr_bindings + build_duration_emoji_bindings(duration),
-            reply_markup=get_payment_reply_keyboard(),
-        )
+    upi_url = upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}"
+    qr_card = build_styled_qr_card(
+        upi_url=upi_url,
+        platform_title=platform_label,
+        plan_title=plan_display,
+        amount=payable_amount,
+        order_ref=gateway_order_id,
+        qr_url=qr_url,
+    )
 
-    qr_msg_id = sent_msg.message_id if sent_msg else None
+    qr_msg_id = None
+    try:
+        qr_msg = bot.send_photo(chat_id=call.message.chat.id, photo=qr_card)
+        qr_msg_id = qr_msg.message_id if qr_msg else None
+    except Exception:
+        qr_msg_id = None
+
+    sent_msg = send_formatted_with_custom_emojis(
+        chat_id=call.message.chat.id,
+        text=caption_text,
+        emoji_bindings=qr_bindings + build_duration_emoji_bindings(duration),
+        reply_markup=get_payment_reply_keyboard(),
+    )
+    text_msg_id = sent_msg.message_id if sent_msg else None
+
     user_states[user_id] = {
         "type": "plan",
         "order_id": order_id,
         "gateway_order_id": gateway_order_id,
         "platform": platform,
         "duration": duration,
-        "plan_display": plan_display,
+        "plan_display": f"{platform_label} · {plan_display}",
         "amount": amount,
         "timestamp": current_time,
         "qr_msg_id": qr_msg_id,
+        "text_msg_id": text_msg_id,
     }
     threading.Thread(
         target=auto_payment_poller,
-        args=(call.message.chat.id, user_id, order_id, gateway_order_id, qr_msg_id),
+        args=(call.message.chat.id, user_id, order_id, gateway_order_id, qr_msg_id, text_msg_id),
         daemon=True,
     ).start()
     threading.Thread(
         target=send_timeout_failed_message,
-        args=(call.message.chat.id, user_id, order_id, qr_msg_id),
+        args=(call.message.chat.id, user_id, order_id, qr_msg_id, text_msg_id),
         daemon=True,
     ).start()
 
@@ -3211,11 +3283,12 @@ def handle_user_payment_input(message):
             return
         if find_feature_key_by_button_text(text) == "back" or text.startswith("/"):
             old_st = user_states.pop(user_id, None) or {}
-            if old_st.get("qr_msg_id"):
-                try:
-                    bot.delete_message(message.chat.id, old_st["qr_msg_id"])
-                except Exception:
-                    pass
+            for mid in [old_st.get("qr_msg_id"), old_st.get("text_msg_id")]:
+                if mid:
+                    try:
+                        bot.delete_message(message.chat.id, mid)
+                    except Exception:
+                        pass
             return
 
 # ============================================================
