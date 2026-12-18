@@ -46,6 +46,7 @@ OWNER_USERNAME = "R2FSUNILYT"
 STORE_TITLE = "R2F STORE"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 PROOF_CHANNEL = os.environ.get("PROOF_CHANNEL", "@VoltageLoader").strip()
+STAGE_CHAT_ID = os.environ.get("STAGE_CHAT_ID", "").strip()
 
 QR_EXPIRE_SECONDS = 600
 
@@ -1710,25 +1711,30 @@ def _publish_proof_to_channel(
             upi_id=upi_id,
         )
         receipt_bindings = collect_receipt_emoji_bindings(duration_str) + c_bind
-        channel_card = build_verified_receipt_card(
-            order_id_str=gateway_order_id,
-            amount=amount,
-            platform_str=platform_str,
-            plan_str=plan_str,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            license_key=license_key,
-            utr=utr,
-            user_id=user_id,
-            queued_stock=queued_stock,
-            hide_user=True,
-            hide_key=True,
-        )
+
+        def _make_card():
+            return build_verified_receipt_card(
+                order_id_str=gateway_order_id,
+                amount=amount,
+                platform_str=platform_str,
+                plan_str=plan_str,
+                buyer_name=buyer_name,
+                buyer_username=buyer_username,
+                license_key=license_key,
+                utr=utr,
+                user_id=user_id,
+                queued_stock=queued_stock,
+                hide_user=True,
+                hide_key=True,
+            )
+
         channel_markup = get_channel_proof_inline_keyboard(platform_str, duration_str, amount)
-        if channel_card:
+
+        admin_card = _make_card()
+        if admin_card:
             send_photo_with_custom_emojis(
-                PROOF_CHANNEL,
-                photo=channel_card,
+                ADMIN_ID,
+                photo=admin_card,
                 caption=channel_caption,
                 emoji_bindings=receipt_bindings,
                 extra_entities=c_ents,
@@ -1736,12 +1742,36 @@ def _publish_proof_to_channel(
             )
         else:
             send_formatted_with_custom_emojis(
-                PROOF_CHANNEL,
+                ADMIN_ID,
                 channel_caption,
                 emoji_bindings=receipt_bindings,
                 extra_entities=c_ents,
                 reply_markup=channel_markup,
             )
+
+        source_chat_id = STAGE_CHAT_ID if STAGE_CHAT_ID else ADMIN_ID
+        stage_card = _make_card()
+        if stage_card:
+            src_msg = send_photo_with_custom_emojis(
+                source_chat_id,
+                photo=stage_card,
+                caption=channel_caption,
+                emoji_bindings=receipt_bindings,
+                extra_entities=c_ents,
+            )
+        else:
+            src_msg = send_formatted_with_custom_emojis(
+                source_chat_id,
+                channel_caption,
+                emoji_bindings=receipt_bindings,
+                extra_entities=c_ents,
+            )
+
+        bot.forward_message(
+            chat_id=PROOF_CHANNEL,
+            from_chat_id=source_chat_id,
+            message_id=src_msg.message_id,
+        )
     except Exception as e:
         print(f"PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {e}")
 
