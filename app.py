@@ -853,25 +853,39 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, reply_
     )
 
 def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None):
+    clean_caption = (caption or "").replace("*", "").replace("`", "")[:1024]
+    rebuilt_entities = []
+    seen_spans = set()
+    max_units = len(clean_caption.encode("utf-16-le")) // 2
+
+    for ent in (extra_entities or []):
+        if getattr(ent, "type", None) == "custom_emoji" and getattr(ent, "custom_emoji_id", None):
+            span = (ent.offset, ent.length)
+            if span not in seen_spans and ent.offset + ent.length <= max_units:
+                seen_spans.add(span)
+                rebuilt_entities.append(ent)
+
     all_bindings = collect_all_feature_bindings(emoji_bindings)
-    clean_caption = (caption or "").replace("*", "").replace("`", "")
-    rebuilt_entities = list(extra_entities or [])
     if all_bindings and clean_caption:
-        rebuilt_entities.extend(_build_entities_from_bindings(clean_caption, all_bindings))
+        for ent in _build_entities_from_bindings(clean_caption, all_bindings):
+            span = (ent.offset, ent.length)
+            if span not in seen_spans:
+                seen_spans.add(span)
+                rebuilt_entities.append(ent)
 
     if rebuilt_entities:
         return bot.send_photo(
             chat_id=chat_id,
             photo=photo,
-            caption=clean_caption[:1024],
-            caption_entities=rebuilt_entities if len(clean_caption) <= 1024 else None,
+            caption=clean_caption,
+            caption_entities=rebuilt_entities,
             reply_markup=reply_markup,
         )
 
     return bot.send_photo(
         chat_id=chat_id,
         photo=photo,
-        caption=(caption or "")[:1024],
+        caption=clean_caption,
         reply_markup=reply_markup,
     )
 
@@ -948,6 +962,18 @@ def build_copy_key_button(license_key):
     except Exception:
         return types.InlineKeyboardButton(text="Copy Key", callback_data=f"copykey_{license_key}")
 
+def get_qr_inline_keyboard(order_id):
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    cancel_lbl = feat_plain_button_text("order_cancel") or "Cancel Order"
+    markup.add(
+        build_inline_button(
+            f"❌ {cancel_lbl}",
+            callback_data=f"cancel_order_{order_id}",
+            feat_key="order_cancel",
+        )
+    )
+    return markup
+
 def get_how_to_buy_text():
     return (
         f"{feat_text('how_to_buy')}\n\n"
@@ -1010,7 +1036,7 @@ def mask_buyer_identity(name, username=None):
     return f"{src[:2]}{'*' * max(3, len(src) - 4)}{src[-2:]}"
 
 # ============================================================
-# HELPER: BUILD R2F VERIFIED RECEIPT CARD (LIKE 533642.jpg)
+# HELPER: BUILD R2F VERIFIED RECEIPT CARD
 # ============================================================
 def _load_font(size):
     if not HAS_PIL:
@@ -1894,29 +1920,27 @@ def get_payment_reply_keyboard():
     return markup
 
 # ============================================================
-# PRIORITY ORDER CANCEL HANDLER (WORKS IN ANY STATE)
+# ORDER CANCEL (INLINE BUTTON UNDER QR + REPLY BUTTON)
 # ============================================================
-@bot.message_handler(
-    func=lambda message: is_order_cancel_text(message.text),
-    content_types=["text"],
-)
-def handle_cancel_button(message):
-    user_id = message.from_user.id
-    if is_blocked(user_id):
-        return
+def _cancel_pending_order(chat_id, user_id, order_id=None, qr_msg_id=None):
+    state = user_states.get(user_id) or {}
+    target_order_id = order_id if order_id is not None else state.get("order_id")
+    target_qr_id = qr_msg_id or (state.get("qr_msg_id") if state.get("order_id") == target_order_id else None)
+    target_txt_id = state.get("text_msg_id") if state.get("order_id") == target_order_id else None
 
-    state = user_states.pop(user_id, None) or {}
-    for mid in [state.get("qr_msg_id"), state.get("text_msg_id")]:
+    if state.get("order_id") == target_order_id or order_id is None:
+        user_states.pop(user_id, None)
+
+    for mid in [target_qr_id, target_txt_id]:
         if mid:
             try:
-                bot.delete_message(message.chat.id, mid)
+                bot.delete_message(chat_id, mid)
             except Exception:
                 pass
 
-    order_id = state.get("order_id")
-    if order_id is not None:
+    if target_order_id is not None:
         try:
-            orders_collection.delete_one({"id": order_id, "user_id": user_id, "status": "pending"})
+            orders_collection.delete_one({"id": int(target_order_id), "user_id": user_id, "status": "pending"})
         except Exception:
             pass
     else:
@@ -1925,6 +1949,33 @@ def handle_cancel_button(message):
         except Exception:
             pass
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith("cancel_order_"))
+def handle_cancel_order_callback(call):
+    user_id = call.from_user.id
+    if is_blocked(user_id):
+        toast_ok(call, "toast_blocked_user")
+        return
+    raw_id = call.data.replace("cancel_order_", "", 1)
+    order_id = int(raw_id) if raw_id.isdigit() else None
+    qr_msg_id = call.message.message_id if call.message else None
+    _cancel_pending_order(call.message.chat.id, user_id, order_id=order_id, qr_msg_id=qr_msg_id)
+    toast_ok(call, "order_cancel")
+    replace_ui_message(
+        call.message.chat.id,
+        feat_text("order_cancel"),
+        parse_mode="Markdown",
+        reply_markup=get_main_menu_keyboard(user_id),
+    )
+
+@bot.message_handler(
+    func=lambda message: is_order_cancel_text(message.text),
+    content_types=["text"],
+)
+def handle_cancel_button(message):
+    user_id = message.from_user.id
+    if is_blocked(user_id):
+        return
+    _cancel_pending_order(message.chat.id, user_id)
     replace_ui_message(
         message.chat.id,
         feat_text("order_cancel"),
@@ -2851,7 +2902,7 @@ def handle_ios_plan_selection(call):
     replace_ui_message(call.message.chat.id, loader_title, reply_markup=markup, parse_mode="Markdown")
 
 # ============================================================
-# HANDLE PLAN -> CREATE ORDER -> QR CARD -> AUTO POLLER
+# HANDLE PLAN -> CREATE ORDER -> QR CARD + INLINE CANCEL -> POLLER
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -2918,7 +2969,15 @@ def handle_plan(call):
 
     qr_msg_id = None
     try:
-        qr_msg = bot.send_photo(chat_id=call.message.chat.id, photo=qr_card, caption=caption_text[:1024], reply_markup=get_payment_reply_keyboard())
+        qr_bindings = list(qr_bindings or []) + build_duration_emoji_bindings(duration)
+        qr_msg = send_photo_with_custom_emojis(
+            chat_id=call.message.chat.id,
+            photo=qr_card,
+            caption=caption_text,
+            emoji_bindings=qr_bindings,
+            extra_entities=custom_ents,
+            reply_markup=get_qr_inline_keyboard(order_id),
+        )
         qr_msg_id = qr_msg.message_id if qr_msg else None
     except Exception:
         pass
