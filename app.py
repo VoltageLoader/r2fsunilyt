@@ -1,8 +1,6 @@
 import io
 import os
-import random
 import re
-import string
 import threading
 import time
 import urllib.parse
@@ -167,7 +165,7 @@ DEFAULT_FEATURES = {
     "toast_back_menu": {"label": "Back Menu", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_select_plan": {"label": "Select Plan", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_enter_count": {"label": "Enter Count", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_keys_created": {"label": "Keys Created", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "toast_keys_created": {"label": "Keys Claimed", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_plans_reset": {"label": "Plans Reset", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_section_opened": {"label": "Section Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_plan_selected": {"label": "Plan Selected", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -405,38 +403,37 @@ def get_ios_durations():
     return seen or ["1 Day", "7 Day", "30 Day"]
 
 # ============================================================
-# KEY GENERATOR HELPER
+# STOCK KEY CLAIM HELPER (NO RANDOM KEY GENERATION)
 # ============================================================
-def generate_unique_license_key(platform):
-    prefix = "R2F-AND" if platform == "android" else "R2F-IOS"
-    alphabet = string.ascii_uppercase + string.digits
-    for _ in range(50):
-        part1 = "".join(random.choices(alphabet, k=5))
-        part2 = "".join(random.choices(alphabet, k=5))
-        candidate = f"{prefix}-{part1}-{part2}"
-        if not keys_collection.find_one({"license_key": candidate}, {"_id": 1}):
-            return candidate
-    suffix = "".join(random.choices(alphabet, k=8))
-    return f"{prefix}-{suffix}-{int(time.time()) % 1000}"
+def claim_keys_from_stock(platform, duration, count=1, assigned_to=None):
+    target_count = max(1, min(int(count), 50))
+    available = keys_collection.count_documents(
+        {"platform": platform, "duration": duration, "status": "unused"}
+    )
+    if available < target_count:
+        return [], available
 
-def create_and_store_keys(platform, duration, count=1):
-    created = []
-    for _ in range(max(1, min(int(count), 50))):
-        key_str = generate_unique_license_key(platform)
-        new_id = get_next_id("keys")
-        try:
-            keys_collection.insert_one({
-                "id": new_id,
-                "platform": platform,
-                "duration": duration,
-                "license_key": key_str,
-                "status": "unused",
-                "assigned_to": None,
-            })
-            created.append(key_str)
-        except DuplicateKeyError:
-            continue
-    return created
+    claimed = []
+    for _ in range(target_count):
+        doc = keys_collection.find_one_and_update(
+            {"platform": platform, "duration": duration, "status": "unused"},
+            {
+                "$set": {
+                    "status": "used",
+                    "assigned_to": assigned_to if assigned_to is not None else ADMIN_ID,
+                    "assigned_at": time.time(),
+                }
+            },
+            return_document=True,
+        )
+        if not doc:
+            break
+        claimed.append(doc["license_key"])
+
+    remaining = keys_collection.count_documents(
+        {"platform": platform, "duration": duration, "status": "unused"}
+    )
+    return claimed, remaining
 
 # ============================================================
 # DYNAMIC FEATURE SYSTEM (SAFE MERGE — NEVER WIPES EMOJIS)
@@ -1931,7 +1928,7 @@ def broadcast_prompt(message):
     )
 
 # ============================================================
-# GENERATE KEY (MAIN MENU - ADMIN ONLY)
+# GENERATE KEY (STOCK ONLY — NO RANDOM KEYS)
 # ============================================================
 def send_generate_key_home(chat_id, anchor_msg_id=None):
     user_states[ADMIN_ID] = {"type": "gen_key_menu", "nav_stack": ["home", "gen_key_menu"]}
@@ -1976,9 +1973,10 @@ def handle_generate_key_callback(call):
             cb_d = d.replace(" ", "_")
             pref = format_inline_plan_prefix(df)
             d_lbl = feat_label(df_key, d) if df_key else df["label"]
+            stock_cnt = keys_collection.count_documents({"platform": plat, "duration": d, "status": "unused"})
             markup.add(
                 build_inline_button(
-                    f"{pref}{d_lbl} (1)",
+                    f"{pref}{d_lbl} (1 • {stock_cnt})",
                     callback_data=f"genkey_make_{plat}_{cb_d}_1",
                     feat_key=df_key,
                 ),
@@ -2003,10 +2001,11 @@ def handle_generate_key_callback(call):
         rest = payload.replace("askcnt_", "", 1)
         plat = "android" if rest.startswith("android_") else "ios"
         dur = rest[len(plat) + 1:].replace("_", " ")
+        stock_cnt = keys_collection.count_documents({"platform": plat, "duration": dur, "status": "unused"})
         user_states[ADMIN_ID] = {"type": "waiting_gen_key_count", "platform": plat, "duration": dur, "nav_stack": ["home", "gen_key_menu", "waiting_gen_key_count"]}
         replace_ui_message(
             call.message.chat.id,
-            f"{feat_text('gen_key')} ({dur})",
+            f"{feat_text('gen_key')} ({dur}) — Stock: `{stock_cnt}`",
             parse_mode="Markdown",
             reply_markup=get_back_reply_keyboard(),
         )
@@ -2019,15 +2018,25 @@ def handle_generate_key_callback(call):
         last_us = tail.rfind("_")
         dur = tail[:last_us].replace("_", " ")
         cnt = int(tail[last_us + 1:])
-        created_keys = create_and_store_keys(plat, dur, cnt)
-        toast_ok(call, "toast_keys_created")
+        claimed_keys, remaining_stock = claim_keys_from_stock(plat, dur, cnt, assigned_to=ADMIN_ID)
         df = dur_feat(dur)
-        keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
+        if not claimed_keys:
+            toast_ok(call, "toast_no_stock")
+            replace_ui_message(
+                call.message.chat.id,
+                f"Out Of Stock ({plat} • {df['label']}) — Available: `{remaining_stock}`",
+                emoji_bindings=build_duration_emoji_bindings(dur),
+                parse_mode="Markdown",
+                reply_markup=get_main_menu_keyboard(ADMIN_ID),
+            )
+            return
+        toast_ok(call, "toast_keys_created")
+        keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
         replace_ui_message(
             call.message.chat.id,
-            f"{feat_text('gen_key')}\n"
-            f"├ {df['label']}\n"
-            f"└ `{len(created_keys)}`:\n{keys_formatted}",
+            f"{feat_text('gen_key')} (From Stock)\n"
+            f"├ {df['label']} • Left: `{remaining_stock}`\n"
+            f"└ `{len(claimed_keys)}`:\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
             reply_markup=get_main_menu_keyboard(ADMIN_ID),
@@ -2452,14 +2461,23 @@ def handle_admin_state_input(message):
         plat = state["platform"]
         dur = state["duration"]
         user_states[ADMIN_ID] = {"type": "home", "nav_stack": ["home"]}
-        created_keys = create_and_store_keys(plat, dur, cnt)
+        claimed_keys, remaining_stock = claim_keys_from_stock(plat, dur, cnt, assigned_to=ADMIN_ID)
         df = dur_feat(dur)
-        keys_formatted = "\n".join(f"`{k}`" for k in created_keys)
+        if not claimed_keys:
+            replace_ui_message(
+                message.chat.id,
+                f"Out Of Stock ({plat} • {df['label']}) — Available: `{remaining_stock}`",
+                emoji_bindings=build_duration_emoji_bindings(dur),
+                parse_mode="Markdown",
+                reply_markup=get_main_menu_keyboard(ADMIN_ID),
+            )
+            return
+        keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
         replace_ui_message(
             message.chat.id,
-            f"{feat_text('gen_key')}\n"
-            f"├ {df['label']}\n"
-            f"└ `{len(created_keys)}`:\n{keys_formatted}",
+            f"{feat_text('gen_key')} (From Stock)\n"
+            f"├ {df['label']} • Left: `{remaining_stock}`\n"
+            f"└ `{len(claimed_keys)}`:\n{keys_formatted}",
             emoji_bindings=build_duration_emoji_bindings(dur),
             parse_mode="Markdown",
             reply_markup=get_main_menu_keyboard(ADMIN_ID),
