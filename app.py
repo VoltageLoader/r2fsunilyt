@@ -714,7 +714,6 @@ def template_to_human_preview(template_str, token_map=None, quote_spans=None):
         context_vars=None,
         quote_spans=quote_spans or [],
     )
-    # Fallback cleanup if any stray token remains
     rendered = re.sub(r"__CE_\d+_[^_]+__", "✦", rendered)
     return rendered, ents
 
@@ -1174,12 +1173,13 @@ def replace_ui_message(chat_id, text, emoji_bindings=None, extra_entities=None, 
     )
 
 # ============================================================
-# CUSTOM QR TEXT + MULTIPLE PREMIUM EMOJIS CONFIG HELPERS
+# CUSTOM QR TEXT + MULTIPLE PREMIUM EMOJIS + QUOTE CONFIG HELPERS
 # ============================================================
 def get_qr_config():
     cfg = {
         "text_template": DEFAULT_QR_TEXT_TEMPLATE,
         "token_map": [],
+        "quote_spans": [],
     }
     try:
         doc = loaders_collection.find_one({"loader_key": "qr_custom_config"})
@@ -1188,17 +1188,20 @@ def get_qr_config():
                 cfg["text_template"] = doc["text_template"]
             if isinstance(doc.get("token_map"), list):
                 cfg["token_map"] = doc["token_map"]
+            if isinstance(doc.get("quote_spans"), list):
+                cfg["quote_spans"] = doc["quote_spans"]
     except Exception:
         pass
     return cfg
 
-def set_qr_text_and_emojis(template_str, token_map=None):
+def set_qr_text_and_emojis(template_str, token_map=None, quote_spans=None):
     loaders_collection.update_one(
         {"loader_key": "qr_custom_config"},
         {
             "$set": {
                 "text_template": template_str,
                 "token_map": token_map or [],
+                "quote_spans": quote_spans or [],
             }
         },
         upsert=True,
@@ -1223,6 +1226,7 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         qcfg["text_template"],
         token_map=qcfg.get("token_map") or [],
         context_vars=ctx,
+        quote_spans=qcfg.get("quote_spans") or [],
     )
     bindings = []
     for item in (qcfg.get("token_map") or []):
@@ -3172,7 +3176,10 @@ def super_admin_panel(message):
         return
     user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
     sa_txt, sa_ents = _render_feature_raw("super_admin")
-    replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+    sa_cid = feat_custom_id("super_admin")
+    sa_emo = feat_emoji("super_admin")
+    sa_bindings = [(sa_emo, str(sa_cid))] if (sa_emo and sa_cid) else []
+    replace_ui_message(message.chat.id, sa_txt, emoji_bindings=sa_bindings, extra_entities=sa_ents, parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
@@ -3197,6 +3204,7 @@ def sa_qr_manager_actions(message):
         preview_txt, preview_ents = template_to_human_preview(
             qcfg["text_template"],
             token_map=qcfg.get("token_map") or [],
+            quote_spans=qcfg.get("quote_spans") or [],
         )
         prefix = f"{feat_text('edit_qr_text')}\n"
         prefix_units = len(prefix.encode("utf-16-le")) // 2
@@ -3488,8 +3496,14 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
     rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
     cid_val = feat_custom_id(fkey)
     emo_preview = "✦" if cid_val else (feat_emoji(fkey) or "None")
-    bindings = [(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if getattr(e, "custom_emoji_id", None)]
-    if cid_val:
+    bindings = [
+        (tk[1], str(tk[2]))
+        for tk in (feat_cfg(fkey).get("token_map") or [])
+        if isinstance(tk, (list, tuple)) and len(tk) >= 3
+    ]
+    if cid_val and feat_emoji(fkey):
+        bindings.append((feat_emoji(fkey), str(cid_val)))
+    elif cid_val:
         bindings.append(("✦", str(cid_val)))
     header_prefix = f"{feat_text('feature_editor')}\n├ Key: {fkey}\n├ Text: "
     prefix_units = len(header_prefix.encode("utf-16-le")) // 2
@@ -3656,7 +3670,9 @@ def handle_admin_state_input(message):
             token_map=t_map,
             quote_spans=q_spans,
         )
+        _FEATURES_CACHE["expires_at"] = 0.0
         get_features(force_refresh=True)
+        send_formatted_with_custom_emojis(message.chat.id, f"Saved {fkey}")
         send_feature_edit_panel(message.chat.id, fkey)
         return
 
@@ -3675,10 +3691,12 @@ def handle_admin_state_input(message):
         return
 
     if action_type == "waiting_qr_text_input":
-        tmpl_with_tokens, token_map, _ = build_template_from_message_with_tokens(message)
-        set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
+        tmpl_with_tokens, token_map, q_spans = build_template_from_message_with_tokens(message)
+        set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map, quote_spans=q_spans)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        replace_ui_message(message.chat.id, feat_text("edit_qr_text"), reply_markup=get_qr_manager_reply_keyboard())
+        preview_txt, preview_ents = template_to_human_preview(tmpl_with_tokens, token_map=token_map, quote_spans=q_spans)
+        bindings = [(tk[1], str(tk[2])) for tk in token_map if len(tk) >= 3]
+        replace_ui_message(message.chat.id, preview_txt, emoji_bindings=bindings, extra_entities=preview_ents, reply_markup=get_qr_manager_reply_keyboard())
         return
 
     if action_type == "waiting_loader_action_platform":
