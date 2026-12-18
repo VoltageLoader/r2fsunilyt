@@ -150,94 +150,94 @@ def get_raw_user_name(user_obj):
     return raw if raw else "User"
 
 # ============================================================
-# ALL EDITABLE FEATURES, MESSAGES & TOASTS (SAFE EMOJI SYSTEM)
+# ALL EDITABLE FEATURES, MESSAGES & TOASTS (DEFAULT EMOJIS SEEDED)
 # ============================================================
 DEFAULT_FEATURES = {
-    "welcome_msg": {"label": "Welcome {name}", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "purchase_header": {"label": "Select Store For {name}", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "main_menu": {"label": "Main Menu", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "welcome_msg": {"label": "Welcome {name}", "emoji": "⚡", "custom_emoji_id": None, "token_map": []},
+    "purchase_header": {"label": "Select Store For {name}", "emoji": "🛒", "custom_emoji_id": None, "token_map": []},
+    "main_menu": {"label": "Main Menu", "emoji": "🏠", "custom_emoji_id": None, "token_map": []},
 
-    "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "purchase": {"label": "Purchase Key", "emoji": "🛒", "custom_emoji_id": None, "token_map": []},
+    "my_keys": {"label": "My Keys", "emoji": "🔑", "custom_emoji_id": None, "token_map": []},
+    "how_to_buy": {"label": "How to Buy", "emoji": "📖", "custom_emoji_id": None, "token_map": []},
+    "setup": {"label": "Setup", "emoji": "⚙️", "custom_emoji_id": None, "token_map": []},
+    "live_stock": {"label": "Live Stock", "emoji": "📦", "custom_emoji_id": None, "token_map": []},
+    "support": {"label": "Support", "emoji": "💬", "custom_emoji_id": None, "token_map": []},
+    "super_admin": {"label": "Super Admin", "emoji": "🛡️", "custom_emoji_id": None, "token_map": []},
+    "broadcast": {"label": "Broadcast", "emoji": "📢", "custom_emoji_id": None, "token_map": []},
+    "gen_key": {"label": "Generate Key", "emoji": "🎟️", "custom_emoji_id": None, "token_map": []},
 
-    "android": {"label": "Android", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "ios": {"label": "Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "win_ios": {"label": "Win Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "aurix_ios": {"label": "Aurix Ios", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "android": {"label": "Android", "emoji": "🤖", "custom_emoji_id": None, "token_map": []},
+    "ios": {"label": "Ios", "emoji": "🍎", "custom_emoji_id": None, "token_map": []},
+    "win_ios": {"label": "Win Ios", "emoji": "🍏", "custom_emoji_id": None, "token_map": []},
+    "aurix_ios": {"label": "Aurix Ios", "emoji": "💎", "custom_emoji_id": None, "token_map": []},
 
-    "plan_btn_android": {"label": "{duration} - ₹{amount} ({stock})", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "plan_btn_ios": {"label": "{loader} • {duration} - ₹{amount} ({stock})", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "ios_loader_btn": {"label": "{loader} ({stock})", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "stock_label": {"label": "Stock: {count}", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "out_of_stock_label": {"label": "Out Of Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "plan_title_android": {"label": "{android} - {purchase}", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "plan_title_ios": {"label": "{ios} - {purchase}", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "plan_btn_android": {"label": "{duration} - ₹{amount} ({stock})", "emoji": "⚡", "custom_emoji_id": None, "token_map": []},
+    "plan_btn_ios": {"label": "{loader} • {duration} - ₹{amount} ({stock})", "emoji": "💎", "custom_emoji_id": None, "token_map": []},
+    "ios_loader_btn": {"label": "{loader} ({stock})", "emoji": "🍎", "custom_emoji_id": None, "token_map": []},
+    "stock_label": {"label": "Stock: {count}", "emoji": "📦", "custom_emoji_id": None, "token_map": []},
+    "out_of_stock_label": {"label": "Out Of Stock", "emoji": "⛔", "custom_emoji_id": None, "token_map": []},
+    "plan_title_android": {"label": "{android} - {purchase}", "emoji": "🤖", "custom_emoji_id": None, "token_map": []},
+    "plan_title_ios": {"label": "{ios} - {purchase}", "emoji": "🍎", "custom_emoji_id": None, "token_map": []},
 
-    "dur_5h": {"label": "5 Hour", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "dur_1d": {"label": "1 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "dur_2d": {"label": "2 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "dur_7d": {"label": "7 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "dur_30d": {"label": "30 Day", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "dur_5h": {"label": "5 Hour", "emoji": "⏱️", "custom_emoji_id": None, "token_map": []},
+    "dur_1d": {"label": "1 Day", "emoji": "⚡", "custom_emoji_id": None, "token_map": []},
+    "dur_2d": {"label": "2 Day", "emoji": "🔥", "custom_emoji_id": None, "token_map": []},
+    "dur_7d": {"label": "7 Day", "emoji": "💎", "custom_emoji_id": None, "token_map": []},
+    "dur_30d": {"label": "30 Day", "emoji": "👑", "custom_emoji_id": None, "token_map": []},
 
-    "qr": {"label": "Qr Manager", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "manager": {"label": "Loader Mgr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "feature_editor": {"label": "Feature Edit", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "plan_editor": {"label": "Price Edit", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "upload_link": {"label": "Upload Link", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "add_key": {"label": "Add Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "delete_key": {"label": "Delete Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "stock_mgr": {"label": "Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "qr": {"label": "Qr Manager", "emoji": "💳", "custom_emoji_id": None, "token_map": []},
+    "manager": {"label": "Loader Mgr", "emoji": "🧩", "custom_emoji_id": None, "token_map": []},
+    "feature_editor": {"label": "Feature Edit", "emoji": "✨", "custom_emoji_id": None, "token_map": []},
+    "plan_editor": {"label": "Price Edit", "emoji": "💰", "custom_emoji_id": None, "token_map": []},
+    "upload_link": {"label": "Upload Link", "emoji": "🔗", "custom_emoji_id": None, "token_map": []},
+    "add_key": {"label": "Add Key", "emoji": "➕", "custom_emoji_id": None, "token_map": []},
+    "delete_key": {"label": "Delete Key", "emoji": "🗑️", "custom_emoji_id": None, "token_map": []},
+    "stock_mgr": {"label": "Stock", "emoji": "📊", "custom_emoji_id": None, "token_map": []},
 
-    "custom_qr": {"label": "Generate Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "reset_qr": {"label": "Reset Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "add_single": {"label": "Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "add_bulk": {"label": "Bulk Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_single": {"label": "Del Single", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_all": {"label": "Del Plan", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "del_platform": {"label": "Del All", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "contact_owner": {"label": "Owner Chat", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "order_cancel": {"label": "Order Cancel", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "receipt_card": {"label": "Receipt Editor", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "custom_qr": {"label": "Generate Qr", "emoji": "🧾", "custom_emoji_id": None, "token_map": []},
+    "edit_qr_text": {"label": "Edit Qr Text", "emoji": "✏️", "custom_emoji_id": None, "token_map": []},
+    "reset_qr": {"label": "Reset Qr Text", "emoji": "♻️", "custom_emoji_id": None, "token_map": []},
+    "add_single": {"label": "Single Key", "emoji": "🗝️", "custom_emoji_id": None, "token_map": []},
+    "add_bulk": {"label": "Bulk Keys", "emoji": "📥", "custom_emoji_id": None, "token_map": []},
+    "del_single": {"label": "Del Single", "emoji": "❌", "custom_emoji_id": None, "token_map": []},
+    "del_all": {"label": "Del Plan", "emoji": "🧹", "custom_emoji_id": None, "token_map": []},
+    "del_platform": {"label": "Del All", "emoji": "💣", "custom_emoji_id": None, "token_map": []},
+    "contact_owner": {"label": "Owner Chat", "emoji": "👤", "custom_emoji_id": None, "token_map": []},
+    "order_cancel": {"label": "Order Cancel", "emoji": "🛑", "custom_emoji_id": None, "token_map": []},
+    "receipt_card": {"label": "Receipt Editor", "emoji": "🧾", "custom_emoji_id": None, "token_map": []},
+    "back": {"label": "Back", "emoji": "↩️", "custom_emoji_id": None, "token_map": []},
 
-    "toast_store_opened": {"label": "Store Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_setup_ready": {"label": "Setup Ready", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_plans_loaded": {"label": "Plans Loaded", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_qr_ready": {"label": "QR Ready", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_qr_expired": {"label": "Expired QR", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_out_stock": {"label": "Out Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_gateway_error": {"label": "Gateway Error", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_key_copied": {"label": "Key Copied", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_reset_sent": {"label": "Reset Sent", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_key_deleted": {"label": "Key Deleted", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_blocked_user": {"label": "Blocked User", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_admin_only": {"label": "Admin Only", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_back_menu": {"label": "Back Menu", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_select_plan": {"label": "Select Plan", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_enter_count": {"label": "Enter Count", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_keys_created": {"label": "Keys Claimed", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_plans_reset": {"label": "Plans Reset", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_section_opened": {"label": "Section Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_plan_selected": {"label": "Plan Selected", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_price": {"label": "Send Price", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_time": {"label": "Send Time", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_editor_list": {"label": "Editor List", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_all_reset": {"label": "All Reset", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_text": {"label": "Send Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_send_emoji": {"label": "Send Emoji", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_emoji_cleared": {"label": "Emoji Cleared", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_edit_opened": {"label": "Edit Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_choose_method": {"label": "Choose Method", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_no_stock": {"label": "No Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_stock_loaded": {"label": "Stock Loaded", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "toast_store_opened": {"label": "Store Opened", "emoji": "🛒", "custom_emoji_id": None, "token_map": []},
+    "toast_setup_ready": {"label": "Setup Ready", "emoji": "⚙️", "custom_emoji_id": None, "token_map": []},
+    "toast_plans_loaded": {"label": "Plans Loaded", "emoji": "📋", "custom_emoji_id": None, "token_map": []},
+    "toast_qr_ready": {"label": "QR Ready", "emoji": "💳", "custom_emoji_id": None, "token_map": []},
+    "toast_qr_expired": {"label": "Expired QR", "emoji": "⌛", "custom_emoji_id": None, "token_map": []},
+    "toast_out_stock": {"label": "Out Stock", "emoji": "⛔", "custom_emoji_id": None, "token_map": []},
+    "toast_gateway_error": {"label": "Gateway Error", "emoji": "⚠️", "custom_emoji_id": None, "token_map": []},
+    "toast_key_copied": {"label": "Key Copied", "emoji": "🔑", "custom_emoji_id": None, "token_map": []},
+    "toast_reset_sent": {"label": "Reset Sent", "emoji": "♻️", "custom_emoji_id": None, "token_map": []},
+    "toast_key_deleted": {"label": "Key Deleted", "emoji": "🗑️", "custom_emoji_id": None, "token_map": []},
+    "toast_blocked_user": {"label": "Blocked User", "emoji": "🚫", "custom_emoji_id": None, "token_map": []},
+    "toast_admin_only": {"label": "Admin Only", "emoji": "🛡️", "custom_emoji_id": None, "token_map": []},
+    "toast_back_menu": {"label": "Back Menu", "emoji": "↩️", "custom_emoji_id": None, "token_map": []},
+    "toast_select_plan": {"label": "Select Plan", "emoji": "📌", "custom_emoji_id": None, "token_map": []},
+    "toast_enter_count": {"label": "Enter Count", "emoji": "🔢", "custom_emoji_id": None, "token_map": []},
+    "toast_keys_created": {"label": "Keys Claimed", "emoji": "✅", "custom_emoji_id": None, "token_map": []},
+    "toast_plans_reset": {"label": "Plans Reset", "emoji": "♻️", "custom_emoji_id": None, "token_map": []},
+    "toast_section_opened": {"label": "Section Opened", "emoji": "📂", "custom_emoji_id": None, "token_map": []},
+    "toast_plan_selected": {"label": "Plan Selected", "emoji": "✔️", "custom_emoji_id": None, "token_map": []},
+    "toast_send_price": {"label": "Send Price", "emoji": "💰", "custom_emoji_id": None, "token_map": []},
+    "toast_send_time": {"label": "Send Time", "emoji": "🕒", "custom_emoji_id": None, "token_map": []},
+    "toast_editor_list": {"label": "Editor List", "emoji": "📝", "custom_emoji_id": None, "token_map": []},
+    "toast_all_reset": {"label": "All Reset", "emoji": "♻️", "custom_emoji_id": None, "token_map": []},
+    "toast_send_text": {"label": "Send Text", "emoji": "✏️", "custom_emoji_id": None, "token_map": []},
+    "toast_send_emoji": {"label": "Send Emoji", "emoji": "✨", "custom_emoji_id": None, "token_map": []},
+    "toast_emoji_cleared": {"label": "Emoji Cleared", "emoji": "🧹", "custom_emoji_id": None, "token_map": []},
+    "toast_edit_opened": {"label": "Edit Opened", "emoji": "🛠️", "custom_emoji_id": None, "token_map": []},
+    "toast_choose_method": {"label": "Choose Method", "emoji": "🎛️", "custom_emoji_id": None, "token_map": []},
+    "toast_no_stock": {"label": "No Stock", "emoji": "📭", "custom_emoji_id": None, "token_map": []},
+    "toast_stock_loaded": {"label": "Stock Loaded", "emoji": "📦", "custom_emoji_id": None, "token_map": []},
 }
 
 FEATURE_EDITOR_HIDE_KEYS = {
@@ -574,9 +574,30 @@ def claim_keys_from_stock(platform, duration, count=1, assigned_to=None):
     return claimed, remaining
 
 # ============================================================
-# DYNAMIC FEATURE SYSTEM (SAFE MERGE)
+# DYNAMIC FEATURE SYSTEM (BACKUP + RESTORE + SAFE MERGE)
 # ============================================================
 _FEATURES_CACHE = {"data": None, "expires_at": 0.0}
+
+def save_features_snapshot(label="auto_backup"):
+    current = get_features(force_refresh=True)
+    settings_collection.update_one(
+        {"_id": "custom_features_backup"},
+        {"$set": {"label": label, "saved_at": time.time(), "features": current}},
+        upsert=True,
+    )
+
+def restore_features_snapshot():
+    snap = settings_collection.find_one({"_id": "custom_features_backup"})
+    if not snap or not isinstance(snap.get("features"), dict):
+        return False
+    _FEATURES_CACHE["data"] = snap["features"]
+    _FEATURES_CACHE["expires_at"] = time.time() + 60.0
+    settings_collection.update_one(
+        {"_id": "custom_features"},
+        {"$set": {"features": snap["features"]}},
+        upsert=True,
+    )
+    return True
 
 def get_features(force_refresh=False):
     now = time.time()
@@ -635,10 +656,12 @@ def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, cle
         {"$set": {"features": features}},
         upsert=True,
     )
+    save_features_snapshot("auto_on_edit")
 
 def reset_all_features(force=False):
     if not force:
         return False
+    save_features_snapshot("before_reset")
     reset_map = {k: v.copy() for k, v in DEFAULT_FEATURES.items()}
     _FEATURES_CACHE["data"] = reset_map
     _FEATURES_CACHE["expires_at"] = time.time() + 60.0
@@ -896,30 +919,13 @@ def _utf16_offset_to_char_index(text, offset):
     return len(raw[:max(0, offset) * 2].decode("utf-16-le", errors="ignore"))
 
 def build_receipt_template_from_message(message):
-    """Store message text, custom emoji placeholders and Telegram formatting spans."""
     source = message.text or message.caption or ""
     entities = list(message.entities or []) + list(message.caption_entities or [])
     custom = extract_custom_emoji_tokens_from_message(message)
-    replacements = []
-    for item in custom:
-        replacements.append((item["offset"], item["offset"] + item["length"], item["token"]))
-    # Build custom-emoji-tokenized text first, tracking source UTF-16 boundaries.
-    chunks = []
-    cursor_units = 0
+    replacements = [(item["offset"], item["offset"] + item["length"], item["token"]) for item in custom]
     source_units = len(source.encode("utf-16-le")) // 2
-    for start, end, token in sorted(replacements):
-        if start < cursor_units or end > source_units:
-            continue
-        a = _utf16_offset_to_char_index(source, cursor_units)
-        b = _utf16_offset_to_char_index(source, start)
-        chunks.append(source[a:b])
-        chunks.append(token)
-        cursor_units = end
-    chunks.append(source[_utf16_offset_to_char_index(source, cursor_units):])
-    tokenized = "".join(chunks)
     token_map = [(x["token"], x["emo_char"], x["custom_emoji_id"]) for x in custom]
 
-    # Formatting markers are placed at source boundaries; custom emoji entities are handled separately.
     supported = {"bold", "italic", "underline", "strikethrough", "spoiler", "code", "pre", "blockquote", "expandable_blockquote", "text_link"}
     starts, ends = {}, {}
     format_map = []
@@ -931,7 +937,6 @@ def build_receipt_template_from_message(message):
         start, end = int(ent.offset), int(ent.offset + ent.length)
         if start < 0 or end > source_units or end <= start:
             continue
-        # Avoid wrapping custom emoji placeholders; formatting around them remains valid.
         sm = f"__FMT_S_{idx}__"
         em = f"__FMT_E_{idx}__"
         meta = {"start": sm, "end": em, "type": typ}
@@ -944,34 +949,25 @@ def build_receipt_template_from_message(message):
         ends.setdefault(end, []).append(em)
         idx += 1
 
-    # Insert markers into the tokenized text by source positions, accounting for CE replacements.
-    events = []
-    for pos, markers in starts.items():
-        events.append((pos, 0, markers))
-    for pos, markers in ends.items():
-        events.append((pos, 1, markers))
-    if events:
-        # Rebuild from original source while replacing custom emoji spans and injecting markers.
-        all_positions = sorted(set(starts) | set(ends) | {x[0] for x in replacements} | {x[1] for x in replacements})
-        out, cur = [], 0
-        repl_by_start = {a: (b, tok) for a, b, tok in replacements}
-        for pos in all_positions:
-            if pos < cur:
-                continue
-            out.append(source[_utf16_offset_to_char_index(source, cur):_utf16_offset_to_char_index(source, pos)])
-            # Closing markers first, then opening markers at a shared boundary.
-            for marker in ends.get(pos, []):
-                out.append(marker)
-            for marker in starts.get(pos, []):
-                out.append(marker)
-            if pos in repl_by_start:
-                end, tok = repl_by_start[pos]
-                out.append(tok)
-                cur = end
-            else:
-                cur = pos
-        out.append(source[_utf16_offset_to_char_index(source, cur):])
-        tokenized = "".join(out)
+    all_positions = sorted(set(starts) | set(ends) | {x[0] for x in replacements} | {x[1] for x in replacements})
+    out, cur = [], 0
+    repl_by_start = {a: (b, tok) for a, b, tok in replacements}
+    for pos in all_positions:
+        if pos < cur:
+            continue
+        out.append(source[_utf16_offset_to_char_index(source, cur):_utf16_offset_to_char_index(source, pos)])
+        for marker in ends.get(pos, []):
+            out.append(marker)
+        for marker in starts.get(pos, []):
+            out.append(marker)
+        if pos in repl_by_start:
+            end, tok = repl_by_start[pos]
+            out.append(tok)
+            cur = end
+        else:
+            cur = pos
+    out.append(source[_utf16_offset_to_char_index(source, cur):])
+    tokenized = "".join(out)
     return tokenized, token_map, format_map
 
 def _apply_format_markers(rendered, format_map, token_map=None):
@@ -1118,43 +1114,50 @@ def _append_mono_entity(text, entities_list, target_value):
     if offset + length <= len(text.encode("utf-16-le")) // 2:
         entities_list.append(types.MessageEntity(type="code", offset=offset, length=length))
 
-def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, mono_key=None):
+def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, mono_key=None, force_bold=True):
     all_bindings = collect_all_feature_bindings(emoji_bindings)
-    if (all_bindings or extra_entities or mono_key) and text:
-        clean_text = text
-        rebuilt_entities = []
-        seen_spans = set()
-        max_units = len(clean_text.encode("utf-16-le")) // 2
-        for ent in (extra_entities or []):
-            span = (getattr(ent, "offset", -1), getattr(ent, "length", -1), getattr(ent, "type", None))
-            if span[0] >= 0 and span[1] > 0 and span[0] + span[1] <= max_units and span not in seen_spans:
-                seen_spans.add(span)
-                rebuilt_entities.append(ent)
-        for ent in _build_entities_from_bindings(clean_text, all_bindings):
-            span = (ent.offset, ent.length, getattr(ent, "type", None))
-            if span not in seen_spans:
-                seen_spans.add(span)
-                rebuilt_entities.append(ent)
-        _append_mono_entity(clean_text, rebuilt_entities, mono_key)
-        return bot.send_message(
-            chat_id,
-            clean_text,
-            entities=rebuilt_entities if rebuilt_entities else None,
-            reply_markup=reply_markup,
-        )
+    clean_text = text or ""
+    if not clean_text:
+        return bot.send_message(chat_id, "", reply_markup=reply_markup)
 
+    max_units = len(clean_text.encode("utf-16-le")) // 2
+    rebuilt_entities = []
+    seen_spans = set()
+
+    if force_bold and max_units > 0:
+        bold_ent = types.MessageEntity(type="bold", offset=0, length=max_units)
+        rebuilt_entities.append(bold_ent)
+        seen_spans.add((0, max_units, "bold"))
+
+    for ent in (extra_entities or []):
+        span = (getattr(ent, "offset", -1), getattr(ent, "length", -1), getattr(ent, "type", None))
+        if span[0] >= 0 and span[1] > 0 and span[0] + span[1] <= max_units and span not in seen_spans:
+            seen_spans.add(span)
+            rebuilt_entities.append(ent)
+
+    for ent in _build_entities_from_bindings(clean_text, all_bindings):
+        span = (ent.offset, ent.length, getattr(ent, "type", None))
+        if span not in seen_spans:
+            seen_spans.add(span)
+            rebuilt_entities.append(ent)
+
+    _append_mono_entity(clean_text, rebuilt_entities, mono_key)
     return bot.send_message(
         chat_id,
-        text,
-        parse_mode=parse_mode,
+        clean_text,
+        entities=rebuilt_entities if rebuilt_entities else None,
         reply_markup=reply_markup,
     )
 
-def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None, mono_key=None):
+def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None, mono_key=None, force_bold=True):
     clean_caption = (caption or "")[:1024]
+    max_units = len(clean_caption.encode("utf-16-le")) // 2
     rebuilt_entities = []
     seen_spans = set()
-    max_units = len(clean_caption.encode("utf-16-le")) // 2
+
+    if force_bold and max_units > 0:
+        rebuilt_entities.append(types.MessageEntity(type="bold", offset=0, length=max_units))
+        seen_spans.add((0, max_units, "bold"))
 
     for ent in (extra_entities or []):
         span = (getattr(ent, "offset", -1), getattr(ent, "length", -1), getattr(ent, "type", None))
@@ -1172,19 +1175,11 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
 
     _append_mono_entity(clean_caption, rebuilt_entities, mono_key)
 
-    if rebuilt_entities:
-        return bot.send_photo(
-            chat_id=chat_id,
-            photo=photo,
-            caption=clean_caption,
-            caption_entities=rebuilt_entities,
-            reply_markup=reply_markup,
-        )
-
     return bot.send_photo(
         chat_id=chat_id,
         photo=photo,
         caption=clean_caption,
+        caption_entities=rebuilt_entities if rebuilt_entities else None,
         reply_markup=reply_markup,
     )
 
@@ -1201,10 +1196,7 @@ def replace_ui_message(chat_id, text, emoji_bindings=None, reply_markup=None, pa
 # CUSTOM QR TEXT + MULTIPLE PREMIUM EMOJIS CONFIG HELPERS
 # ============================================================
 def get_qr_config():
-    cfg = {
-        "text_template": DEFAULT_QR_TEXT_TEMPLATE,
-        "token_map": [],
-    }
+    cfg = {"text_template": DEFAULT_QR_TEXT_TEMPLATE, "token_map": []}
     try:
         doc = loaders_collection.find_one({"loader_key": "qr_custom_config"})
         if doc:
@@ -1219,12 +1211,7 @@ def get_qr_config():
 def set_qr_text_and_emojis(template_str, token_map=None):
     loaders_collection.update_one(
         {"loader_key": "qr_custom_config"},
-        {
-            "$set": {
-                "text_template": template_str,
-                "token_map": token_map or [],
-            }
-        },
+        {"$set": {"text_template": template_str, "token_map": token_map or []}},
         upsert=True,
     )
 
@@ -1248,10 +1235,7 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         token_map=qcfg.get("token_map") or [],
         context_vars=ctx,
     )
-    bindings = []
-    for item in (qcfg.get("token_map") or []):
-        if isinstance(item, (list, tuple)) and len(item) >= 3:
-            bindings.append((item[1], str(item[2])))
+    bindings = [(item[1], str(item[2])) for item in (qcfg.get("token_map") or []) if isinstance(item, (list, tuple)) and len(item) >= 3]
     return rendered, bindings, custom_ents
 
 def _make_styled_btn(text, ceid=None, callback_data=None, url=None, copy_text=None):
@@ -1282,22 +1266,12 @@ def _make_styled_btn(text, ceid=None, callback_data=None, url=None, copy_text=No
 
 def build_copy_key_button(license_key):
     cfg = get_receipt_templates()["buyer"]
-    return _make_styled_btn(
-        text=cfg.get("btn_text") or "Copy Key",
-        ceid=cfg.get("btn_custom_emoji_id"),
-        copy_text=license_key,
-    )
+    return _make_styled_btn(text=cfg.get("btn_text") or "Copy Key", ceid=cfg.get("btn_custom_emoji_id"), copy_text=license_key)
 
 def get_qr_inline_keyboard(order_id):
     markup = types.InlineKeyboardMarkup(row_width=1)
     cancel_lbl = feat_plain_button_text("order_cancel") or "Order Cancel"
-    markup.add(
-        build_inline_button(
-            cancel_lbl,
-            callback_data=f"cancel_order_{order_id}",
-            feat_key="order_cancel",
-        )
-    )
+    markup.add(build_inline_button(cancel_lbl, callback_data=f"cancel_order_{order_id}", feat_key="order_cancel"))
     return markup
 
 def get_buyer_proof_inline_keyboard(license_key):
@@ -1321,13 +1295,7 @@ def get_admin_proof_inline_keyboard(user_id, username=None):
 def _encode_plan_payload(platform_str, duration_str, amount=None):
     plat = "ios" if "ios" in str(platform_str or "").lower() else "android"
     d_low = (duration_str or "1d").strip().lower()
-    dur_code_map = {
-        "5 hour": "5h", "5h": "5h",
-        "1 day": "1d", "1d": "1d",
-        "2 day": "2d", "2d": "2d",
-        "7 day": "7d", "7d": "7d",
-        "30 day": "30d", "30d": "30d",
-    }
+    dur_code_map = {"5 hour": "5h", "5h": "5h", "1 day": "1d", "1d": "1d", "2 day": "2d", "2d": "2d", "7 day": "7d", "7d": "7d", "30 day": "30d", "30d": "30d"}
     dur_code = dur_code_map.get(d_low) or re.sub(r"[^a-z0-9]+", "", d_low) or "1d"
     return f"buy_{plat}_{dur_code}"[:64]
 
@@ -1340,13 +1308,7 @@ def _decode_plan_payload(payload_str):
         return None
     plat = "ios" if parts[1] == "ios" else "android"
     dur_raw = "_".join(parts[2:])
-    dur_map = {
-        "5h": "5 Hour", "5_hour": "5 Hour",
-        "1d": "1 Day", "1_day": "1 Day",
-        "2d": "2 Day", "2_day": "2 Day",
-        "7d": "7 Day", "7_day": "7 Day",
-        "30d": "30 Day", "30_day": "30 Day",
-    }
+    dur_map = {"5h": "5 Hour", "5_hour": "5 Hour", "1d": "1 Day", "1_day": "1 Day", "2d": "2 Day", "2_day": "2 Day", "7d": "7 Day", "7_day": "7 Day", "30d": "30 Day", "30_day": "30 Day"}
     duration = dur_map.get(dur_raw)
     if not duration:
         all_plans = get_all_plans()
@@ -1361,7 +1323,6 @@ def _decode_plan_payload(payload_str):
                 break
     if not duration:
         return None
-
     pm = get_all_plans()
     groups = ["win_ios", "aurix_ios"] if plat == "ios" else ["android"]
     db_amount = None
@@ -1370,7 +1331,6 @@ def _decode_plan_payload(payload_str):
         if match is not None:
             db_amount = int(match)
             break
-
     return {"platform": plat, "duration": duration, "amount": db_amount}
 
 def get_channel_proof_inline_keyboard(platform_str="android", duration_str="", amount=None):
@@ -1386,21 +1346,9 @@ def get_channel_proof_inline_keyboard(platform_str="android", duration_str="", a
     payload = _encode_plan_payload(platform_str, duration_str, amount)
     markup = types.InlineKeyboardMarkup(row_width=1)
     if bot_username:
-        markup.add(
-            _make_styled_btn(
-                text=label,
-                ceid=ceid,
-                url=f"https://t.me/{bot_username}?start={payload}",
-            )
-        )
+        markup.add(_make_styled_btn(text=label, ceid=ceid, url=f"https://t.me/{bot_username}?start={payload}"))
     else:
-        markup.add(
-            _make_styled_btn(
-                text=label,
-                ceid=ceid,
-                callback_data="open_purchase_key",
-            )
-        )
+        markup.add(_make_styled_btn(text=label, ceid=ceid, callback_data="open_purchase_key"))
     return markup
 
 def get_how_to_buy_text():
@@ -1427,22 +1375,27 @@ def get_next_id(sequence_name):
     return result["seq"]
 
 # ============================================================
-# HELPER: FORMAT IDENTITY & CUSTOM RECEIPT CAPTIONS
+# HELPER: FORMAT IDENTITY & CUSTOM RECEIPT CAPTIONS (FIRST 2 + ** + LAST 2)
 # ============================================================
 def mask_receipt_identifier(value):
-    """Expose only the first two and last two characters of a public identifier."""
-    raw = str(value or "")
-    if not raw or raw == "HIDDEN":
+    raw = str(value or "").strip()
+    if not raw or raw.upper() == "HIDDEN":
         return "HIDDEN"
     if len(raw) <= 4:
-        return raw[0] + ("•" * max(0, len(raw) - 2)) + (raw[-1] if len(raw) > 1 else "")
-    return raw[:2] + ("•" * min(8, len(raw) - 4)) + raw[-2:]
+        return f"{raw[:1]}**" if len(raw) > 1 else "**"
+    return f"{raw[:2]}**{raw[-2:]}"
 
 def mask_license_key(value):
     return mask_receipt_identifier(value)
 
 def mask_upi_id(value):
-    return mask_receipt_identifier(value)
+    raw = str(value or "").strip()
+    if not raw or raw.upper() == "HIDDEN":
+        return "HIDDEN"
+    if "@" in raw:
+        user_part, domain_part = raw.split("@", 1)
+        return f"{mask_receipt_identifier(user_part)}@{domain_part}"
+    return mask_receipt_identifier(raw)
 
 def format_buyer_display(name, username=None, user_id=None, hide_user=False):
     if hide_user:
@@ -1494,7 +1447,7 @@ def render_receipt_target_caption(
             "utr": mask_receipt_identifier(utr),
             "ref_tail": mask_receipt_identifier(ref_tail),
             "buyer_name": mask_receipt_identifier(buyer_name),
-            "buyer_handle": mask_receipt_identifier(handle),
+            "buyer_handle": mask_receipt_identifier(str(buyer_username or handle).lstrip("@")),
             "user_id": mask_receipt_identifier(user_id),
             "license_key": mask_license_key(license_key),
             "time": time_str,
@@ -1523,11 +1476,7 @@ def render_receipt_target_caption(
         context_vars=ctx,
         format_map=t_cfg.get("format_map") or [],
     )
-    bindings = [
-        (item[1], str(item[2]))
-        for item in (t_cfg.get("token_map") or [])
-        if isinstance(item, (list, tuple)) and len(item) >= 3
-    ]
+    bindings = [(item[1], str(item[2])) for item in (t_cfg.get("token_map") or []) if isinstance(item, (list, tuple)) and len(item) >= 3]
     return rendered, bindings, custom_ents
 
 def collect_receipt_emoji_bindings(duration=""):
@@ -1673,8 +1622,8 @@ def build_verified_receipt_card(
 
     now_ist = format_ist_timestamp()
     if public_mask:
-        buyer_handle = f"@{str(buyer_username).lstrip('@')}" if buyer_username else "NO USERNAME"
-        buyer_full = f"{mask_receipt_identifier(buyer_name)} ({mask_receipt_identifier(buyer_handle)} · {mask_receipt_identifier(user_id)})"
+        buyer_handle = f"@{mask_receipt_identifier(str(buyer_username or '').lstrip('@'))}" if buyer_username else "NO USERNAME"
+        buyer_full = f"{mask_receipt_identifier(buyer_name)} ({buyer_handle} · {mask_receipt_identifier(user_id)})"
         order_disp = f"#{mask_receipt_identifier(order_id_str)}"
     else:
         buyer_full = format_buyer_display(buyer_name, buyer_username, user_id, hide_user=hide_user)
@@ -1710,7 +1659,7 @@ def build_verified_receipt_card(
         stamp_sub = "AUTO-DELIVERY ON REFILL"
         stamp_color = (180, 83, 9, 225)
     else:
-        is_masked = "•" in str(license_key or "")
+        is_masked = "**" in str(license_key or "")
         key_lbl = "DIGITAL LICENSE KEY (HIDDEN)" if hide_key else ("DIGITAL LICENSE KEY (MASKED)" if is_masked else "DIGITAL LICENSE KEY (FULL)")
         key_disp = "HIDDEN" if hide_key else str(license_key)
         box_fill = (242, 247, 255, 255)
@@ -1797,1615 +1746,15 @@ def _publish_proof_to_channel(
         )
         channel_markup = get_channel_proof_inline_keyboard(platform_str, duration_str, amount)
         if channel_card:
-            send_photo_with_custom_emojis(
-                PROOF_CHANNEL,
-                photo=channel_card,
-                caption=channel_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=c_ents,
-                reply_markup=channel_markup,
-            )
+            send_photo_with_custom_emojis(PROOF_CHANNEL, photo=channel_card, caption=channel_caption, emoji_bindings=receipt_bindings, extra_entities=c_ents, reply_markup=channel_markup)
         else:
-            send_formatted_with_custom_emojis(
-                PROOF_CHANNEL,
-                channel_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=c_ents,
-                reply_markup=channel_markup,
-            )
+            send_formatted_with_custom_emojis(PROOF_CHANNEL, channel_caption, emoji_bindings=receipt_bindings, extra_entities=c_ents, reply_markup=channel_markup)
     except Exception as e:
         print(f"PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {e}")
 
 # ============================================================
-# HELPER: BUILD STYLED QR CARD IMAGE
+# FEATURE EDITOR (WITH RESTORE BACKUP BUTTON)
 # ============================================================
-def _fetch_qr_pil_image(upi_url, qr_url=None):
-    if not HAS_PIL:
-        return None
-    if qr_url:
-        try:
-            r = http_session.get(qr_url, timeout=5)
-            if r.status_code == 200 and r.content:
-                return Image.open(io.BytesIO(r.content)).convert("RGB")
-        except Exception:
-            pass
-    if HAS_QRCODE:
-        return qrcode.make(upi_url).convert("RGB")
-    return None
-
-def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
-    qr_pil = _fetch_qr_pil_image(upi_url, qr_url=qr_url)
-    if not HAS_PIL or qr_pil is None:
-        return build_qr_payload(upi_url, "qr")
-
-    card_w, card_h = 640, 820
-    card = Image.new("RGB", (card_w, card_h), (15, 18, 28))
-    draw = ImageDraw.Draw(card)
-
-    draw.rectangle([0, 0, card_w, 12], fill=(0, 200, 150))
-    draw.rounded_rectangle([24, 24, card_w - 24, card_h - 24], radius=24, outline=(45, 55, 78), width=2)
-
-    font_lg = ImageFont.load_default()
-    font_md = ImageFont.load_default()
-
-    amt_str = f"₹{float(amount):.2f}" if str(amount).replace(".", "", 1).isdigit() else f"₹{amount}"
-    plat_lbl = str(platform_title).upper()
-    plan_lbl = f"{plan_title}  •  {amt_str}"
-
-    draw.text((48, 52), OWNER_USERNAME, fill=(0, 220, 165), font=font_lg)
-    draw.text((48, 86), f"PLATFORM: {plat_lbl}", fill=(240, 244, 255), font=font_lg)
-    draw.text((48, 122), f"PLAN & PRICE: {plan_lbl}", fill=(255, 212, 85), font=font_lg)
-
-    qr_box_size = 420
-    qr_resized = qr_pil.resize((qr_box_size, qr_box_size))
-    qr_x = (card_w - qr_box_size) // 2
-    qr_y = 180
-    draw.rounded_rectangle([qr_x - 18, qr_y - 18, qr_x + qr_box_size + 18, qr_y + qr_box_size + 18], radius=20, fill=(255, 255, 255))
-    card.paste(qr_resized, (qr_x, qr_y))
-
-    if order_ref:
-        draw.text((48, 650), f"ORDER: {order_ref}", fill=(175, 188, 215), font=font_md)
-    draw.text((48, 686), "UPI INSTANT PAY  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
-    draw.text((48, 722), "VALID FOR 10 MINUTES", fill=(255, 130, 130), font=font_md)
-
-    bio = io.BytesIO()
-    card.save(bio, format="PNG")
-    bio.seek(0)
-    bio.name = "qr_card.png"
-    return bio
-
-def build_qr_payload(upi_url, tag="qr"):
-    if HAS_QRCODE:
-        qr_img = qrcode.make(upi_url)
-        bio = io.BytesIO()
-        qr_img.save(bio, format="PNG")
-        bio.seek(0)
-        bio.name = f"{tag}.png"
-        return bio
-    return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
-
-# ============================================================
-# FAMGATEWAY API CLIENT
-# ============================================================
-def _fam_headers():
-    return {
-        "Content-Type": "application/json",
-        "X-Api-Key": FAM_API_KEY,
-        "Authorization": f"Bearer {FAM_API_KEY}",
-    }
-
-def famgateway_create_order(amount, customer_name="User"):
-    if not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
-        raise RuntimeError("FAM_API_KEY missing")
-
-    url = f"{FAMGATEWAY_BASE_URL}/api/create-order"
-    payload = {
-        "api_key": FAM_API_KEY,
-        "amount": float(amount),
-        "customer_name": str(customer_name or "User"),
-    }
-    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=7)
-    resp.raise_for_status()
-
-    body = resp.json()
-    d = body.get("data") if isinstance(body.get("data"), dict) else {}
-    if body.get("status") != "success" or not d.get("order_id"):
-        raise RuntimeError(f"Invalid response: {body}")
-
-    return {
-        "gateway_order_id": str(d["order_id"]),
-        "qr_url": d.get("qr_url"),
-        "checkout_url": d.get("checkout_url"),
-        "upi_intent": d.get("upi_intent"),
-        "payable_amount": d.get("payable_amount", amount),
-        "upi_id": d.get("upi_id") or UPI_ID,
-        "expires_at_ist": d.get("expires_at_ist"),
-    }
-
-def famgateway_verify_order(gateway_order_id):
-    if not gateway_order_id or not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
-        return None
-
-    url = f"{FAMGATEWAY_BASE_URL}/api/verify-order.php"
-    try:
-        resp = http_session.get(
-            url,
-            headers={"X-Api-Key": FAM_API_KEY, "Authorization": f"Bearer {FAM_API_KEY}"},
-            params={"api_key": FAM_API_KEY, "order_id": str(gateway_order_id)},
-            timeout=5,
-        )
-        if resp.status_code != 200:
-            return None
-
-        body = resp.json()
-        d = body.get("data") if isinstance(body.get("data"), dict) else body
-        status_val = str(body.get("status") or d.get("status") or "").strip().lower()
-        if status_val == "success":
-            ss_url = (
-                d.get("screenshot_url")
-                or d.get("payment_screenshot")
-                or d.get("screenshot")
-                or d.get("proof_url")
-                or d.get("image_url")
-                or body.get("screenshot_url")
-                or body.get("screenshot")
-                or ""
-            )
-            return {
-                "utr": d.get("utr") or body.get("utr") or "",
-                "sender_name": d.get("sender_name") or body.get("sender_name") or "",
-                "amount": d.get("amount") or body.get("amount") or "",
-                "screenshot_url": str(ss_url).strip(),
-            }
-        return None
-    except Exception:
-        return None
-
-# ============================================================
-# HELPER: SETUP LINKS
-# ============================================================
-def get_setup_link(platform):
-    plat_key = f"setup_link_{(platform or 'android').strip().lower()}"
-    doc = loaders_collection.find_one({"loader_key": plat_key}, {"setup_link": 1})
-    if doc and doc.get("setup_link"):
-        link_val = str(doc["setup_link"]).strip()
-        if link_val:
-            return link_val
-    return ""
-
-def normalize_url(url_str):
-    cleaned = (url_str or "").strip()
-    if not cleaned:
-        return ""
-    if cleaned.startswith("http://") or cleaned.startswith("https://"):
-        return cleaned
-    if "." in cleaned and " " not in cleaned:
-        return f"https://{cleaned}"
-    return cleaned
-
-# ============================================================
-# USER STATE & TRACKING
-# ============================================================
-user_states = {}
-admin_reply_map = {}
-user_last_notif = {}
-
-def is_blocked(user_id):
-    if user_id == ADMIN_ID:
-        return False
-    return blocked_collection.find_one({"user_id": user_id}, {"_id": 1}) is not None
-
-def forward_message_to_admin(message):
-    try:
-        user = message.from_user
-        user_id = user.id
-        if is_blocked(user_id):
-            return
-
-        users_collection.update_one(
-            {"user_id": user_id},
-            {
-                "$set": {
-                    "user_id": user_id,
-                    "username": user.username,
-                    "first_name": user.first_name,
-                }
-            },
-            upsert=True,
-        )
-        current_time = time.time()
-        if user_id not in user_last_notif or (current_time - user_last_notif[user_id]) > 86400:
-            user_last_notif[user_id] = current_time
-            username = f"@{user.username}" if user.username else "NO USERNAME"
-            first_name = get_raw_user_name(user)
-            info_text = (
-                f"{feat_text('support')}\n"
-                f"├ Name: {first_name}\n"
-                f"├ Id: `{user_id}`\n"
-                f"└ Handle: {username}"
-            )
-            sent_info = send_formatted_with_custom_emojis(ADMIN_ID, info_text, parse_mode="Markdown")
-            admin_reply_map[sent_info.message_id] = user_id
-
-        sent_forward = bot.forward_message(ADMIN_ID, message.chat.id, message.id)
-        admin_reply_map[sent_forward.message_id] = user_id
-    except Exception as e:
-        print(f"ERROR FORWARDING MESSAGE TO ADMIN: {e}")
-
-# ============================================================
-# QUEUE DELIVERY & AUTO-FLUSH HELPERS
-# ============================================================
-def deliver_key_to_order(order_doc, license_key, admin_chat_id=None):
-    order_id = order_doc["id"]
-    user_id = order_doc["user_id"]
-    platform = order_doc.get("platform", "android")
-    duration = order_doc.get("duration", "1 Day")
-    plan_display = order_doc.get("plan_display", duration)
-    gw_order_id = order_doc.get("gateway_order_id") or str(order_id)
-    amount_val = order_doc.get("paid_amount") or order_doc.get("payable_amount") or order_doc.get("amount") or ""
-    utr_val = order_doc.get("utr") or ""
-
-    orders_collection.update_one(
-        {"id": order_id},
-        {"$set": {"status": "approved", "delivered_key": license_key, "delivered_at": time.time()}},
-    )
-
-    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-    buyer_name = u_doc.get("first_name") or "User"
-    buyer_username = u_doc.get("username") or ""
-
-    user_caption, b_bind, b_ents = render_receipt_target_caption(
-        target="buyer",
-        order_id_str=gw_order_id,
-        amount=amount_val,
-        platform_str=platform,
-        plan_str=plan_display,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        user_id=user_id,
-        license_key=license_key,
-        utr=utr_val,
-        status_text="DELIVERED INSTANTLY ✅",
-    )
-
-    receipt_bindings = collect_receipt_emoji_bindings(duration) + b_bind
-    receipt_user = build_verified_receipt_card(
-        order_id_str=gw_order_id,
-        amount=amount_val,
-        platform_str=platform,
-        plan_str=plan_display,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        license_key=license_key,
-        utr=utr_val,
-        user_id=user_id,
-        queued_stock=False,
-        hide_user=False,
-        hide_key=False,
-    )
-
-    user_markup = get_buyer_proof_inline_keyboard(license_key)
-    if receipt_user:
-        send_photo_with_custom_emojis(
-            user_id,
-            photo=receipt_user,
-            caption=user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
-    else:
-        send_formatted_with_custom_emojis(
-            user_id,
-            user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
-
-    _notify_admin_payment_success(order_doc, license_key, gw_order_id, {"utr": utr_val, "amount": amount_val})
-    _publish_proof_to_channel(
-        gateway_order_id=gw_order_id,
-        amount=amount_val,
-        platform_str=platform,
-        plan_str=plan_display,
-        duration_str=duration,
-        utr=utr_val,
-        queued_stock=False,
-        license_key=license_key,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        user_id=user_id,
-    )
-    if admin_chat_id:
-        replace_ui_message(admin_chat_id, f"Auto-Sent Order `#{order_id}` → `{user_id}`", parse_mode="Markdown")
-
-def flush_queued_orders_for_stock(platform, duration, admin_chat_id=None):
-    queued_orders = list(
-        orders_collection.find(
-            {"platform": platform, "duration": duration, "status": "paid_no_stock"}
-        ).sort("id", ASCENDING)
-    )
-    for order_doc in queued_orders:
-        claimed = keys_collection.find_one_and_update(
-            {"platform": platform, "duration": duration, "status": "unused"},
-            {
-                "$set": {
-                    "status": "used",
-                    "assigned_to": order_doc["user_id"],
-                    "assigned_at": time.time(),
-                }
-            },
-            return_document=True,
-        )
-        if not claimed:
-            break
-        locked = orders_collection.find_one_and_update(
-            {"id": order_doc["id"], "status": "paid_no_stock"},
-            {"$set": {"status": "processing"}},
-            return_document=True,
-        )
-        if not locked:
-            keys_collection.update_one(
-                {"id": claimed["id"]},
-                {"$set": {"status": "unused", "assigned_to": None, "assigned_at": None}},
-            )
-            continue
-        deliver_key_to_order(locked, claimed["license_key"], admin_chat_id=admin_chat_id)
-
-# ============================================================
-# AUTO PAYMENT VERIFICATION & KEY DELIVERY
-# ============================================================
-def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None, payment_info=None):
-    locked_order = orders_collection.find_one_and_update(
-        {"id": order_id, "status": "pending"},
-        {"$set": {"status": "processing"}},
-        return_document=True,
-    )
-    if not locked_order:
-        return False, "already_handled", None
-
-    user_id = locked_order["user_id"]
-    platform = locked_order.get("platform", "android")
-    duration = locked_order["duration"]
-    plan_display = locked_order.get("plan_display", duration)
-    gw_order_id = locked_order.get("gateway_order_id") or str(order_id)
-    utr_val = (payment_info or {}).get("utr") or ""
-    amount_val = (payment_info or {}).get("amount") or locked_order.get("payable_amount") or locked_order.get("amount") or ""
-
-    assigned_key = keys_collection.find_one_and_update(
-        {"platform": platform, "duration": duration, "status": "unused"},
-        {"$set": {"status": "used", "assigned_to": user_id, "assigned_at": time.time()}},
-        return_document=True,
-    )
-    if not assigned_key:
-        orders_collection.update_one(
-            {"id": order_id, "status": {"$nin": ["paid_no_stock", "approved"]}},
-            {
-                "$set": {
-                    "status": "paid_no_stock",
-                    "paid_at": time.time(),
-                    "utr": utr_val,
-                    "paid_amount": amount_val,
-                }
-            },
-        )
-
-        st = user_states.get(user_id)
-        target_qr_id = qr_msg_id or (st.get("qr_msg_id") if st and st.get("order_id") == order_id else None)
-        target_txt_id = text_msg_id or (st.get("text_msg_id") if st and st.get("order_id") == order_id else None)
-        target_chat_id = chat_id or user_id
-        if st and st.get("order_id") == order_id:
-            user_states.pop(user_id, None)
-        for mid in [target_qr_id, target_txt_id]:
-            if mid:
-                try:
-                    bot.delete_message(target_chat_id, mid)
-                except Exception:
-                    pass
-
-        u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-        buyer_name = u_doc.get("first_name") or "User"
-        buyer_username = u_doc.get("username") or ""
-
-        user_msg, b_bind, b_ents = render_receipt_target_caption(
-            target="buyer",
-            order_id_str=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            user_id=user_id,
-            license_key="QUEUED (WAIT FOR STOCK)",
-            utr=utr_val,
-            status_text="WAIT FOR STOCK (NO REFUND) ⏳",
-        )
-        receipt_bindings = collect_receipt_emoji_bindings(duration) + b_bind
-        receipt_user = build_verified_receipt_card(
-            order_id_str=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            license_key="QUEUED",
-            utr=utr_val,
-            user_id=user_id,
-            queued_stock=True,
-            hide_user=False,
-            hide_key=False,
-        )
-        user_markup = get_buyer_proof_inline_keyboard("QUEUED (WAIT FOR STOCK)")
-        if receipt_user:
-            send_photo_with_custom_emojis(user_id, photo=receipt_user, caption=user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
-        else:
-            send_formatted_with_custom_emojis(user_id, user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
-
-        admin_alert, a_bind, a_ents = render_receipt_target_caption(
-            target="admin",
-            order_id_str=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            user_id=user_id,
-            license_key="QUEUED (STOCK EMPTY)",
-            utr=utr_val,
-            status_text="PAID — STOCK EMPTY (AUTO-QUEUE) ⚠️",
-        )
-        alert_markup = get_admin_proof_inline_keyboard(user_id, buyer_username)
-        receipt_admin = build_verified_receipt_card(
-            order_id_str=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            license_key="QUEUED",
-            utr=utr_val,
-            user_id=user_id,
-            queued_stock=True,
-            hide_user=False,
-            hide_key=False,
-        )
-        if receipt_admin:
-            send_photo_with_custom_emojis(ADMIN_ID, photo=receipt_admin, caption=admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
-        else:
-            send_formatted_with_custom_emojis(ADMIN_ID, admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
-
-        _publish_proof_to_channel(
-            gateway_order_id=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            duration_str=duration,
-            utr=utr_val,
-            queued_stock=True,
-        )
-        return False, "paid_no_stock", locked_order
-
-    orders_collection.update_one({"id": order_id}, {"$set": {"status": "approved", "utr": utr_val}})
-
-    st = user_states.get(user_id)
-    target_qr_id = qr_msg_id or (st.get("qr_msg_id") if st and st.get("order_id") == order_id else None)
-    target_txt_id = text_msg_id or (st.get("text_msg_id") if st and st.get("order_id") == order_id else None)
-    target_chat_id = chat_id or user_id
-    if st and st.get("order_id") == order_id:
-        user_states.pop(user_id, None)
-
-    for mid in [target_qr_id, target_txt_id]:
-        if mid:
-            try:
-                bot.delete_message(target_chat_id, mid)
-            except Exception:
-                pass
-
-    license_key = assigned_key["license_key"]
-    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-    buyer_name = u_doc.get("first_name") or "User"
-    buyer_username = u_doc.get("username") or ""
-
-    user_caption, b_bind, b_ents = render_receipt_target_caption(
-        target="buyer",
-        order_id_str=gw_order_id,
-        amount=amount_val,
-        platform_str=platform,
-        plan_str=plan_display,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        user_id=user_id,
-        license_key=license_key,
-        utr=utr_val,
-        status_text="DELIVERED INSTANTLY ✅",
-    )
-    receipt_bindings = collect_receipt_emoji_bindings(duration) + b_bind
-    receipt_user = build_verified_receipt_card(
-        order_id_str=gw_order_id,
-        amount=amount_val,
-        platform_str=platform,
-        plan_str=plan_display,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        license_key=license_key,
-        utr=utr_val,
-        user_id=user_id,
-        queued_stock=False,
-        hide_user=False,
-        hide_key=False,
-    )
-    user_markup = get_buyer_proof_inline_keyboard(license_key)
-    if receipt_user:
-        send_photo_with_custom_emojis(
-            user_id,
-            photo=receipt_user,
-            caption=user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
-    else:
-        send_formatted_with_custom_emojis(
-            user_id,
-            user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
-
-    return True, license_key, locked_order
-
-def _notify_admin_payment_success(order_doc, license_key, gateway_order_id, payment_info):
-    user_id = order_doc.get("user_id")
-    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-    buyer_username = u_doc.get("username") or ""
-    first_name = u_doc.get("first_name") or "User"
-    amount = (payment_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or ""
-    utr = (payment_info or {}).get("utr") or ""
-    plan_str = order_doc.get("plan_display", order_doc.get("duration", ""))
-    platform_str = order_doc.get("platform", "android")
-    duration_str = order_doc.get("duration", "")
-
-    admin_caption, a_bind, a_ents = render_receipt_target_caption(
-        target="admin",
-        order_id_str=gateway_order_id,
-        amount=amount,
-        platform_str=platform_str,
-        plan_str=plan_str,
-        buyer_name=first_name,
-        buyer_username=buyer_username,
-        user_id=user_id,
-        license_key=license_key,
-        utr=utr,
-        status_text="DELIVERED INSTANTLY ✅",
-    )
-    receipt_bindings = collect_receipt_emoji_bindings(duration_str) + a_bind
-    admin_markup = get_admin_proof_inline_keyboard(user_id, buyer_username)
-
-    receipt_admin = build_verified_receipt_card(
-        order_id_str=gateway_order_id,
-        amount=amount,
-        platform_str=platform_str,
-        plan_str=plan_str,
-        buyer_name=first_name,
-        buyer_username=buyer_username,
-        license_key=license_key,
-        utr=utr,
-        user_id=user_id,
-        queued_stock=False,
-        hide_user=False,
-        hide_key=False,
-    )
-
-    if receipt_admin:
-        try:
-            send_photo_with_custom_emojis(
-                ADMIN_ID,
-                photo=receipt_admin,
-                caption=admin_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=a_ents,
-                reply_markup=admin_markup,
-                mono_key=license_key,
-            )
-            return
-        except Exception:
-            pass
-
-    ss_url = normalize_url((payment_info or {}).get("screenshot_url") or "")
-    if ss_url:
-        try:
-            r = http_session.get(ss_url, timeout=8)
-            if r.status_code == 200 and r.content:
-                bio = io.BytesIO(r.content)
-                bio.name = "payment_ss.jpg"
-                send_photo_with_custom_emojis(
-                    ADMIN_ID,
-                    photo=bio,
-                    caption=admin_caption,
-                    emoji_bindings=receipt_bindings,
-                    extra_entities=a_ents,
-                    reply_markup=admin_markup,
-                    mono_key=license_key,
-                )
-                return
-        except Exception:
-            pass
-
-    send_formatted_with_custom_emojis(ADMIN_ID, admin_caption, emoji_bindings=receipt_bindings, extra_entities=a_ents, reply_markup=admin_markup, mono_key=license_key)
-
-def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None, text_msg_id=None):
-    deadline = time.time() + QR_EXPIRE_SECONDS
-    while time.time() < deadline:
-        time.sleep(5)
-        row = orders_collection.find_one({"id": order_id}, {"status": 1})
-        if not row or row.get("status") != "pending":
-            return
-        paid_info = famgateway_verify_order(gateway_order_id)
-        if paid_info:
-            ok, result, order_doc = auto_fulfill_order(
-                order_id,
-                chat_id=chat_id,
-                qr_msg_id=qr_msg_id,
-                text_msg_id=text_msg_id,
-                payment_info=paid_info,
-            )
-            # auto_fulfill_order already sends the buyer, admin and channel receipts.
-            return
-
-# ============================================================
-# BACKGROUND WORKER (EXPIRED QR TOAST + CLEAN MESSAGE)
-# ============================================================
-def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text_msg_id=None):
-    time.sleep(QR_EXPIRE_SECONDS)
-    try:
-        row = orders_collection.find_one({"id": order_id}, {"status": 1})
-        if row and row.get("status") == "pending":
-            orders_collection.update_one({"id": order_id}, {"$set": {"status": "expired"}})
-            target_qr_id = qr_msg_id
-            target_txt_id = text_msg_id
-            st = user_states.get(user_id)
-            if st and st.get("order_id") == order_id:
-                target_qr_id = st.get("qr_msg_id") or target_qr_id
-                target_txt_id = st.get("text_msg_id") or target_txt_id
-                user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-
-            for mid in [target_qr_id, target_txt_id]:
-                if mid:
-                    try:
-                        bot.delete_message(chat_id, mid)
-                    except Exception:
-                        pass
-
-            try:
-                replace_ui_message(
-                    chat_id,
-                    f"{feat_text('toast_qr_expired')}\n{feat_text('order_cancel')}\n@{OWNER_USERNAME}",
-                    parse_mode="Markdown",
-                    reply_markup=get_main_menu_keyboard(user_id),
-                )
-            except Exception:
-                pass
-    except Exception as e:
-        print(f"TIMEOUT WORKER ERROR: {e}")
-
-# ============================================================
-# KEYBOARDS
-# ============================================================
-def build_reply_keyboard_button(feat_key, pad_to=0):
-    display_text = feat_plain_button_text(feat_key)
-    if pad_to and len(display_text) < pad_to:
-        display_text = display_text.ljust(pad_to)
-    custom_id = feat_custom_id(feat_key)
-    if custom_id:
-        try:
-            return types.KeyboardButton(text=display_text, icon_custom_emoji_id=str(custom_id))
-        except TypeError:
-            btn = types.KeyboardButton(text=display_text)
-            try:
-                btn.icon_custom_emoji_id = str(custom_id)
-            except Exception:
-                pass
-            return btn
-    return types.KeyboardButton(text=display_text)
-
-def add_line_by_line_rows(markup, keys_list, pad_width=14):
-    for i in range(0, len(keys_list), 2):
-        pair = keys_list[i:i + 2]
-        if len(pair) == 2:
-            buttons = [build_reply_keyboard_button(k, pad_to=pad_width) for k in pair]
-        else:
-            buttons = [build_reply_keyboard_button(pair[0], pad_to=0)]
-        markup.row(*buttons)
-
-def get_main_menu_keyboard(user_id=None):
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    main_keys = ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
-    if user_id == ADMIN_ID:
-        main_keys.extend(["super_admin", "broadcast", "gen_key"])
-    add_line_by_line_rows(markup, main_keys, pad_width=15)
-    return markup
-
-def get_purchase_platform_keyboard():
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.row(
-        build_inline_button(feat_plain_button_text("android"), callback_data="shop_android", feat_key="android"),
-        build_inline_button(feat_plain_button_text("ios"), callback_data="shop_ios", feat_key="ios"),
-    )
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
-    return markup
-
-def get_setup_platform_keyboard():
-    android_url = get_setup_link("android") or CHANNEL_LINK
-    ios_url = get_setup_link("ios") or CHANNEL_LINK
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.row(
-        build_inline_button(feat_plain_button_text("android"), url=android_url, feat_key="android"),
-        build_inline_button(feat_plain_button_text("ios"), url=ios_url, feat_key="ios"),
-    )
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
-    return markup
-
-def get_super_admin_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["qr", "manager", "feature_editor", "plan_editor", "back"], pad_width=14)
-    return markup
-
-def get_unified_loader_manager_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["upload_link", "add_key", "delete_key", "stock_mgr", "back"], pad_width=14)
-    return markup
-
-def get_manager_platform_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["android", "ios", "back"], pad_width=12)
-    return markup
-
-def get_qr_manager_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=14)
-    return markup
-
-def get_delete_options_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["del_single", "del_all", "del_platform", "back"], pad_width=12)
-    return markup
-
-def get_durations_reply_keyboard(durations):
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    d_keys = [DURATION_FEATURE_KEYS[d] for d in durations if d in DURATION_FEATURE_KEYS]
-    add_line_by_line_rows(markup, d_keys + ["back"], pad_width=10)
-    return markup
-
-def get_key_method_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"], pad_width=12)
-    return markup
-
-def get_support_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=12)
-    return markup
-
-def get_back_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["back"], pad_width=0)
-    return markup
-
-# ============================================================
-# ORDER CANCEL
-# ============================================================
-def _cancel_pending_order(chat_id, user_id, order_id=None, qr_msg_id=None):
-    state = user_states.get(user_id) or {}
-    target_order_id = order_id if order_id is not None else state.get("order_id")
-    target_qr_id = qr_msg_id or (state.get("qr_msg_id") if state.get("order_id") == target_order_id else None)
-    target_txt_id = state.get("text_msg_id") if state.get("order_id") == target_order_id else None
-
-    if state.get("order_id") == target_order_id or order_id is None:
-        user_states.pop(user_id, None)
-
-    for mid in [target_qr_id, target_txt_id]:
-        if mid:
-            try:
-                bot.delete_message(chat_id, mid)
-            except Exception:
-                pass
-
-    if target_order_id is not None:
-        try:
-            orders_collection.delete_one({"id": int(target_order_id), "user_id": user_id, "status": "pending"})
-        except Exception:
-            pass
-    else:
-        try:
-            orders_collection.delete_many({"user_id": user_id, "status": "pending"})
-        except Exception:
-            pass
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith("cancel_order_"))
-def handle_cancel_order_callback(call):
-    user_id = call.from_user.id
-    if is_blocked(user_id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    raw_id = call.data.replace("cancel_order_", "", 1)
-    order_id = int(raw_id) if raw_id.isdigit() else None
-    qr_msg_id = call.message.message_id if call.message else None
-    _cancel_pending_order(call.message.chat.id, user_id, order_id=order_id, qr_msg_id=qr_msg_id)
-    toast_ok(call, "order_cancel")
-    replace_ui_message(
-        call.message.chat.id,
-        feat_text("order_cancel"),
-        parse_mode="Markdown",
-        reply_markup=get_main_menu_keyboard(user_id),
-    )
-
-@bot.message_handler(
-    func=lambda message: is_order_cancel_text(message.text),
-    content_types=["text"],
-)
-def handle_cancel_button(message):
-    user_id = message.from_user.id
-    if is_blocked(user_id):
-        return
-    _cancel_pending_order(message.chat.id, user_id)
-    replace_ui_message(
-        message.chat.id,
-        feat_text("order_cancel"),
-        parse_mode="Markdown",
-        reply_markup=get_main_menu_keyboard(user_id),
-    )
-
-# ============================================================
-# INLINE PLAN SENDERS & LIVE STOCK / PRICE LIST
-# ============================================================
-def build_duration_emoji_bindings(duration_str):
-    bindings = []
-    seen = set()
-    fkey = DURATION_FEATURE_KEYS.get(duration_str)
-    candidates = [fkey, "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"]
-    for ck in candidates:
-        if not ck:
-            continue
-        cf = feat_cfg(ck)
-        emo = cf.get("emoji")
-        ceid = cf.get("custom_emoji_id")
-        if emo and ceid and (emo, str(ceid)) not in seen:
-            seen.add((emo, str(ceid)))
-            bindings.append((emo, str(ceid)))
-        for tk in (cf.get("token_map") or []):
-            if isinstance(tk, (list, tuple)) and len(tk) >= 3 and tk[1] and tk[2]:
-                pair = (tk[1], str(tk[2]))
-                if pair not in seen:
-                    seen.add(pair)
-                    bindings.append(pair)
-    return bindings
-
-def build_all_plan_emoji_bindings(durations_list=None):
-    bindings = []
-    seen = set()
-    durs = list(durations_list or []) + list(DURATION_FEATURE_KEYS.keys())
-    for d in durs:
-        for emo, ceid in build_duration_emoji_bindings(d):
-            if (emo, ceid) not in seen:
-                seen.add((emo, ceid))
-                bindings.append((emo, ceid))
-    return bindings
-
-def format_inline_plan_prefix(df):
-    if df.get("custom_emoji_id"):
-        return ""
-    emo = (df.get("emoji") or "").strip()
-    return f"{emo} " if emo else ""
-
-def send_android_plans_inline(chat_id, anchor_msg_id=None):
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    plan_tuples = get_android_plans_tuples()
-    extra_bindings = build_all_plan_emoji_bindings([dur for _, dur, _ in plan_tuples])
-    for _, duration, amount in plan_tuples:
-        df = dur_feat(duration)
-        df_key = DURATION_FEATURE_KEYS.get(duration)
-        stock_count = keys_collection.count_documents({"platform": "android", "duration": duration, "status": "unused"})
-        stock_tag = format_feature_template("stock_label", count=stock_count) if stock_count > 0 else feat_label("out_of_stock_label")
-        dur_lbl = feat_label(df_key, duration) if df_key else df["label"]
-        button_title = format_feature_template("plan_btn_android", duration=dur_lbl, amount=amount, stock=stock_tag)
-        cb_duration = duration.replace(" ", "_")
-        markup.add(build_inline_button(button_title, callback_data=f"plan_android_{cb_duration}_{amount}", feat_key=df_key))
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="shop_back_platform", feat_key="back"))
-    title_txt = format_feature_template("plan_title_android", android=feat_text("android"), purchase=feat_text("purchase"))
-    replace_ui_message(chat_id, title_txt, emoji_bindings=extra_bindings, reply_markup=markup, parse_mode="Markdown")
-
-def send_ios_loaders_inline(chat_id, anchor_msg_id=None):
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    extra_bindings = []
-    ios_map = get_ios_loader_plans_map()
-    for loader_key, (loader_name, plans) in ios_map.items():
-        lf = ios_loader_feat(loader_key)
-        if lf.get("emoji") and lf.get("custom_emoji_id"):
-            extra_bindings.append((lf["emoji"], lf["custom_emoji_id"]))
-        for _, dur, _ in plans:
-            for emo, ceid in build_duration_emoji_bindings(dur):
-                if (emo, ceid) not in extra_bindings:
-                    extra_bindings.append((emo, ceid))
-        total_stock = sum(keys_collection.count_documents({"platform": "ios", "duration": dur, "status": "unused"}) for _, dur, _ in plans)
-        stock_tag = format_feature_template("stock_label", count=total_stock) if total_stock > 0 else feat_label("out_of_stock_label")
-        l_lbl = feat_label(loader_key) or loader_name
-        btn_txt = format_feature_template("ios_loader_btn", loader=l_lbl, stock=stock_tag)
-        markup.add(build_inline_button(btn_txt, callback_data=f"ios_plan_{loader_key}", feat_key=loader_key))
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="shop_back_platform", feat_key="back"))
-    title_txt = format_feature_template("plan_title_ios", ios=feat_text("ios"), purchase=feat_text("purchase"))
-    replace_ui_message(chat_id, title_txt, emoji_bindings=extra_bindings, reply_markup=markup, parse_mode="Markdown")
-
-def send_live_stock_and_prices(chat_id):
-    extra_bindings = []
-    lines = [f"{feat_text('live_stock')}\n", f"{feat_text('android')}"]
-    for _, duration, amount in get_android_plans_tuples():
-        df = dur_feat(duration)
-        if df.get("emoji") and df.get("custom_emoji_id"):
-            extra_bindings.append((df["emoji"], df["custom_emoji_id"]))
-        cnt = keys_collection.count_documents({"platform": "android", "duration": duration, "status": "unused"})
-        status_txt = format_feature_template("stock_label", count=cnt) if cnt > 0 else feat_label("out_of_stock_label")
-        prefix = f"{df['emoji']} " if df.get("emoji") else ""
-        lines.append(f"{prefix}{df['label']} - ₹{amount} ({status_txt})")
-
-    lines.append(f"\n{feat_text('ios')}")
-    ios_map = get_ios_loader_plans_map()
-    for loader_key, (loader_name, plans) in ios_map.items():
-        lf = ios_loader_feat(loader_key)
-        if lf.get("emoji") and lf.get("custom_emoji_id"):
-            extra_bindings.append((lf["emoji"], lf["custom_emoji_id"]))
-        l_pref = f"{lf['emoji']} " if lf.get("emoji") else ""
-        l_lbl = feat_label(loader_key) or loader_name
-        lines.append(f"{l_pref}{l_lbl}")
-        for _, duration, amount in plans:
-            df = dur_feat(duration)
-            if df.get("emoji") and df.get("custom_emoji_id"):
-                extra_bindings.append((df["emoji"], df["custom_emoji_id"]))
-            cnt = keys_collection.count_documents({"platform": "ios", "duration": duration, "status": "unused"})
-            status_txt = format_feature_template("stock_label", count=cnt) if cnt > 0 else feat_label("out_of_stock_label")
-            d_pref = f"{df['emoji']} " if df.get("emoji") else ""
-            lines.append(f"  {d_pref}{df['label']} - ₹{amount} ({status_txt})")
-
-    replace_ui_message(chat_id, "\n".join(lines), emoji_bindings=extra_bindings, parse_mode="Markdown")
-
-# ============================================================
-# SHARED CHECKOUT HELPER (CALLBACKS & CHANNEL DEEP-LINKS)
-# ============================================================
-def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_label=None):
-    user_id = user_obj.id
-    plat = "ios" if "ios" in str(platform or "").lower() else "android"
-    plat_lbl = platform_label or (feat_label("ios") if plat == "ios" else feat_label("android")) or plat.capitalize()
-    plan_display = dur_feat(duration)["label"]
-
-    unused_cnt = keys_collection.count_documents({"platform": plat, "duration": duration, "status": "unused"})
-    if unused_cnt <= 0:
-        replace_ui_message(chat_id, f"Out Of Stock ({plat_lbl} • {plan_display})", parse_mode="Markdown")
-        if plat == "android":
-            send_android_plans_inline(chat_id)
-        else:
-            send_ios_loaders_inline(chat_id)
-        return
-
-    try:
-        fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(user_obj))
-    except Exception as e:
-        replace_ui_message(chat_id, f"`{e}`", parse_mode="Markdown")
-        return
-
-    gateway_order_id = fg_order["gateway_order_id"]
-    payable_amount = fg_order["payable_amount"]
-    qr_url = fg_order.get("qr_url")
-    upi_intent = fg_order.get("upi_intent")
-    gw_upi_id = fg_order.get("upi_id") or UPI_ID
-
-    current_time = time.time()
-    order_id = get_next_id("orders")
-    orders_collection.insert_one({
-        "id": order_id,
-        "gateway_order_id": gateway_order_id,
-        "user_id": user_id,
-        "platform": plat,
-        "duration": duration,
-        "plan_display": f"{plat_lbl} · {plan_display}",
-        "amount": amount,
-        "payable_amount": payable_amount,
-        "created_at": current_time,
-        "status": "pending",
-    })
-
-    caption_text, qr_bindings, custom_ents = build_qr_caption(
-        payable_amount, plat_lbl, plan_display, order_ref=gateway_order_id, upi_vpa=gw_upi_id
-    )
-    upi_url = upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}"
-    qr_card = build_styled_qr_card(upi_url, plat_lbl, plan_display, payable_amount, order_ref=gateway_order_id, qr_url=qr_url)
-
-    qr_msg_id = None
-    try:
-        qr_bindings = list(qr_bindings or []) + build_duration_emoji_bindings(duration)
-        qr_msg = send_photo_with_custom_emojis(
-            chat_id=chat_id,
-            photo=qr_card,
-            caption=caption_text,
-            emoji_bindings=qr_bindings,
-            extra_entities=custom_ents,
-            reply_markup=get_qr_inline_keyboard(order_id),
-        )
-        qr_msg_id = qr_msg.message_id if qr_msg else None
-    except Exception:
-        pass
-
-    user_states[user_id] = {
-        "type": "plan",
-        "order_id": order_id,
-        "gateway_order_id": gateway_order_id,
-        "platform": plat,
-        "duration": duration,
-        "plan_display": f"{plat_lbl} · {plan_display}",
-        "amount": amount,
-        "timestamp": current_time,
-        "qr_msg_id": qr_msg_id,
-    }
-    threading.Thread(target=auto_payment_poller, args=(chat_id, user_id, order_id, gateway_order_id, qr_msg_id, None), daemon=True).start()
-    threading.Thread(target=send_timeout_failed_message, args=(chat_id, user_id, order_id, qr_msg_id, None), daemon=True).start()
-
-# ============================================================
-# COMMANDS (/start, /block, /unblock, /deliver)
-# ============================================================
-@bot.message_handler(commands=["start"])
-def send_welcome(message):
-    user_id = message.from_user.id
-    if is_blocked(user_id):
-        return
-    users_collection.update_one(
-        {"user_id": user_id},
-        {"$set": {"user_id": user_id, "username": message.from_user.username, "first_name": message.from_user.first_name}},
-        upsert=True,
-    )
-    user_name = get_raw_user_name(message.from_user)
-    payload = (message.text or "").split(maxsplit=1)
-    if len(payload) > 1:
-        arg = payload[1].strip().lower()
-        if arg == "buy":
-            user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-            replace_ui_message(
-                message.chat.id,
-                feat_text("purchase_header", user_name=user_name),
-                reply_markup=get_purchase_platform_keyboard(),
-                parse_mode="Markdown",
-            )
-            return
-        decoded = _decode_plan_payload(arg)
-        if decoded and decoded.get("duration") and decoded.get("amount"):
-            start_plan_checkout(
-                message.chat.id,
-                message.from_user,
-                decoded["platform"],
-                decoded["duration"],
-                int(decoded["amount"]),
-            )
-            return
-
-    user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-    replace_ui_message(message.chat.id, feat_text("welcome_msg", user_name=user_name), reply_markup=get_main_menu_keyboard(user_id))
-
-@bot.message_handler(commands=["block"])
-def cmd_block_user(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = (message.text or "").strip().split()
-    if len(parts) < 2 or not parts[1].isdigit():
-        replace_ui_message(message.chat.id, "/block <id>", parse_mode="Markdown")
-        return
-    target_id = int(parts[1])
-    if target_id == ADMIN_ID:
-        replace_ui_message(message.chat.id, "Admin Protected", parse_mode="Markdown")
-        return
-    blocked_collection.update_one({"user_id": target_id}, {"$set": {"user_id": target_id}}, upsert=True)
-    replace_ui_message(message.chat.id, "User Blocked", parse_mode="Markdown")
-
-@bot.message_handler(commands=["unblock"])
-def cmd_unblock_user(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = (message.text or "").strip().split()
-    if len(parts) < 2 or not parts[1].isdigit():
-        replace_ui_message(message.chat.id, "/unblock <id>", parse_mode="Markdown")
-        return
-    target_id = int(parts[1])
-    res = blocked_collection.delete_one({"user_id": target_id})
-    replace_ui_message(message.chat.id, "User Unblocked" if res.deleted_count > 0 else "Not Found", parse_mode="Markdown")
-
-@bot.message_handler(commands=["deliver"])
-def cmd_deliver_queued_key(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = (message.text or "").strip().split(maxsplit=2)
-    if len(parts) < 3 or not parts[1].isdigit():
-        replace_ui_message(message.chat.id, "Use: `/deliver <order_id> <KEY>`", parse_mode="Markdown")
-        return
-    order_id = int(parts[1])
-    license_key = parts[2].strip()
-    order_doc = orders_collection.find_one({"id": order_id})
-    if not order_doc:
-        replace_ui_message(message.chat.id, "Order Not Found", parse_mode="Markdown")
-        return
-    deliver_key_to_order(order_doc, license_key, admin_chat_id=message.chat.id)
-
-# ============================================================
-# QUEUED ORDER ADD-STOCK CALLBACK
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data.startswith("qadd_"))
-def handle_queued_add_stock_callback(call):
-    if call.from_user.id != ADMIN_ID:
-        toast_ok(call, "toast_admin_only")
-        return
-    rest = call.data.replace("qadd_", "", 1)
-    mode = "single" if rest.startswith("single_") else "bulk"
-    tail = rest[len(mode) + 1:]
-    parts = tail.split("_")
-    order_id = int(parts[0])
-    platform = parts[1]
-    duration = "_".join(parts[2:]).replace("_", " ")
-
-    state_type = "waiting_single_key" if mode == "single" else "waiting_bulk_keys"
-    user_states[ADMIN_ID] = {
-        "type": state_type,
-        "platform": platform,
-        "duration": duration,
-        "queue_order_id": order_id,
-    }
-    toast_ok(call, "toast_send_text")
-    replace_ui_message(
-        call.message.chat.id,
-        f"Add {mode.title()} Key for Order `#{order_id}` (`{platform}` • `{duration}`)",
-        parse_mode="Markdown",
-        reply_markup=get_back_reply_keyboard(),
-    )
-
-# ============================================================
-# OPEN PURCHASE KEY INLINE BUTTON
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data == "open_purchase_key")
-def handle_open_purchase_key_callback(call):
-    user_id = call.from_user.id
-    if is_blocked(user_id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    toast_ok(call, "toast_store_opened")
-    user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-    u_name = get_raw_user_name(call.from_user)
-    replace_ui_message(
-        call.message.chat.id,
-        feat_text("purchase_header", user_name=u_name),
-        reply_markup=get_purchase_platform_keyboard(),
-        parse_mode="Markdown",
-    )
-
-# ============================================================
-# INLINE BACK FOR STORE & SETUP
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data in ["ui_back_home", "shop_back_platform"])
-def handle_inline_back(call):
-    user_id = call.from_user.id
-    if is_blocked(user_id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    toast_ok(call, "toast_back_menu")
-    if call.data == "shop_back_platform":
-        u_name = get_raw_user_name(call.from_user)
-        user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-        replace_ui_message(call.message.chat.id, feat_text("purchase_header", user_name=u_name), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
-        return
-    user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-    replace_ui_message(call.message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
-
-# ============================================================
-# BACK BUTTON HANDLER
-# ============================================================
-@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "back")
-def handle_platform_back(message):
-    user_id = message.from_user.id
-    if is_blocked(user_id):
-        return
-    state = user_states.get(user_id) or {}
-    st_type = state.get("type")
-
-    if user_id == ADMIN_ID:
-        if st_type in ["waiting_custom_qr_amount", "waiting_qr_text_input"]:
-            user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
-            replace_ui_message(message.chat.id, feat_text("qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
-            return
-        if st_type in ["receipt_editor_home", "waiting_rcpt_template", "waiting_rcpt_btn"]:
-            user_states[ADMIN_ID] = {"type": "feature_editor", "nav_stack": ["home", "super_admin", "feature_editor"]}
-            send_feature_editor_list(message.chat.id)
-            return
-        if st_type in ["waiting_feat_edit_choice", "waiting_feat_new_name", "waiting_feat_new_emoji", "waiting_feat_custom_emoji_id"]:
-            user_states[ADMIN_ID] = {"type": "feature_editor", "nav_stack": ["home", "super_admin", "feature_editor"]}
-            send_feature_editor_list(message.chat.id)
-            return
-        if st_type in ["waiting_plan_new_price", "waiting_plan_new_duration"]:
-            group_key = state.get("group_key", "android")
-            send_plan_group_panel(message.chat.id, group_key)
-            return
-        if st_type in ["waiting_gen_key_count"]:
-            send_generate_key_home(message.chat.id)
-            return
-        if st_type in ["gen_key_menu"]:
-            user_states[ADMIN_ID] = {"type": "home", "nav_stack": ["home"]}
-            replace_ui_message(message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
-            return
-        if st_type in [
-            "waiting_loader_action_platform", "waiting_setup_link_input", "delete_menu_choice",
-            "waiting_delete_single_key", "waiting_delete_all_select_dur", "view_stock_select_dur",
-            "waiting_single_key", "waiting_bulk_keys", "waiting_key_method", "waiting_select_key_dur",
-        ]:
-            user_states[ADMIN_ID] = {"type": "loader_manager", "nav_stack": ["home", "super_admin", "loader_manager"]}
-            replace_ui_message(message.chat.id, feat_text("manager"), parse_mode="Markdown", reply_markup=get_unified_loader_manager_keyboard())
-            return
-        if st_type in ["qr_manager", "loader_manager", "feature_editor", "plan_editor"]:
-            user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
-            replace_ui_message(message.chat.id, feat_text("super_admin"), parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
-            return
-
-    if st_type == "purchase_plans":
-        u_name = get_raw_user_name(message.from_user)
-        user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-        replace_ui_message(message.chat.id, feat_text("purchase_header", user_name=u_name), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
-        return
-
-    user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-    replace_ui_message(message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
-
-# ============================================================
-# INLINE STORE + SETUP CALLBACKS
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data in ["shop_android", "shop_ios"])
-def handle_store_platform_callback(call):
-    user_id = call.from_user.id
-    if is_blocked(user_id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    toast_ok(call, "toast_store_opened")
-    plat = "android" if call.data == "shop_android" else "ios"
-    user_states[user_id] = {"type": "purchase_plans", "platform": plat, "nav_stack": ["home", "purchase_platform", "purchase_plans"]}
-    if plat == "android":
-        send_android_plans_inline(call.message.chat.id)
-    else:
-        send_ios_loaders_inline(call.message.chat.id)
-
-@bot.callback_query_handler(func=lambda call: call.data in ["setup_android", "setup_ios"])
-def handle_setup_platform_callback(call):
-    if is_blocked(call.from_user.id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    platform = "android" if call.data == "setup_android" else "ios"
-    target_link = get_setup_link(platform) or CHANNEL_LINK
-    title = feat_text("android") if platform == "android" else feat_text("ios")
-    toast_ok(call, "toast_setup_ready")
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(build_inline_button(f"{feat_plain_button_text('setup')} - {feat_plain_button_text(platform)}", url=target_link, feat_key="setup", extra_feat_keys=[platform]))
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
-    replace_ui_message(call.message.chat.id, f"{title}\n{target_link}", reply_markup=markup, parse_mode="Markdown")
-
-# ============================================================
-# BROADCAST & GENERATE KEY
-# ============================================================
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "broadcast")
-def broadcast_prompt(message):
-    user_states[ADMIN_ID] = {"type": "waiting_broadcast_message", "nav_stack": ["home", "broadcast"]}
-    replace_ui_message(message.chat.id, feat_text("broadcast"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-
-def send_generate_key_home(chat_id, anchor_msg_id=None):
-    user_states[ADMIN_ID] = {"type": "gen_key_menu", "nav_stack": ["home", "gen_key_menu"]}
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.add(
-        build_inline_button(feat_plain_button_text("android"), callback_data="genkey_plat_android", feat_key="android"),
-        build_inline_button(feat_plain_button_text("ios"), callback_data="genkey_plat_ios", feat_key="ios"),
-    )
-    replace_ui_message(chat_id, feat_text("gen_key"), parse_mode="Markdown", reply_markup=markup)
-
-@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "gen_key")
-def sa_generate_key_handler(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    send_generate_key_home(message.chat.id)
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith("genkey_"))
-def handle_generate_key_callback(call):
-    if call.from_user.id != ADMIN_ID:
-        toast_ok(call, "toast_admin_only")
-        return
-    payload = call.data.replace("genkey_", "", 1)
-    if payload == "home":
-        toast_ok(call, "toast_back_menu")
-        send_generate_key_home(call.message.chat.id)
-        return
-    if payload.startswith("plat_"):
-        toast_ok(call, "toast_select_plan")
-        plat = payload.replace("plat_", "", 1)
-        durs = get_android_durations() if plat == "android" else get_ios_durations()
-        markup = types.InlineKeyboardMarkup(row_width=2)
-        for d in durs:
-            df = dur_feat(d)
-            df_key = DURATION_FEATURE_KEYS.get(d)
-            cb_d = d.replace(" ", "_")
-            pref = format_inline_plan_prefix(df)
-            d_lbl = feat_label(df_key, d) if df_key else df["label"]
-            stock_cnt = keys_collection.count_documents({"platform": plat, "duration": d, "status": "unused"})
-            markup.add(
-                build_inline_button(f"{pref}{d_lbl} (1 • {stock_cnt})", callback_data=f"genkey_make_{plat}_{cb_d}_1", feat_key=df_key),
-                build_inline_button(f"{pref}{d_lbl} (Count)", callback_data=f"genkey_askcnt_{plat}_{cb_d}", feat_key=df_key),
-            )
-        markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="genkey_home", feat_key="back"))
-        replace_ui_message(call.message.chat.id, feat_text("gen_key"), emoji_bindings=build_all_plan_emoji_bindings(durs), parse_mode="Markdown", reply_markup=markup)
-        return
-    if payload.startswith("askcnt_"):
-        toast_ok(call, "toast_enter_count")
-        rest = payload.replace("askcnt_", "", 1)
-        plat = "android" if rest.startswith("android_") else "ios"
-        dur = rest[len(plat) + 1:].replace("_", " ")
-        stock_cnt = keys_collection.count_documents({"platform": plat, "duration": dur, "status": "unused"})
-        user_states[ADMIN_ID] = {"type": "waiting_gen_key_count", "platform": plat, "duration": dur}
-        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} ({dur}) — Stock: `{stock_cnt}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        return
-    if payload.startswith("make_"):
-        rest = payload.replace("make_", "", 1)
-        plat = "android" if rest.startswith("android_") else "ios"
-        tail = rest[len(plat) + 1:]
-        last_us = tail.rfind("_")
-        dur = tail[:last_us].replace("_", " ")
-        cnt = int(tail[last_us + 1:])
-        claimed_keys, remaining_stock = claim_keys_from_stock(plat, dur, cnt, assigned_to=ADMIN_ID)
-        df = dur_feat(dur)
-        if not claimed_keys:
-            toast_ok(call, "toast_no_stock")
-            replace_ui_message(call.message.chat.id, f"Out Of Stock ({plat} • {df['label']}) — Available: `{remaining_stock}`", emoji_bindings=build_duration_emoji_bindings(dur), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(ADMIN_ID))
-            return
-        toast_ok(call, "toast_keys_created")
-        keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
-        keys_markup = types.InlineKeyboardMarkup(row_width=1)
-        for k in claimed_keys:
-            keys_markup.add(build_copy_key_button(k))
-        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} (From Stock)\n├ {df['label']} • Left: `{remaining_stock}`\n└ `{len(claimed_keys)}`:\n{keys_formatted}", emoji_bindings=build_duration_emoji_bindings(dur), parse_mode="Markdown", reply_markup=keys_markup)
-
-# ============================================================
-# SUPER ADMIN PANEL, MANAGERS, RECEIPT EDITOR & PLAN EDITOR
-# ============================================================
-@bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
-def super_admin_panel(message):
-    if message.from_user.id != ADMIN_ID:
-        replace_ui_message(message.chat.id, "Access Denied", parse_mode="Markdown")
-        return
-    user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
-    replace_ui_message(message.chat.id, feat_text("super_admin"), parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
-
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
-def sa_qr_manager_handler(message):
-    user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
-    replace_ui_message(message.chat.id, feat_text("qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
-
-@bot.message_handler(
-    func=lambda message: (
-        message.from_user.id == ADMIN_ID
-        and (user_states.get(ADMIN_ID) or {}).get("type") == "qr_manager"
-        and find_feature_key_by_button_text(message.text) in ["custom_qr", "edit_qr_text", "reset_qr"]
-    ),
-    content_types=["text"],
-)
-def sa_qr_manager_actions(message):
-    qr_act = find_feature_key_by_button_text(message.text)
-    if qr_act == "custom_qr":
-        user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount"}
-        replace_ui_message(message.chat.id, feat_text("custom_qr"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-    elif qr_act == "edit_qr_text":
-        qcfg = get_qr_config()
-        user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
-        replace_ui_message(message.chat.id, f"{feat_text('edit_qr_text')}\n`{qcfg['text_template']}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-    elif qr_act == "reset_qr":
-        reset_qr_customization()
-        user_states[ADMIN_ID] = {"type": "qr_manager"}
-        replace_ui_message(message.chat.id, feat_text("reset_qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
-
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "manager")
-def sa_loader_manager_handler(message):
-    user_states[ADMIN_ID] = {"type": "loader_manager", "nav_stack": ["home", "super_admin", "loader_manager"]}
-    replace_ui_message(message.chat.id, feat_text("manager"), parse_mode="Markdown", reply_markup=get_unified_loader_manager_keyboard())
-
-@bot.message_handler(
-    func=lambda message: (
-        message.from_user.id == ADMIN_ID
-        and (user_states.get(ADMIN_ID) or {}).get("type") == "loader_manager"
-        and find_feature_key_by_button_text(message.text) in ["upload_link", "add_key", "delete_key", "stock_mgr"]
-    ),
-    content_types=["text"],
-)
-def sa_loader_manager_actions(message):
-    act = find_feature_key_by_button_text(message.text)
-    sub_map = {"upload_link": "upload_setup_link", "add_key": "add_key", "delete_key": "delete_key", "stock_mgr": "stock"}
-    user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": sub_map[act]}
-    replace_ui_message(message.chat.id, f"{feat_text(act)} — Select Platform", parse_mode="Markdown", reply_markup=get_manager_platform_keyboard())
-
-def send_plan_editor_home(chat_id, anchor_msg_id=None):
-    user_states[ADMIN_ID] = {"type": "plan_editor"}
-    pm = get_all_plans()
-    lines = [f"{feat_text('plan_editor')}\n"]
-    for gk, title in [("android", feat_text("android")), ("win_ios", feat_text("win_ios")), ("aurix_ios", feat_text("aurix_ios"))]:
-        lines.append(f"{title}:")
-        for p in pm[gk]:
-            lines.append(f"  {p['duration']} — ₹{p['amount']}")
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(
-        build_inline_button(feat_plain_button_text("android"), callback_data="planedit_group_android", feat_key="android"),
-        build_inline_button(feat_plain_button_text("win_ios"), callback_data="planedit_group_win_ios", feat_key="win_ios"),
-        build_inline_button(feat_plain_button_text("aurix_ios"), callback_data="planedit_group_aurix_ios", feat_key="aurix_ios"),
-        types.InlineKeyboardButton("Reset Plans", callback_data="planedit_reset_all"),
-    )
-    replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
-
-def send_plan_group_panel(chat_id, group_key, anchor_msg_id=None):
-    pm = get_all_plans()
-    if group_key not in pm:
-        return
-    user_states[ADMIN_ID] = {"type": "plan_editor", "group_key": group_key}
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    for p in pm[group_key]:
-        df_key = DURATION_FEATURE_KEYS.get(p["duration"])
-        markup.add(build_inline_button(f"{p['duration']} — ₹{p['amount']}", callback_data=f"planedit_item_{group_key}_{p['id']}", feat_key=df_key))
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="planedit_home", feat_key="back"))
-    replace_ui_message(chat_id, feat_text("plan_editor"), parse_mode="Markdown", reply_markup=markup)
-
-def send_plan_item_panel(chat_id, group_key, plan_id, anchor_msg_id=None):
-    pm = get_all_plans()
-    target = next((x for x in pm.get(group_key, []) if x["id"] == plan_id), None)
-    if not target:
-        return
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.add(
-        types.InlineKeyboardButton("Edit Price", callback_data=f"planedit_setprice_{group_key}_{plan_id}"),
-        types.InlineKeyboardButton("Edit Time", callback_data=f"planedit_setdur_{group_key}_{plan_id}"),
-    )
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data=f"planedit_group_{group_key}", feat_key="back"))
-    replace_ui_message(chat_id, f"{feat_text('plan_editor')}\n├ {target['duration']}\n└ ₹{target['amount']}", parse_mode="Markdown", reply_markup=markup)
-
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "plan_editor")
-def sa_plan_editor_handler(message):
-    send_plan_editor_home(message.chat.id)
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith("planedit_"))
-def handle_plan_editor_callback(call):
-    if call.from_user.id != ADMIN_ID:
-        toast_ok(call, "toast_admin_only")
-        return
-    payload = call.data.replace("planedit_", "", 1)
-    if payload == "home":
-        toast_ok(call, "toast_back_menu")
-        send_plan_editor_home(call.message.chat.id)
-        return
-    if payload == "reset_all":
-        reset_all_plans()
-        toast_ok(call, "toast_plans_reset")
-        send_plan_editor_home(call.message.chat.id)
-        return
-    if payload.startswith("group_"):
-        toast_ok(call, "toast_section_opened")
-        send_plan_group_panel(call.message.chat.id, payload.replace("group_", "", 1))
-        return
-    if payload.startswith("item_"):
-        toast_ok(call, "toast_plan_selected")
-        rest = payload.replace("item_", "", 1)
-        gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
-        send_plan_item_panel(call.message.chat.id, gk, rest[len(gk) + 1:])
-        return
-    if payload.startswith("setprice_"):
-        toast_ok(call, "toast_send_price")
-        rest = payload.replace("setprice_", "", 1)
-        gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
-        user_states[ADMIN_ID] = {"type": "waiting_plan_new_price", "group_key": gk, "plan_id": rest[len(gk) + 1:]}
-        replace_ui_message(call.message.chat.id, "₹", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        return
-    if payload.startswith("setdur_"):
-        toast_ok(call, "toast_send_time")
-        rest = payload.replace("setdur_", "", 1)
-        gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
-        user_states[ADMIN_ID] = {"type": "waiting_plan_new_duration", "group_key": gk, "plan_id": rest[len(gk) + 1:]}
-        replace_ui_message(call.message.chat.id, "Time", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-
-def send_receipt_editor_panel(chat_id):
-    user_states[ADMIN_ID] = {"type": "receipt_editor_home"}
-    tpls = get_receipt_templates(force_refresh=True)
-    lines = [
-        "Receipt Card Editor (Buyer / Admin / Channel)\n",
-        "Vars: {plan} {platform} {amount} {upi_id} {utr} {ref_tail} {license_key} {order_id} {buyer_name} {buyer_handle} {user_id} {time} {status}\n",
-        "Formatting: Telegram bold / italic / underline / strikethrough / monospace / spoiler / links + custom emojis are saved.\n",
-    ]
-    for key, title in [("buyer", "Buyer"), ("admin", "Admin"), ("channel", "Channel")]:
-        c = tpls[key]
-        lines.append(f"• {title} — Btn: {c['btn_text']} | EmojiID: {c.get('btn_custom_emoji_id') or 'None'}")
-
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.row(
-        types.InlineKeyboardButton("Buyer Text", callback_data="rcpt_edit_txt_buyer"),
-        types.InlineKeyboardButton("Buyer Btn", callback_data="rcpt_edit_btn_buyer"),
-    )
-    markup.row(
-        types.InlineKeyboardButton("Admin Text", callback_data="rcpt_edit_txt_admin"),
-        types.InlineKeyboardButton("Admin Btn", callback_data="rcpt_edit_btn_admin"),
-    )
-    markup.row(
-        types.InlineKeyboardButton("Channel Text", callback_data="rcpt_edit_txt_channel"),
-        types.InlineKeyboardButton("Channel Btn", callback_data="rcpt_edit_btn_channel"),
-    )
-    markup.add(types.InlineKeyboardButton("Reset All 3 Receipts", callback_data="rcpt_reset_all"))
-    markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
-    replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith("rcpt_"))
-def handle_receipt_editor_callback(call):
-    if call.from_user.id != ADMIN_ID:
-        toast_ok(call, "toast_admin_only")
-        return
-    data = call.data
-    if data == "rcpt_reset_all":
-        reset_receipt_templates()
-        toast_ok(call, "toast_all_reset")
-        send_receipt_editor_panel(call.message.chat.id)
-        return
-    if data.startswith("rcpt_edit_txt_"):
-        target = data.replace("rcpt_edit_txt_", "", 1)
-        cur = get_receipt_templates()[target]["template"]
-        user_states[ADMIN_ID] = {"type": "waiting_rcpt_template", "target": target}
-        replace_ui_message(
-            call.message.chat.id,
-            f"Send custom paragraph + custom emojis for {target.upper()}:\n\n{cur}",
-            reply_markup=get_back_reply_keyboard(),
-        )
-        return
-    if data.startswith("rcpt_edit_btn_"):
-        target = data.replace("rcpt_edit_btn_", "", 1)
-        cur_btn = get_receipt_templates()[target]["btn_text"]
-        user_states[ADMIN_ID] = {"type": "waiting_rcpt_btn", "target": target}
-        replace_ui_message(
-            call.message.chat.id,
-            f"Send custom button text (or custom emoji) for {target.upper()} (current: {cur_btn}):",
-            reply_markup=get_back_reply_keyboard(),
-        )
-
-def get_feature_category(fkey):
-    return "Toast" if fkey.startswith("toast_") else FEATURE_CATEGORIES.get(fkey, "Other")
-
-def get_visible_feature_keys():
-    feats = get_features()
-    ordered = [k for k in FEATURE_EDITOR_GRID_KEYS if k in feats and k not in FEATURE_EDITOR_HIDE_KEYS]
-    extras = [k for k in feats.keys() if k not in FEATURE_EDITOR_GRID_KEYS and k not in FEATURE_EDITOR_HIDE_KEYS and not k.startswith("toast_")]
-    return ordered + extras
-
-def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
-    if fkey not in DEFAULT_FEATURES or fkey in FEATURE_EDITOR_HIDE_KEYS:
-        return
-    if fkey == "receipt_card":
-        send_receipt_editor_panel(chat_id)
-        return
-    user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
-    related_keys = [rk for rk in RELATED_FEATURE_GROUPS.get(fkey, []) if rk not in FEATURE_EDITOR_HIDE_KEYS]
-    markup = types.InlineKeyboardMarkup(row_width=2)
-    markup.row(
-        types.InlineKeyboardButton("Edit Text & Emojis", callback_data=f"editfeat_mode_name_{fkey}"),
-        types.InlineKeyboardButton("Clear Emoji", callback_data=f"editfeat_clear_ceid_{fkey}"),
-    )
-    for i in range(0, len(related_keys), 2):
-        pair = related_keys[i:i + 2]
-        markup.row(*[build_inline_button(feat_plain_button_text(rk) or rk, callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk) for rk in pair])
-    markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
-    rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
-    cid_val = feat_custom_id(fkey)
-    bindings = [(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if getattr(e, "custom_emoji_id", None)]
-    replace_ui_message(chat_id, f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: {rendered_curr}\n└ ID: `{cid_val or 'None'}`", emoji_bindings=bindings, parse_mode="Markdown", reply_markup=markup)
-
 def send_feature_editor_list(chat_id):
     user_states[ADMIN_ID] = {"type": "feature_editor"}
     feats = get_features(force_refresh=True)
@@ -3421,16 +1770,15 @@ def send_feature_editor_list(chat_id):
                 btn_lbl = btn_lbl[:33] + "..."
             row_btns.append(build_inline_button(btn_lbl, callback_data=f"editfeat_{k}", feat_key=k))
         markup.row(*row_btns)
-    markup.add(types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"))
+    markup.row(
+        types.InlineKeyboardButton("Restore Backup", callback_data="editfeat_restore_backup"),
+        types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"),
+    )
     lines = [f"{feat_text('feature_editor')}\n"]
     for k in ["purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios"]:
         if k in feats:
             lines.append(f"• `{k}`: {feat_label(k)}")
     replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
-
-@bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
-def sa_feature_editor_handler(message):
-    send_feature_editor_list(message.chat.id)
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("editfeat_"))
 def handle_edit_feature_callback(call):
@@ -3440,6 +1788,11 @@ def handle_edit_feature_callback(call):
     payload = call.data.replace("editfeat_", "", 1)
     if payload == "back_list":
         toast_ok(call, "toast_editor_list")
+        send_feature_editor_list(call.message.chat.id)
+        return
+    if payload == "restore_backup":
+        ok = restore_features_snapshot()
+        toast_ok(call, "Backup Restored" if ok else "No Backup")
         send_feature_editor_list(call.message.chat.id)
         return
     if payload == "reset_all":
@@ -3465,431 +1818,3 @@ def handle_edit_feature_callback(call):
         send_feature_edit_panel(call.message.chat.id, fkey)
         return
     send_feature_edit_panel(call.message.chat.id, payload)
-
-# ============================================================
-# ADMIN STATE INPUT
-# ============================================================
-@bot.message_handler(
-    func=lambda message:
-        message.from_user.id == ADMIN_ID
-        and message.from_user.id in user_states
-        and user_states[message.from_user.id].get("type") not in ["home", "super_admin", "qr_manager", "loader_manager", "feature_editor", "receipt_editor_home", "plan_editor", "gen_key_menu"],
-    content_types=["text", "document", "photo", "video", "audio", "voice", "animation"],
-)
-def handle_admin_state_input(message):
-    user_id = message.from_user.id
-    state = user_states[user_id]
-    action_type = state["type"]
-    text = (message.text or "").strip()
-
-    if find_feature_key_by_button_text(text) == "back":
-        handle_platform_back(message)
-        return
-
-    if action_type == "waiting_rcpt_template":
-        target = state["target"]
-        tmpl_str, t_map, f_map = build_receipt_template_from_message(message)
-        update_receipt_template(target, template=tmpl_str, token_map=t_map, format_map=f_map)
-        send_receipt_editor_panel(message.chat.id)
-        return
-
-    if action_type == "waiting_rcpt_btn":
-        target = state["target"]
-        extracted = extract_custom_emoji_ids_from_message(message)
-        ceid = extracted[0][1] if extracted else None
-        clean_label = re.sub(r"__CE_\d+_[^_]+__", "", text).strip() or None
-        update_receipt_template(target, btn_text=clean_label, btn_custom_emoji_id=ceid)
-        send_receipt_editor_panel(message.chat.id)
-        return
-
-    if action_type == "waiting_gen_key_count":
-        digits = re.sub(r"[^\d]", "", text)
-        if not digits or int(digits) <= 0:
-            replace_ui_message(message.chat.id, "Invalid Number", parse_mode="Markdown")
-            return
-        cnt = min(int(digits), 50)
-        plat, dur = state["platform"], state["duration"]
-        user_states[ADMIN_ID] = {"type": "home"}
-        claimed_keys, remaining_stock = claim_keys_from_stock(plat, dur, cnt, assigned_to=ADMIN_ID)
-        if not claimed_keys:
-            replace_ui_message(message.chat.id, f"Out Of Stock — Available: `{remaining_stock}`", parse_mode="Markdown", reply_markup=get_main_menu_keyboard(ADMIN_ID))
-            return
-        keys_markup = types.InlineKeyboardMarkup(row_width=1)
-        for k in claimed_keys:
-            keys_markup.add(build_copy_key_button(k))
-        replace_ui_message(message.chat.id, "\n".join(f"`{k}`" for k in claimed_keys), parse_mode="Markdown", reply_markup=keys_markup)
-        return
-
-    if action_type == "waiting_plan_new_price":
-        digits = re.sub(r"[^\d]", "", text)
-        if digits and int(digits) > 0:
-            update_plan_config(state["group_key"], state["plan_id"], amount=int(digits))
-        send_plan_group_panel(message.chat.id, state["group_key"])
-        return
-
-    if action_type == "waiting_plan_new_duration":
-        if text:
-            update_plan_config(state["group_key"], state["plan_id"], duration=" ".join(text.split()))
-        send_plan_group_panel(message.chat.id, state["group_key"])
-        return
-
-    if action_type == "waiting_feat_new_name":
-        fkey = state["feat_key"]
-        tmpl_str, t_map = build_template_from_message_with_tokens(message)
-        update_feature_config(fkey, label=tmpl_str, emoji=t_map[0][1] if t_map else "", custom_emoji_id=t_map[0][2] if t_map else None, token_map=t_map)
-        user_states[ADMIN_ID] = {"type": "feature_editor"}
-        replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
-        return
-
-    if action_type in ["waiting_feat_custom_emoji_id", "waiting_feat_new_emoji"]:
-        fkey = state["feat_key"]
-        extracted = extract_custom_emoji_ids_from_message(message)
-        if extracted:
-            emo_char, ceid = extracted[0]
-            update_feature_config(fkey, emoji=emo_char, custom_emoji_id=ceid, token_map=[(f"__CE_0_{ceid}__", emo_char, ceid)])
-        elif text.isdigit():
-            update_feature_config(fkey, custom_emoji_id=text)
-        elif text:
-            update_feature_config(fkey, emoji=text, custom_emoji_id=None, token_map=[])
-        user_states[ADMIN_ID] = {"type": "feature_editor"}
-        replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
-        return
-
-    if action_type == "waiting_qr_text_input":
-        tmpl_with_tokens, token_map = build_template_from_message_with_tokens(message)
-        set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map)
-        user_states[ADMIN_ID] = {"type": "qr_manager"}
-        replace_ui_message(message.chat.id, feat_text("edit_qr_text"), reply_markup=get_qr_manager_reply_keyboard())
-        return
-
-    if action_type == "waiting_loader_action_platform":
-        sub_action = state["sub_action"]
-        plat_fkey = find_feature_key_by_button_text(text)
-        if plat_fkey in ["android", "ios"]:
-            durs = get_android_durations() if plat_fkey == "android" else get_ios_durations()
-            if sub_action == "upload_setup_link":
-                user_states[ADMIN_ID] = {"type": "waiting_setup_link_input", "platform": plat_fkey}
-                replace_ui_message(message.chat.id, feat_text("upload_link"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-            elif sub_action == "add_key":
-                user_states[ADMIN_ID] = {"type": "waiting_select_key_dur", "platform": plat_fkey}
-                markup = types.InlineKeyboardMarkup(row_width=2)
-                for d in durs:
-                    markup.add(build_inline_button(d, callback_data=f"admindur_{plat_fkey}_{d.replace(' ', '_')}"))
-                replace_ui_message(message.chat.id, feat_text("add_key"), parse_mode="Markdown", reply_markup=markup)
-            elif sub_action == "delete_key":
-                user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": plat_fkey}
-                replace_ui_message(message.chat.id, feat_text("delete_key"), parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
-            elif sub_action == "stock":
-                user_states[ADMIN_ID] = {"type": "view_stock_select_dur", "platform": plat_fkey}
-                markup = types.InlineKeyboardMarkup(row_width=2)
-                for d in durs:
-                    markup.add(build_inline_button(d, callback_data=f"admstock_{plat_fkey}_{d.replace(' ', '_')}"))
-                replace_ui_message(message.chat.id, feat_text("stock_mgr"), parse_mode="Markdown", reply_markup=markup)
-        return
-
-    if action_type == "waiting_setup_link_input":
-        platform = state.get("platform", "android")
-        final_url = normalize_url(text)
-        loaders_collection.update_one({"loader_key": f"setup_link_{platform}"}, {"$set": {"setup_link": final_url}}, upsert=True)
-        user_states[ADMIN_ID] = {"type": "loader_manager"}
-        replace_ui_message(message.chat.id, f"`{final_url}`", parse_mode="Markdown", reply_markup=get_unified_loader_manager_keyboard())
-        return
-
-    if action_type == "delete_menu_choice":
-        platform = state["platform"]
-        del_act = find_feature_key_by_button_text(text)
-        if del_act == "del_single":
-            user_states[ADMIN_ID] = {"type": "waiting_delete_single_key", "platform": platform}
-            replace_ui_message(message.chat.id, feat_text("del_single"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        elif del_act == "del_all":
-            user_states[ADMIN_ID] = {"type": "waiting_delete_all_select_dur", "platform": platform}
-            durations = get_android_durations() if platform == "android" else get_ios_durations()
-            replace_ui_message(message.chat.id, feat_text("del_all"), parse_mode="Markdown", reply_markup=get_durations_reply_keyboard(durations))
-        elif del_act == "del_platform":
-            res = keys_collection.delete_many({"platform": platform})
-            replace_ui_message(message.chat.id, f"Deleted `{res.deleted_count}`", parse_mode="Markdown")
-        return
-
-    if action_type == "waiting_delete_single_key":
-        res = keys_collection.delete_one({"platform": state["platform"], "license_key": text})
-        replace_ui_message(message.chat.id, "Deleted" if res.deleted_count > 0 else "Not Found", parse_mode="Markdown")
-        return
-
-    if action_type == "waiting_delete_all_select_dur":
-        res = keys_collection.delete_many({"platform": state["platform"], "duration": text})
-        replace_ui_message(message.chat.id, f"Deleted `{res.deleted_count}`", parse_mode="Markdown")
-        return
-
-    if action_type == "waiting_key_method":
-        add_act = find_feature_key_by_button_text(text)
-        if add_act == "add_single":
-            user_states[ADMIN_ID] = {**state, "type": "waiting_single_key"}
-            replace_ui_message(message.chat.id, feat_text("add_single"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        elif add_act == "add_bulk":
-            user_states[ADMIN_ID] = {**state, "type": "waiting_bulk_keys"}
-            replace_ui_message(message.chat.id, feat_text("add_bulk"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
-        return
-
-    if action_type == "waiting_broadcast_message":
-        users = list(users_collection.find({}, {"user_id": 1}))
-        sent_count, fail_count = 0, 0
-        for u in users:
-            uid = u["user_id"]
-            if uid == ADMIN_ID or is_blocked(uid):
-                continue
-            try:
-                bot.copy_message(chat_id=uid, from_chat_id=message.chat.id, message_id=message.id)
-                sent_count += 1
-            except Exception:
-                fail_count += 1
-        replace_ui_message(message.chat.id, f"Sent: {sent_count} | Failed: {fail_count}", parse_mode="Markdown")
-        return
-
-    if action_type == "waiting_custom_qr_amount":
-        digits = re.sub(r"[^\d]", "", text or "")
-        amount = int(digits) if digits else 0
-        if amount <= 0:
-            replace_ui_message(message.chat.id, "Invalid amount", parse_mode="Markdown")
-            return
-        upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount:.2f}&cu=INR"
-        qr_card = build_styled_qr_card(upi_url, "CUSTOM", f"₹{amount}", amount, order_ref=f"CUSTOM-{int(time.time())}")
-        send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=f"Custom QR ₹{amount}", reply_markup=get_qr_manager_reply_keyboard())
-        user_states[ADMIN_ID] = {"type": "qr_manager"}
-        return
-
-    if text.startswith("/"):
-        user_states[user_id] = {"type": "home"}
-        return
-
-    if action_type == "waiting_single_key":
-        duration = state["duration"]
-        platform = state.get("platform", "android")
-        try:
-            new_id = get_next_id("keys")
-            keys_collection.insert_one({"id": new_id, "platform": platform, "duration": duration, "license_key": text, "status": "unused", "assigned_to": None})
-            replace_ui_message(message.chat.id, feat_text("add_single"), parse_mode="Markdown")
-            flush_queued_orders_for_stock(platform, duration, admin_chat_id=message.chat.id)
-        except DuplicateKeyError:
-            replace_ui_message(message.chat.id, "Duplicate Key", parse_mode="Markdown")
-        except Exception:
-            replace_ui_message(message.chat.id, "Save Failed", parse_mode="Markdown")
-        return
-
-    if action_type == "waiting_bulk_keys":
-        duration = state["duration"]
-        platform = state.get("platform", "android")
-        lines = [line.strip() for line in text.split("\n") if line.strip()]
-        if not lines:
-            replace_ui_message(message.chat.id, "Empty List", parse_mode="Markdown")
-            return
-        added_count, duplicate_count = 0, 0
-        for key in lines:
-            try:
-                if keys_collection.find_one({"platform": platform, "license_key": key}, {"_id": 1}):
-                    duplicate_count += 1
-                    continue
-                new_id = get_next_id("keys")
-                keys_collection.insert_one({"id": new_id, "platform": platform, "duration": duration, "license_key": key, "status": "unused", "assigned_to": None})
-                added_count += 1
-            except DuplicateKeyError:
-                duplicate_count += 1
-        replace_ui_message(message.chat.id, f"Added: `{added_count}` | Skipped: `{duplicate_count}`", parse_mode="Markdown")
-        if added_count > 0:
-            flush_queued_orders_for_stock(platform, duration, admin_chat_id=message.chat.id)
-        return
-
-# ============================================================
-# INLINE CALLBACKS FOR ADMIN DURATION & STOCK
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data.startswith("admindur_"))
-def handle_admin_duration_inline(call):
-    if call.from_user.id != ADMIN_ID:
-        toast_ok(call, "toast_admin_only")
-        return
-    parts = call.data.split("_")
-    platform = parts[1]
-    duration = "_".join(parts[2:]).replace("_", " ")
-    user_states[ADMIN_ID] = {"type": "waiting_key_method", "platform": platform, "duration": duration}
-    replace_ui_message(call.message.chat.id, f"{feat_text('add_key')}\n{duration}", parse_mode="Markdown", reply_markup=get_key_method_reply_keyboard())
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith("admstock_"))
-def handle_admin_stock_inline(call):
-    if call.from_user.id != ADMIN_ID:
-        toast_ok(call, "toast_admin_only")
-        return
-    parts = call.data.split("_")
-    platform = parts[1]
-    dur = "_".join(parts[2:]).replace("_", " ")
-    unused_keys = list(keys_collection.find({"platform": platform, "duration": dur, "status": "unused"}, {"license_key": 1}))
-    if not unused_keys:
-        toast_ok(call, "toast_no_stock")
-        replace_ui_message(call.message.chat.id, "No Stock", parse_mode="Markdown")
-        return
-    keys_str = "\n".join(f"{idx}. `{k['license_key']}`" for idx, k in enumerate(unused_keys[:30], 1))
-    send_formatted_with_custom_emojis(call.message.chat.id, f"{feat_text('stock_mgr')} ({len(unused_keys)})\n\n{keys_str}", parse_mode="Markdown")
-
-# ============================================================
-# MAIN REPLY MENU HANDLER
-# ============================================================
-@bot.message_handler(
-    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
-)
-def handle_main_reply_menu(message):
-    user_id = message.from_user.id
-    if is_blocked(user_id):
-        return
-    action = find_feature_key_by_button_text(message.text)
-
-    if action == "purchase":
-        user_states[user_id] = {"type": "purchase_platform"}
-        replace_ui_message(message.chat.id, feat_text("purchase_header", user_name=get_raw_user_name(message.from_user)), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
-    elif action == "my_keys":
-        keys = list(keys_collection.find({"status": "used", "assigned_to": user_id}))
-        if not keys:
-            replace_ui_message(message.chat.id, "No Keys", parse_mode="Markdown")
-            return
-        for k in keys:
-            mk = types.InlineKeyboardMarkup(row_width=1)
-            mk.add(build_copy_key_button(k["license_key"]))
-            send_formatted_with_custom_emojis(message.chat.id, f"`{k['license_key']}` ({k.get('duration')})", reply_markup=mk, parse_mode="Markdown", mono_key=k["license_key"])
-    elif action == "how_to_buy":
-        replace_ui_message(message.chat.id, get_how_to_buy_text(), reply_markup=get_main_menu_keyboard(user_id), parse_mode="Markdown")
-    elif action == "setup":
-        replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
-    elif action == "live_stock":
-        send_live_stock_and_prices(message.chat.id)
-    elif action == "support":
-        user_states[user_id] = {"type": "support"}
-        replace_ui_message(message.chat.id, f"{feat_text('support')}\n@{OWNER_USERNAME}", reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
-
-# ============================================================
-# IOS PLANS CALLBACK
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data.startswith("ios_plan_"))
-def handle_ios_plan_selection(call):
-    user_id = call.from_user.id
-    if is_blocked(user_id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    loader_key = call.data.replace("ios_plan_", "")
-    ios_map = get_ios_loader_plans_map()
-    if loader_key not in ios_map:
-        return
-    loader_title, plans = ios_map[loader_key]
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    for _, duration, amount in plans:
-        stock_count = keys_collection.count_documents({"platform": "ios", "duration": duration, "status": "unused"})
-        stock_tag = f"Stock: {stock_count}" if stock_count > 0 else "Out Of Stock"
-        btn_text = format_feature_template("plan_btn_ios", loader=loader_title, duration=duration, amount=amount, stock=stock_tag)
-        markup.add(build_inline_button(btn_text, callback_data=f"plan_ios_{loader_key}_{duration.replace(' ', '_')}_{amount}"))
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="shop_back_platform", feat_key="back"))
-    replace_ui_message(call.message.chat.id, loader_title, reply_markup=markup, parse_mode="Markdown")
-
-# ============================================================
-# HANDLE PLAN -> CREATE ORDER -> QR CARD + INLINE CANCEL -> POLLER
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
-def handle_plan(call):
-    user_id = call.from_user.id
-    if is_blocked(user_id):
-        toast_ok(call, "toast_blocked_user")
-        return
-    try:
-        bot.delete_message(call.message.chat.id, call.message.message_id)
-    except Exception:
-        pass
-
-    parts = call.data.split("_")
-    platform = parts[1]
-    amount = int(parts[-1])
-
-    if platform == "ios" and len(parts) >= 5 and parts[2] in ["win", "aurix"]:
-        lkey = f"{parts[2]}_ios"
-        duration = "_".join(parts[4:-1]).replace("_", " ")
-        platform_label = feat_label(lkey) or lkey.upper()
-    else:
-        duration = "_".join(parts[2:-1]).replace("_", " ")
-        platform_label = feat_label("android") or "Android"
-
-    toast_ok(call, "toast_qr_ready")
-    start_plan_checkout(
-        chat_id=call.message.chat.id,
-        user_obj=call.from_user,
-        platform=platform,
-        duration=duration,
-        amount=amount,
-        platform_label=platform_label,
-    )
-
-# ============================================================
-# COPY KEY FALLBACK, CATCH-ALL & ADMIN REPLY
-# ============================================================
-@bot.callback_query_handler(func=lambda call: call.data.startswith("copykey_"))
-def handle_copy_key_fallback(call):
-    license_key = call.data.replace("copykey_", "", 1)
-    toast_ok(call, "toast_key_copied")
-    try:
-        bot.send_message(call.message.chat.id, f"`{license_key}`", parse_mode="Markdown")
-    except Exception:
-        pass
-
-@bot.message_handler(
-    func=lambda message: message.from_user.id != ADMIN_ID and not is_order_cancel_text(message.text),
-    content_types=["text", "photo", "document", "video", "audio", "voice"],
-)
-def forward_user_messages_to_admin_catchall(message):
-    if is_blocked(message.from_user.id):
-        return
-    forward_message_to_admin(message)
-
-@bot.message_handler(
-    func=lambda message: message.from_user.id == ADMIN_ID and message.reply_to_message is not None,
-    content_types=["text", "photo", "document", "video", "audio", "voice"],
-)
-def handle_admin_reply(message):
-    target_user_id = admin_reply_map.get(message.reply_to_message.message_id)
-    if not target_user_id:
-        return
-    try:
-        bot.copy_message(chat_id=target_user_id, from_chat_id=message.chat.id, message_id=message.id)
-    except Exception:
-        replace_ui_message(message.chat.id, "Send Failed", parse_mode="Markdown")
-
-# ============================================================
-# BOT COMMANDS & FLASK SERVER
-# ============================================================
-def set_bot_commands():
-    try:
-        bot.set_my_commands([types.BotCommand("start", "Start bot / Main menu")])
-        bot.set_my_commands(
-            [
-                types.BotCommand("start", "Start bot / Main menu"),
-                types.BotCommand("block", "Block user by ID"),
-                types.BotCommand("unblock", "Unblock user by ID"),
-                types.BotCommand("deliver", "Deliver key to queued order"),
-            ],
-            scope=types.BotCommandScopeChat(ADMIN_ID),
-        )
-    except Exception as e:
-        print(f"SET COMMANDS ERROR: {e}")
-
-app = Flask(__name__)
-
-@app.route("/")
-def home():
-    return "BOT IS ACTIVE AND RUNNING SMOOTHLY WITH MONGODB!"
-
-def run_flask():
-    port = int(os.environ.get("PORT", 10000))
-    app.run(host="0.0.0.0", port=port)
-
-if __name__ == "__main__":
-    threading.Thread(target=run_flask, daemon=True).start()
-    try:
-        bot.remove_webhook()
-        bot.delete_webhook(drop_pending_updates=True)
-        set_bot_commands()
-    except Exception as e:
-        print(f"WEBHOOK CLEANUP ERROR: {e}")
-    print("BOT IS RUNNING WITH FLASK + MONGODB ON RENDER...")
-    bot.infinity_polling(timeout=25, long_polling_timeout=25, skip_pending=True)
