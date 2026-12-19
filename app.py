@@ -48,6 +48,7 @@ CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 PROOF_CHANNEL = os.environ.get("PROOF_CHANNEL", "@VoltageLoader").strip()
 
 QR_EXPIRE_SECONDS = 600
+CE_TOKEN_RE = re.compile(r"__CE_\d+_([0-9A-Za-z_-]+)__")
 
 DEFAULT_QR_TEXT_TEMPLATE = (
     "{platform} · {plan} ×1\n"
@@ -156,7 +157,7 @@ def mask_value_edges(value):
     return f"{s[:2]}...{s[-2:]}"
 
 def two_word_toast(msg):
-    cleaned = re.sub(r"__CE_\d+_[^_]+__", "", str(msg or "")).strip()
+    cleaned = CE_TOKEN_RE.sub("", str(msg or "")).strip()
     words = [w for w in cleaned.split() if w]
     if not words:
         return "Done Now"
@@ -169,6 +170,9 @@ def get_raw_user_name(user_obj):
         return "User"
     raw = user_obj.first_name or user_obj.username
     return raw if raw else "User"
+
+def _utf16_len(s):
+    return len((s or "").encode("utf-16-le")) // 2
 
 # ============================================================
 # ALL EDITABLE FEATURES, MESSAGES & TOASTS (SAFE EMOJI SYSTEM)
@@ -597,7 +601,7 @@ def claim_keys_from_stock(platform, duration, count=1, assigned_to=None):
     return claimed, remaining
 
 # ============================================================
-# DYNAMIC FEATURE SYSTEM (SAFE MERGE)
+# DYNAMIC FEATURE SYSTEM (SAFE MERGE & ZERO-LEAK RENDERING)
 # ============================================================
 _FEATURES_CACHE = {"data": None, "expires_at": 0.0}
 
@@ -649,6 +653,7 @@ def update_feature_config(key, label=None, emoji=None, custom_emoji_id=None, cle
         base["custom_emoji_id"] = None
         base["emoji"] = ""
         base["token_map"] = []
+        base["quote_spans"] = []
     elif custom_emoji_id is not None:
         cleaned_id = str(custom_emoji_id).strip()
         base["custom_emoji_id"] = cleaned_id if cleaned_id else base.get("custom_emoji_id")
@@ -694,6 +699,72 @@ def feat_cfg(key):
     default_item = DEFAULT_FEATURES.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []})
     return get_features().get(key, default_item).copy()
 
+def _build_token_lookup(token_map):
+    lookup = {}
+    for item in (token_map or []):
+        if isinstance(item, (list, tuple)) and len(item) >= 3:
+            tok, emo, ceid = str(item[0]), str(item[1] or "✦"), str(item[2] or "").strip()
+            if tok and ceid:
+                lookup[tok] = (emo, ceid)
+    return lookup
+
+def render_template_and_entities(template_str, token_map=None, context_vars=None, quote_spans=None):
+    rendered = str(template_str or "")
+    if context_vars:
+        for k, v in context_vars.items():
+            rendered = rendered.replace(f"{{{k}}}", str(v))
+
+    lookup = _build_token_lookup(token_map)
+    entities = []
+
+    # Replace ALL __CE_...__ tokens (both in token_map and any orphaned ones) cleanly
+    while True:
+        m = CE_TOKEN_RE.search(rendered)
+        if not m:
+            break
+        full_tok = m.group(0)
+        ceid_from_tok = m.group(1)
+        start_ch, end_ch = m.span()
+        prefix_units = _utf16_len(rendered[:start_ch])
+
+        if full_tok in lookup:
+            emo_char, ceid = lookup[full_tok]
+        else:
+            emo_char, ceid = "✦", ceid_from_tok
+
+        rendered = rendered[:start_ch] + emo_char + rendered[end_ch:]
+        emo_units = _utf16_len(emo_char)
+        if ceid and emo_units > 0:
+            entities.append(
+                types.MessageEntity(
+                    type="custom_emoji",
+                    offset=prefix_units,
+                    length=emo_units,
+                    custom_emoji_id=str(ceid),
+                )
+            )
+
+    max_units = _utf16_len(rendered)
+    for qs in (quote_spans or []):
+        if not isinstance(qs, dict):
+            continue
+        q_type = qs.get("type") or "blockquote"
+        q_txt = qs.get("text") or ""
+        if q_txt:
+            q_clean = CE_TOKEN_RE.sub(lambda mm: lookup.get(mm.group(0), ("✦", mm.group(1)))[0], q_txt)
+            idx_char = rendered.find(q_clean)
+            if idx_char != -1:
+                offset_u = _utf16_len(rendered[:idx_char])
+                length_u = _utf16_len(q_clean)
+                if offset_u + length_u <= max_units:
+                    entities.append(types.MessageEntity(type=q_type, offset=offset_u, length=length_u))
+                continue
+        if isinstance(qs.get("offset"), int) and isinstance(qs.get("length"), int):
+            if 0 <= qs["offset"] < max_units and qs["offset"] + qs["length"] <= max_units:
+                entities.append(types.MessageEntity(type=q_type, offset=qs["offset"], length=qs["length"]))
+
+    return rendered, entities
+
 def _render_feature_raw(key, user_name=None):
     f = feat_cfg(key)
     raw_lbl = f.get("label", "")
@@ -705,10 +776,11 @@ def _render_feature_raw(key, user_name=None):
         quote_spans=f.get("quote_spans") or [],
     )
     emo = (f.get("emoji") or "").strip()
+    emo = CE_TOKEN_RE.sub("✦", emo).strip()
     if emo and not (f.get("token_map") or []):
         if not rendered.startswith(emo):
             rendered = f"{emo} {rendered}".strip()
-            emo_units = len(emo.encode("utf-16-le")) // 2
+            emo_units = _utf16_len(emo)
             shifted_ents = [
                 types.MessageEntity(
                     type=e.type,
@@ -751,12 +823,12 @@ def feat_plain_button_text(key, user_name=None):
         raw_lbl = raw_lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
 
     has_ceid = bool(feat_custom_id(key))
-    for tok_item in (f.get("token_map") or []):
-        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
-            raw_lbl = raw_lbl.replace(tok_item[0], "" if has_ceid else tok_item[1])
+    lookup = _build_token_lookup(f.get("token_map") or [])
+    for tok, (emo_char, _) in lookup.items():
+        raw_lbl = raw_lbl.replace(tok, "" if has_ceid else emo_char)
 
-    raw_lbl = re.sub(r"__CE_\d+_[^_]+__", "", raw_lbl).strip()
-    emo = (f.get("emoji") or "").strip()
+    raw_lbl = CE_TOKEN_RE.sub("", raw_lbl).strip()
+    emo = CE_TOKEN_RE.sub("", (f.get("emoji") or "").strip()).strip()
 
     if has_ceid:
         if emo and raw_lbl.startswith(emo):
@@ -768,7 +840,7 @@ def feat_plain_button_text(key, user_name=None):
     return raw_lbl.strip()
 
 def feat_emoji(key):
-    return (feat_cfg(key).get("emoji") or "").strip()
+    return CE_TOKEN_RE.sub("", (feat_cfg(key).get("emoji") or "").strip()).strip()
 
 def feat_label(key, user_name=None):
     f = feat_cfg(key)
@@ -777,12 +849,12 @@ def feat_label(key, user_name=None):
         lbl = lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
 
     has_ceid = bool(feat_custom_id(key))
-    for tok_item in (f.get("token_map") or []):
-        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
-            lbl = lbl.replace(tok_item[0], "" if has_ceid else tok_item[1])
+    lookup = _build_token_lookup(f.get("token_map") or [])
+    for tok, (emo_char, _) in lookup.items():
+        lbl = lbl.replace(tok, "" if has_ceid else emo_char)
 
-    lbl = re.sub(r"__CE_\d+_[^_]+__", "", lbl).strip()
-    emo = (f.get("emoji") or "").strip()
+    lbl = CE_TOKEN_RE.sub("", lbl).strip()
+    emo = CE_TOKEN_RE.sub("", (f.get("emoji") or "").strip()).strip()
     if has_ceid and emo and lbl.startswith(emo):
         lbl = lbl[len(emo):].strip()
     return lbl.strip()
@@ -791,10 +863,11 @@ def format_feature_template(key, **kwargs):
     tpl = feat_label(key)
     for k, v in kwargs.items():
         tpl = tpl.replace(f"{{{k}}}", str(v))
-    return tpl.strip()
+    return CE_TOKEN_RE.sub("", tpl).strip()
 
 def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra_feat_keys=None):
-    btn_kwargs = {"text": text}
+    clean_text = CE_TOKEN_RE.sub("", str(text or "")).strip() or "Button"
+    btn_kwargs = {"text": clean_text}
     if callback_data is not None:
         btn_kwargs["callback_data"] = callback_data
     if url is not None:
@@ -851,7 +924,7 @@ def ios_loader_feat(loader_key):
     return cfg
 
 def is_order_cancel_text(text):
-    cleaned = (text or "").strip().lower()
+    cleaned = CE_TOKEN_RE.sub("", (text or "")).strip().lower()
     if not cleaned:
         return False
     if cleaned in {"order cancel", "cancel order"}:
@@ -861,7 +934,7 @@ def is_order_cancel_text(text):
     return cleaned in {x for x in (lbl, raw_lbl) if x}
 
 def find_feature_key_by_button_text(text):
-    cleaned = (text or "").strip()
+    cleaned = CE_TOKEN_RE.sub("", (text or "")).strip()
     if not cleaned:
         return None
     if is_order_cancel_text(cleaned):
@@ -956,67 +1029,26 @@ def build_template_from_message_with_tokens(message):
     token_map = [(tk["token"], tk["emo_char"], tk["custom_emoji_id"]) for tk in tokens]
     return template_with_tokens, token_map, quote_spans
 
-def render_template_and_entities(template_str, token_map=None, context_vars=None, quote_spans=None):
-    rendered = template_str or ""
-    if context_vars:
-        for k, v in context_vars.items():
-            rendered = rendered.replace(f"{{{k}}}", str(v))
-
-    entities = []
-    for tok_item in (token_map or []):
-        if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 3:
-            tok_str, emo_char, ceid = tok_item[0], tok_item[1], str(tok_item[2])
-            while tok_str in rendered:
-                idx_char = rendered.find(tok_str)
-                prefix_units = len(rendered[:idx_char].encode("utf-16-le")) // 2
-                emo_units = len(emo_char.encode("utf-16-le")) // 2
-                rendered = rendered[:idx_char] + emo_char + rendered[idx_char + len(tok_str):]
-                entities.append(
-                    types.MessageEntity(
-                        type="custom_emoji",
-                        offset=prefix_units,
-                        length=emo_units,
-                        custom_emoji_id=ceid,
-                    )
-                )
-
-    for qs in (quote_spans or []):
-        if not isinstance(qs, dict):
-            continue
-        q_type = qs.get("type") or "blockquote"
-        q_txt = qs.get("text") or ""
-        if q_txt and q_txt in rendered:
-            idx_char = rendered.find(q_txt)
-            offset_u = len(rendered[:idx_char].encode("utf-16-le")) // 2
-            length_u = len(q_txt.encode("utf-16-le")) // 2
-            entities.append(types.MessageEntity(type=q_type, offset=offset_u, length=length_u))
-        elif isinstance(qs.get("offset"), int) and isinstance(qs.get("length"), int):
-            max_u = len(rendered.encode("utf-16-le")) // 2
-            if 0 <= qs["offset"] < max_u and qs["offset"] + qs["length"] <= max_u:
-                entities.append(types.MessageEntity(type=q_type, offset=qs["offset"], length=qs["length"]))
-
-    return rendered, entities
-
 def collect_all_feature_bindings(extra_bindings=None):
     bindings = []
     seen = set()
     feats = get_features()
     for _, cfg in feats.items():
-        emo = cfg.get("emoji")
+        emo = CE_TOKEN_RE.sub("", (cfg.get("emoji") or "")).strip()
         ceid = cfg.get("custom_emoji_id")
         if emo and ceid and (emo, str(ceid)) not in seen:
             seen.add((emo, str(ceid)))
             bindings.append((emo, str(ceid)))
         for tk in (cfg.get("token_map") or []):
             if isinstance(tk, (list, tuple)) and len(tk) >= 3 and tk[1] and tk[2]:
-                pair = (tk[1], str(tk[2]))
+                pair = (str(tk[1]), str(tk[2]))
                 if pair not in seen:
                     seen.add(pair)
                     bindings.append(pair)
     for emo, ceid in (extra_bindings or []):
-        if emo and ceid and (emo, str(ceid)) not in seen:
-            seen.add((emo, str(ceid)))
-            bindings.append((emo, str(ceid)))
+        if emo and ceid and not CE_TOKEN_RE.fullmatch(str(emo)) and (str(emo), str(ceid)) not in seen:
+            seen.add((str(emo), str(ceid)))
+            bindings.append((str(emo), str(ceid)))
     return bindings
 
 def _build_entities_from_bindings(text, emoji_bindings):
@@ -1057,77 +1089,80 @@ def _append_mono_entity(text, entities_list, target_value):
     idx = text.find(target_value)
     if idx == -1:
         return
-    offset = len(text[:idx].encode("utf-16-le")) // 2
-    length = len(target_value.encode("utf-16-le")) // 2
-    if offset + length <= len(text.encode("utf-16-le")) // 2:
+    offset = _utf16_len(text[:idx])
+    length = _utf16_len(target_value)
+    if offset + length <= _utf16_len(text):
         entities_list.append(types.MessageEntity(type="code", offset=offset, length=length))
 
 def _apply_full_bold_entities(text, entities_list):
     if not text:
         return
-    total_units = len(text.encode("utf-16-le")) // 2
+    total_units = _utf16_len(text)
     if total_units <= 0:
         return
     has_bold = any(getattr(e, "type", None) == "bold" and e.offset == 0 and e.length == total_units for e in entities_list)
     if not has_bold:
         entities_list.insert(0, types.MessageEntity(type="bold", offset=0, length=total_units))
 
-def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, mono_key=None):
-    all_bindings = collect_all_feature_bindings(emoji_bindings)
-    clean_text = (text or "").replace("*", "").replace("`", "")
-    if not clean_text:
-        return bot.send_message(chat_id, " ", reply_markup=reply_markup)
+def _sanitize_text_and_entities(text, emoji_bindings=None, extra_entities=None, mono_key=None):
+    # First resolve any remaining __CE_...__ tokens into emoji + custom_emoji entities
+    resolved_text, token_ents = render_template_and_entities(text or "", token_map=[])
+    clean_text = resolved_text.replace("*", "").replace("`", "")
 
     rebuilt_entities = []
     seen_spans = set()
-    max_units = len(clean_text.encode("utf-16-le")) // 2
-    for ent in (extra_entities or []):
+    max_units = _utf16_len(clean_text)
+
+    for ent in list(token_ents) + list(extra_entities or []):
         etype = getattr(ent, "type", None)
         if etype in ("custom_emoji", "code", "bold", "blockquote", "expandable_blockquote"):
             span = (etype, ent.offset, ent.length)
-            if span not in seen_spans and ent.offset + ent.length <= max_units:
+            if span not in seen_spans and 0 <= ent.offset and ent.offset + ent.length <= max_units:
                 seen_spans.add(span)
-                rebuilt_entities.append(ent)
-    if all_bindings:
+                rebuilt_entities.append(
+                    types.MessageEntity(
+                        type=etype,
+                        offset=ent.offset,
+                        length=ent.length,
+                        custom_emoji_id=getattr(ent, "custom_emoji_id", None),
+                    )
+                )
+
+    all_bindings = collect_all_feature_bindings(emoji_bindings)
+    if all_bindings and clean_text:
         for ent in _build_entities_from_bindings(clean_text, all_bindings):
             span = ("custom_emoji", ent.offset, ent.length)
             if span not in seen_spans:
                 seen_spans.add(span)
                 rebuilt_entities.append(ent)
+
     _append_mono_entity(clean_text, rebuilt_entities, mono_key)
     _apply_full_bold_entities(clean_text, rebuilt_entities)
+    return clean_text, rebuilt_entities
+
+def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, mono_key=None):
+    clean_text, rebuilt_entities = _sanitize_text_and_entities(
+        text,
+        emoji_bindings=emoji_bindings,
+        extra_entities=extra_entities,
+        mono_key=mono_key,
+    )
+    if not clean_text:
+        return bot.send_message(chat_id, " ", reply_markup=reply_markup)
     return bot.send_message(
         chat_id,
         clean_text,
-        entities=rebuilt_entities,
+        entities=rebuilt_entities if rebuilt_entities else None,
         reply_markup=reply_markup,
     )
 
 def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None, mono_key=None):
-    clean_caption = (caption or "").replace("*", "").replace("`", "")[:1024]
-    rebuilt_entities = []
-    seen_spans = set()
-    max_units = len(clean_caption.encode("utf-16-le")) // 2
-
-    for ent in (extra_entities or []):
-        etype = getattr(ent, "type", None)
-        if etype in ("custom_emoji", "code", "bold", "blockquote", "expandable_blockquote"):
-            span = (etype, ent.offset, ent.length)
-            if span not in seen_spans and ent.offset + ent.length <= max_units:
-                seen_spans.add(span)
-                rebuilt_entities.append(ent)
-
-    all_bindings = collect_all_feature_bindings(emoji_bindings)
-    if all_bindings and clean_caption:
-        for ent in _build_entities_from_bindings(clean_caption, all_bindings):
-            span = ("custom_emoji", ent.offset, ent.length)
-            if span not in seen_spans:
-                seen_spans.add(span)
-                rebuilt_entities.append(ent)
-
-    _append_mono_entity(clean_caption, rebuilt_entities, mono_key)
-    _apply_full_bold_entities(clean_caption, rebuilt_entities)
-
+    clean_caption, rebuilt_entities = _sanitize_text_and_entities(
+        (caption or "")[:1024],
+        emoji_bindings=emoji_bindings,
+        extra_entities=extra_entities,
+        mono_key=mono_key,
+    )
     return bot.send_photo(
         chat_id=chat_id,
         photo=photo,
@@ -1204,7 +1239,8 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
     return rendered, bindings, custom_ents
 
 def _make_styled_btn(text, ceid=None, callback_data=None, url=None, copy_text=None):
-    kwargs = {"text": text}
+    clean_text = CE_TOKEN_RE.sub("", str(text or "")).strip() or "Button"
+    kwargs = {"text": clean_text}
     if callback_data is not None:
         kwargs["callback_data"] = callback_data
     elif url is not None:
@@ -1471,14 +1507,14 @@ def collect_receipt_emoji_bindings(duration=""):
         if not fk:
             continue
         cfg = feat_cfg(fk)
-        emo = cfg.get("emoji")
+        emo = CE_TOKEN_RE.sub("", (cfg.get("emoji") or "")).strip()
         ceid = cfg.get("custom_emoji_id")
         if emo and ceid and (emo, str(ceid)) not in seen:
             seen.add((emo, str(ceid)))
             bindings.append((emo, str(ceid)))
         for tk in (cfg.get("token_map") or []):
             if isinstance(tk, (list, tuple)) and len(tk) >= 3 and tk[1] and tk[2]:
-                pair = (tk[1], str(tk[2]))
+                pair = (str(tk[1]), str(tk[2]))
                 if pair not in seen:
                     seen.add(pair)
                     bindings.append(pair)
@@ -2037,7 +2073,7 @@ def deliver_key_to_order(order_doc, license_key, admin_chat_id=None):
         license_key=license_key,
     )
     if admin_chat_id:
-        replace_ui_message(admin_chat_id, f"Auto-Sent Order `#{order_id}` → `{user_id}`", parse_mode="Markdown")
+        replace_ui_message(admin_chat_id, f"Auto-Sent Order #{order_id} → {user_id}", mono_key=str(user_id))
 
 def flush_queued_orders_for_stock(platform, duration, admin_chat_id=None):
     queued_orders = list(
@@ -2422,7 +2458,6 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text
                 replace_ui_message(
                     chat_id,
                     f"{feat_text('toast_qr_expired')}\n{feat_text('order_cancel')}\n@{OWNER_USERNAME}",
-                    parse_mode="Markdown",
                     reply_markup=get_main_menu_keyboard(user_id),
                 )
             except Exception:
@@ -2577,7 +2612,6 @@ def handle_cancel_order_callback(call):
     replace_ui_message(
         call.message.chat.id,
         feat_text("order_cancel"),
-        parse_mode="Markdown",
         reply_markup=get_main_menu_keyboard(user_id),
     )
 
@@ -2593,7 +2627,6 @@ def handle_cancel_button(message):
     replace_ui_message(
         message.chat.id,
         feat_text("order_cancel"),
-        parse_mode="Markdown",
         reply_markup=get_main_menu_keyboard(user_id),
     )
 
@@ -2609,14 +2642,14 @@ def build_duration_emoji_bindings(duration_str):
         if not ck:
             continue
         cf = feat_cfg(ck)
-        emo = cf.get("emoji")
+        emo = CE_TOKEN_RE.sub("", (cf.get("emoji") or "")).strip()
         ceid = cf.get("custom_emoji_id")
         if emo and ceid and (emo, str(ceid)) not in seen:
             seen.add((emo, str(ceid)))
             bindings.append((emo, str(ceid)))
         for tk in (cf.get("token_map") or []):
             if isinstance(tk, (list, tuple)) and len(tk) >= 3 and tk[1] and tk[2]:
-                pair = (tk[1], str(tk[2]))
+                pair = (str(tk[1]), str(tk[2]))
                 if pair not in seen:
                     seen.add(pair)
                     bindings.append(pair)
@@ -2636,7 +2669,7 @@ def build_all_plan_emoji_bindings(durations_list=None):
 def format_inline_plan_prefix(df):
     if df.get("custom_emoji_id"):
         return ""
-    emo = (df.get("emoji") or "").strip()
+    emo = CE_TOKEN_RE.sub("", (df.get("emoji") or "")).strip()
     return f"{emo} " if emo else ""
 
 def send_android_plans_inline(chat_id, anchor_msg_id=None):
@@ -2654,7 +2687,7 @@ def send_android_plans_inline(chat_id, anchor_msg_id=None):
         markup.add(build_inline_button(button_title, callback_data=f"plan_android_{cb_duration}_{amount}", feat_key=df_key))
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="shop_back_platform", feat_key="back"))
     title_txt = format_feature_template("plan_title_android", android=feat_text("android"), purchase=feat_text("purchase"))
-    replace_ui_message(chat_id, title_txt, emoji_bindings=extra_bindings, reply_markup=markup, parse_mode="Markdown")
+    replace_ui_message(chat_id, title_txt, emoji_bindings=extra_bindings, reply_markup=markup)
 
 def send_ios_loaders_inline(chat_id, anchor_msg_id=None):
     markup = types.InlineKeyboardMarkup(row_width=1)
@@ -2675,7 +2708,7 @@ def send_ios_loaders_inline(chat_id, anchor_msg_id=None):
         markup.add(build_inline_button(btn_txt, callback_data=f"ios_plan_{loader_key}", feat_key=loader_key))
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="shop_back_platform", feat_key="back"))
     title_txt = format_feature_template("plan_title_ios", ios=feat_text("ios"), purchase=feat_text("purchase"))
-    replace_ui_message(chat_id, title_txt, emoji_bindings=extra_bindings, reply_markup=markup, parse_mode="Markdown")
+    replace_ui_message(chat_id, title_txt, emoji_bindings=extra_bindings, reply_markup=markup)
 
 def send_live_stock_and_prices(chat_id):
     extra_bindings = []
@@ -2707,7 +2740,7 @@ def send_live_stock_and_prices(chat_id):
             d_pref = f"{df['emoji']} " if df.get("emoji") else ""
             lines.append(f"  {d_pref}{df['label']} - ₹{amount} ({status_txt})")
 
-    replace_ui_message(chat_id, "\n".join(lines), emoji_bindings=extra_bindings, parse_mode="Markdown")
+    replace_ui_message(chat_id, "\n".join(lines), emoji_bindings=extra_bindings)
 
 # ============================================================
 # SHARED CHECKOUT HELPER (CALLBACKS & CHANNEL DEEP-LINKS)
@@ -2720,7 +2753,7 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
 
     unused_cnt = keys_collection.count_documents({"platform": plat, "duration": duration, "status": "unused"})
     if unused_cnt <= 0:
-        replace_ui_message(chat_id, f"Out Of Stock ({plat_lbl} • {plan_display})", parse_mode="Markdown")
+        replace_ui_message(chat_id, f"Out Of Stock ({plat_lbl} • {plan_display})")
         if plat == "android":
             send_android_plans_inline(chat_id)
         else:
@@ -2730,7 +2763,7 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     try:
         fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(user_obj))
     except Exception as e:
-        replace_ui_message(chat_id, f"`{e}`", parse_mode="Markdown")
+        replace_ui_message(chat_id, f"{e}", mono_key=str(e))
         return
 
     gateway_order_id = fg_order["gateway_order_id"]
@@ -2808,11 +2841,12 @@ def send_welcome(message):
         arg = payload[1].strip().lower()
         if arg == "buy":
             user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
+            p_txt, p_ents = _render_feature_raw("purchase_header", user_name=user_name)
             replace_ui_message(
                 message.chat.id,
-                feat_text("purchase_header", user_name=user_name),
+                p_txt,
+                extra_entities=p_ents,
                 reply_markup=get_purchase_platform_keyboard(),
-                parse_mode="Markdown",
             )
             return
         decoded = _decode_plan_payload(arg)
@@ -2836,14 +2870,14 @@ def cmd_block_user(message):
         return
     parts = (message.text or "").strip().split()
     if len(parts) < 2 or not parts[1].isdigit():
-        replace_ui_message(message.chat.id, "/block <id>", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "/block <id>", mono_key="<id>")
         return
     target_id = int(parts[1])
     if target_id == ADMIN_ID:
-        replace_ui_message(message.chat.id, "Admin Protected", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "Admin Protected")
         return
     blocked_collection.update_one({"user_id": target_id}, {"$set": {"user_id": target_id}}, upsert=True)
-    replace_ui_message(message.chat.id, "User Blocked", parse_mode="Markdown")
+    replace_ui_message(message.chat.id, "User Blocked")
 
 @bot.message_handler(commands=["unblock"])
 def cmd_unblock_user(message):
@@ -2851,11 +2885,11 @@ def cmd_unblock_user(message):
         return
     parts = (message.text or "").strip().split()
     if len(parts) < 2 or not parts[1].isdigit():
-        replace_ui_message(message.chat.id, "/unblock <id>", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "/unblock <id>", mono_key="<id>")
         return
     target_id = int(parts[1])
     res = blocked_collection.delete_one({"user_id": target_id})
-    replace_ui_message(message.chat.id, "User Unblocked" if res.deleted_count > 0 else "Not Found", parse_mode="Markdown")
+    replace_ui_message(message.chat.id, "User Unblocked" if res.deleted_count > 0 else "Not Found")
 
 @bot.message_handler(commands=["deliver"])
 def cmd_deliver_queued_key(message):
@@ -2863,13 +2897,13 @@ def cmd_deliver_queued_key(message):
         return
     parts = (message.text or "").strip().split(maxsplit=2)
     if len(parts) < 3 or not parts[1].isdigit():
-        replace_ui_message(message.chat.id, "Use: `/deliver <order_id> <KEY>`", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "Use: /deliver <order_id> <KEY>")
         return
     order_id = int(parts[1])
     license_key = parts[2].strip()
     order_doc = orders_collection.find_one({"id": order_id})
     if not order_doc:
-        replace_ui_message(message.chat.id, "Order Not Found", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "Order Not Found")
         return
     deliver_key_to_order(order_doc, license_key, admin_chat_id=message.chat.id)
 
@@ -2899,8 +2933,7 @@ def handle_queued_add_stock_callback(call):
     toast_ok(call, "toast_send_text")
     replace_ui_message(
         call.message.chat.id,
-        f"Add {mode.title()} Key for Order `#{order_id}` (`{platform}` • `{duration}`)",
-        parse_mode="Markdown",
+        f"Add {mode.title()} Key for Order #{order_id} ({platform} • {duration})",
         reply_markup=get_back_reply_keyboard(),
     )
 
@@ -2916,11 +2949,12 @@ def handle_open_purchase_key_callback(call):
     toast_ok(call, "toast_store_opened")
     user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
     u_name = get_raw_user_name(call.from_user)
+    p_txt, p_ents = _render_feature_raw("purchase_header", user_name=u_name)
     replace_ui_message(
         call.message.chat.id,
-        feat_text("purchase_header", user_name=u_name),
+        p_txt,
+        extra_entities=p_ents,
         reply_markup=get_purchase_platform_keyboard(),
-        parse_mode="Markdown",
     )
 
 # ============================================================
@@ -2936,10 +2970,12 @@ def handle_inline_back(call):
     if call.data == "shop_back_platform":
         u_name = get_raw_user_name(call.from_user)
         user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-        replace_ui_message(call.message.chat.id, feat_text("purchase_header", user_name=u_name), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
+        p_txt, p_ents = _render_feature_raw("purchase_header", user_name=u_name)
+        replace_ui_message(call.message.chat.id, p_txt, extra_entities=p_ents, reply_markup=get_purchase_platform_keyboard())
         return
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-    replace_ui_message(call.message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
+    m_txt, m_ents = _render_feature_raw("main_menu")
+    replace_ui_message(call.message.chat.id, m_txt, extra_entities=m_ents, reply_markup=get_main_menu_keyboard(user_id))
 
 # ============================================================
 # BACK BUTTON HANDLER
@@ -2955,7 +2991,7 @@ def handle_platform_back(message):
     if user_id == ADMIN_ID:
         if st_type in ["waiting_custom_qr_amount", "waiting_qr_text_input"]:
             user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
-            replace_ui_message(message.chat.id, feat_text("qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
+            replace_ui_message(message.chat.id, feat_text("qr"), reply_markup=get_qr_manager_reply_keyboard())
             return
         if st_type in ["receipt_editor_home", "waiting_rcpt_template", "waiting_rcpt_btn"]:
             user_states[ADMIN_ID] = {"type": "feature_editor", "nav_stack": ["home", "super_admin", "feature_editor"]}
@@ -2974,7 +3010,7 @@ def handle_platform_back(message):
             return
         if st_type in ["gen_key_menu"]:
             user_states[ADMIN_ID] = {"type": "home", "nav_stack": ["home"]}
-            replace_ui_message(message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
+            replace_ui_message(message.chat.id, feat_text("main_menu"), reply_markup=get_main_menu_keyboard(user_id))
             return
         if st_type in [
             "waiting_loader_action_platform", "waiting_setup_link_input", "delete_menu_choice",
@@ -2982,22 +3018,23 @@ def handle_platform_back(message):
             "waiting_single_key", "waiting_bulk_keys", "waiting_key_method", "waiting_select_key_dur",
         ]:
             user_states[ADMIN_ID] = {"type": "loader_manager", "nav_stack": ["home", "super_admin", "loader_manager"]}
-            replace_ui_message(message.chat.id, feat_text("manager"), parse_mode="Markdown", reply_markup=get_unified_loader_manager_keyboard())
+            replace_ui_message(message.chat.id, feat_text("manager"), reply_markup=get_unified_loader_manager_keyboard())
             return
         if st_type in ["qr_manager", "loader_manager", "feature_editor", "plan_editor"]:
             user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
             sa_txt, sa_ents = _render_feature_raw("super_admin")
-            replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+            replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, reply_markup=get_super_admin_reply_keyboard())
             return
 
     if st_type == "purchase_plans":
         u_name = get_raw_user_name(message.from_user)
         user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-        replace_ui_message(message.chat.id, feat_text("purchase_header", user_name=u_name), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
+        p_txt, p_ents = _render_feature_raw("purchase_header", user_name=u_name)
+        replace_ui_message(message.chat.id, p_txt, extra_entities=p_ents, reply_markup=get_purchase_platform_keyboard())
         return
 
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-    replace_ui_message(message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
+    replace_ui_message(message.chat.id, feat_text("main_menu"), reply_markup=get_main_menu_keyboard(user_id))
 
 # ============================================================
 # INLINE STORE + SETUP CALLBACKS
@@ -3028,7 +3065,7 @@ def handle_setup_platform_callback(call):
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(build_inline_button(f"{feat_plain_button_text('setup')} - {feat_plain_button_text(platform)}", url=target_link, feat_key="setup", extra_feat_keys=[platform]))
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
-    replace_ui_message(call.message.chat.id, f"{title}\n{target_link}", reply_markup=markup, parse_mode="Markdown")
+    replace_ui_message(call.message.chat.id, f"{title}\n{target_link}", reply_markup=markup)
 
 # ============================================================
 # BROADCAST & GENERATE KEY
@@ -3036,7 +3073,7 @@ def handle_setup_platform_callback(call):
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "broadcast")
 def broadcast_prompt(message):
     user_states[ADMIN_ID] = {"type": "waiting_broadcast_message", "nav_stack": ["home", "broadcast"]}
-    replace_ui_message(message.chat.id, feat_text("broadcast"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+    replace_ui_message(message.chat.id, feat_text("broadcast"), reply_markup=get_back_reply_keyboard())
 
 def send_generate_key_home(chat_id, anchor_msg_id=None):
     user_states[ADMIN_ID] = {"type": "gen_key_menu", "nav_stack": ["home", "gen_key_menu"]}
@@ -3045,7 +3082,7 @@ def send_generate_key_home(chat_id, anchor_msg_id=None):
         build_inline_button(feat_plain_button_text("android"), callback_data="genkey_plat_android", feat_key="android"),
         build_inline_button(feat_plain_button_text("ios"), callback_data="genkey_plat_ios", feat_key="ios"),
     )
-    replace_ui_message(chat_id, feat_text("gen_key"), parse_mode="Markdown", reply_markup=markup)
+    replace_ui_message(chat_id, feat_text("gen_key"), reply_markup=markup)
 
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "gen_key")
 def sa_generate_key_handler(message):
@@ -3080,7 +3117,7 @@ def handle_generate_key_callback(call):
                 build_inline_button(f"{pref}{d_lbl} (Count)", callback_data=f"genkey_askcnt_{plat}_{cb_d}", feat_key=df_key),
             )
         markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="genkey_home", feat_key="back"))
-        replace_ui_message(call.message.chat.id, feat_text("gen_key"), emoji_bindings=build_all_plan_emoji_bindings(durs), parse_mode="Markdown", reply_markup=markup)
+        replace_ui_message(call.message.chat.id, feat_text("gen_key"), emoji_bindings=build_all_plan_emoji_bindings(durs), reply_markup=markup)
         return
     if payload.startswith("askcnt_"):
         toast_ok(call, "toast_enter_count")
@@ -3089,7 +3126,7 @@ def handle_generate_key_callback(call):
         dur = rest[len(plat) + 1:].replace("_", " ")
         stock_cnt = keys_collection.count_documents({"platform": plat, "duration": dur, "status": "unused"})
         user_states[ADMIN_ID] = {"type": "waiting_gen_key_count", "platform": plat, "duration": dur}
-        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} ({dur}) — Stock: `{stock_cnt}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} ({dur}) — Stock: {stock_cnt}", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("make_"):
         rest = payload.replace("make_", "", 1)
@@ -3102,14 +3139,14 @@ def handle_generate_key_callback(call):
         df = dur_feat(dur)
         if not claimed_keys:
             toast_ok(call, "toast_no_stock")
-            replace_ui_message(call.message.chat.id, f"Out Of Stock ({plat} • {df['label']}) — Available: `{remaining_stock}`", emoji_bindings=build_duration_emoji_bindings(dur), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(ADMIN_ID))
+            replace_ui_message(call.message.chat.id, f"Out Of Stock ({plat} • {df['label']}) — Available: {remaining_stock}", emoji_bindings=build_duration_emoji_bindings(dur), reply_markup=get_main_menu_keyboard(ADMIN_ID))
             return
         toast_ok(call, "toast_keys_created")
-        keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
+        keys_formatted = "\n".join(claimed_keys)
         keys_markup = types.InlineKeyboardMarkup(row_width=1)
         for k in claimed_keys:
             keys_markup.add(build_copy_key_button(k))
-        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} (From Stock)\n├ {df['label']} • Left: `{remaining_stock}`\n└ `{len(claimed_keys)}`:\n{keys_formatted}", emoji_bindings=build_duration_emoji_bindings(dur), parse_mode="Markdown", reply_markup=keys_markup)
+        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} (From Stock)\n├ {df['label']} • Left: {remaining_stock}\n└ {len(claimed_keys)}:\n{keys_formatted}", emoji_bindings=build_duration_emoji_bindings(dur), reply_markup=keys_markup)
 
 # ============================================================
 # SUPER ADMIN PANEL, MANAGERS, RECEIPT EDITOR & PLAN EDITOR
@@ -3117,16 +3154,16 @@ def handle_generate_key_callback(call):
 @bot.message_handler(func=lambda message: find_feature_key_by_button_text(message.text) == "super_admin")
 def super_admin_panel(message):
     if message.from_user.id != ADMIN_ID:
-        replace_ui_message(message.chat.id, "Access Denied", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "Access Denied")
         return
     user_states[ADMIN_ID] = {"type": "super_admin", "nav_stack": ["home", "super_admin"]}
     sa_txt, sa_ents = _render_feature_raw("super_admin")
-    replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, parse_mode="Markdown", reply_markup=get_super_admin_reply_keyboard())
+    replace_ui_message(message.chat.id, sa_txt, extra_entities=sa_ents, reply_markup=get_super_admin_reply_keyboard())
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "qr")
 def sa_qr_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
-    replace_ui_message(message.chat.id, feat_text("qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
+    replace_ui_message(message.chat.id, feat_text("qr"), reply_markup=get_qr_manager_reply_keyboard())
 
 @bot.message_handler(
     func=lambda message: (
@@ -3140,20 +3177,24 @@ def sa_qr_manager_actions(message):
     qr_act = find_feature_key_by_button_text(message.text)
     if qr_act == "custom_qr":
         user_states[ADMIN_ID] = {"type": "waiting_custom_qr_amount"}
-        replace_ui_message(message.chat.id, feat_text("custom_qr"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(message.chat.id, feat_text("custom_qr"), reply_markup=get_back_reply_keyboard())
     elif qr_act == "edit_qr_text":
         qcfg = get_qr_config()
         user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
-        replace_ui_message(message.chat.id, f"{feat_text('edit_qr_text')}\n`{qcfg['text_template']}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        q_txt, q_ents = render_template_and_entities(qcfg["text_template"], token_map=qcfg.get("token_map") or [])
+        hdr = f"{feat_text('edit_qr_text')}\n"
+        hdr_u = _utf16_len(hdr)
+        shifted = [types.MessageEntity(type=e.type, offset=e.offset + hdr_u, length=e.length, custom_emoji_id=e.custom_emoji_id) for e in q_ents]
+        replace_ui_message(message.chat.id, f"{hdr}{q_txt}", extra_entities=shifted, reply_markup=get_back_reply_keyboard())
     elif qr_act == "reset_qr":
         reset_qr_customization()
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        replace_ui_message(message.chat.id, feat_text("reset_qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
+        replace_ui_message(message.chat.id, feat_text("reset_qr"), reply_markup=get_qr_manager_reply_keyboard())
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "manager")
 def sa_loader_manager_handler(message):
     user_states[ADMIN_ID] = {"type": "loader_manager", "nav_stack": ["home", "super_admin", "loader_manager"]}
-    replace_ui_message(message.chat.id, feat_text("manager"), parse_mode="Markdown", reply_markup=get_unified_loader_manager_keyboard())
+    replace_ui_message(message.chat.id, feat_text("manager"), reply_markup=get_unified_loader_manager_keyboard())
 
 @bot.message_handler(
     func=lambda message: (
@@ -3167,7 +3208,7 @@ def sa_loader_manager_actions(message):
     act = find_feature_key_by_button_text(message.text)
     sub_map = {"upload_link": "upload_setup_link", "add_key": "add_key", "delete_key": "delete_key", "stock_mgr": "stock"}
     user_states[ADMIN_ID] = {"type": "waiting_loader_action_platform", "sub_action": sub_map[act]}
-    replace_ui_message(message.chat.id, f"{feat_text(act)} — Select Platform", parse_mode="Markdown", reply_markup=get_manager_platform_keyboard())
+    replace_ui_message(message.chat.id, f"{feat_text(act)} — Select Platform", reply_markup=get_manager_platform_keyboard())
 
 def send_plan_editor_home(chat_id, anchor_msg_id=None):
     user_states[ADMIN_ID] = {"type": "plan_editor"}
@@ -3184,7 +3225,7 @@ def send_plan_editor_home(chat_id, anchor_msg_id=None):
         build_inline_button(feat_plain_button_text("aurix_ios"), callback_data="planedit_group_aurix_ios", feat_key="aurix_ios"),
         types.InlineKeyboardButton("Reset Plans", callback_data="planedit_reset_all"),
     )
-    replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
+    replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
 
 def send_plan_group_panel(chat_id, group_key, anchor_msg_id=None):
     pm = get_all_plans()
@@ -3196,7 +3237,7 @@ def send_plan_group_panel(chat_id, group_key, anchor_msg_id=None):
         df_key = DURATION_FEATURE_KEYS.get(p["duration"])
         markup.add(build_inline_button(f"{p['duration']} — ₹{p['amount']}", callback_data=f"planedit_item_{group_key}_{p['id']}", feat_key=df_key))
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="planedit_home", feat_key="back"))
-    replace_ui_message(chat_id, feat_text("plan_editor"), parse_mode="Markdown", reply_markup=markup)
+    replace_ui_message(chat_id, feat_text("plan_editor"), reply_markup=markup)
 
 def send_plan_item_panel(chat_id, group_key, plan_id, anchor_msg_id=None):
     pm = get_all_plans()
@@ -3209,7 +3250,7 @@ def send_plan_item_panel(chat_id, group_key, plan_id, anchor_msg_id=None):
         types.InlineKeyboardButton("Edit Time", callback_data=f"planedit_setdur_{group_key}_{plan_id}"),
     )
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data=f"planedit_group_{group_key}", feat_key="back"))
-    replace_ui_message(chat_id, f"{feat_text('plan_editor')}\n├ {target['duration']}\n└ ₹{target['amount']}", parse_mode="Markdown", reply_markup=markup)
+    replace_ui_message(chat_id, f"{feat_text('plan_editor')}\n├ {target['duration']}\n└ ₹{target['amount']}", reply_markup=markup)
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "plan_editor")
 def sa_plan_editor_handler(message):
@@ -3245,14 +3286,14 @@ def handle_plan_editor_callback(call):
         rest = payload.replace("setprice_", "", 1)
         gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
         user_states[ADMIN_ID] = {"type": "waiting_plan_new_price", "group_key": gk, "plan_id": rest[len(gk) + 1:]}
-        replace_ui_message(call.message.chat.id, "₹", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, "₹", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("setdur_"):
         toast_ok(call, "toast_send_time")
         rest = payload.replace("setdur_", "", 1)
         gk = "win_ios" if rest.startswith("win_ios_") else ("aurix_ios" if rest.startswith("aurix_ios_") else rest.split("_")[0])
         user_states[ADMIN_ID] = {"type": "waiting_plan_new_duration", "group_key": gk, "plan_id": rest[len(gk) + 1:]}
-        replace_ui_message(call.message.chat.id, "Time", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, "Time", reply_markup=get_back_reply_keyboard())
 
 def send_receipt_preview(chat_id, target):
     preview_txt, p_bind, p_ents = render_receipt_target_caption(
@@ -3269,7 +3310,7 @@ def send_receipt_preview(chat_id, target):
         status_text="DELIVERED INSTANTLY ✅",
     )
     prefix = f"PREVIEW ({target.upper()} — BOLD):\n\n"
-    prefix_units = len(prefix.encode("utf-16-le")) // 2
+    prefix_units = _utf16_len(prefix)
     send_formatted_with_custom_emojis(
         chat_id,
         f"{prefix}{preview_txt}",
@@ -3279,7 +3320,7 @@ def send_receipt_preview(chat_id, target):
                 type=e.type,
                 offset=e.offset + prefix_units,
                 length=e.length,
-                custom_emoji_id=e.custom_emoji_id,
+                custom_emoji_id=getattr(e, "custom_emoji_id", None),
             )
             for e in p_ents
         ],
@@ -3338,10 +3379,16 @@ def handle_receipt_editor_callback(call):
     if data.startswith("rcpt_edit_txt_"):
         target = data.replace("rcpt_edit_txt_", "", 1)
         cur = get_receipt_templates()[target]["template"]
+        cur_tmap = get_receipt_templates()[target].get("token_map") or []
+        cur_txt, cur_ents = render_template_and_entities(cur, token_map=cur_tmap)
         user_states[ADMIN_ID] = {"type": "waiting_rcpt_template", "target": target}
+        hdr = f"Send custom paragraph + Telegram Quote + custom emojis for {target.upper()}:\n\n"
+        hdr_u = _utf16_len(hdr)
+        shifted = [types.MessageEntity(type=e.type, offset=e.offset + hdr_u, length=e.length, custom_emoji_id=getattr(e, "custom_emoji_id", None)) for e in cur_ents]
         replace_ui_message(
             call.message.chat.id,
-            f"Send custom paragraph + Telegram Quote + custom emojis for {target.upper()}:\n\n{cur}",
+            f"{hdr}{cur_txt}",
+            extra_entities=shifted,
             reply_markup=get_back_reply_keyboard(),
         )
         return
@@ -3383,26 +3430,26 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
         pair = related_keys[i:i + 2]
         markup.row(*[build_inline_button(feat_plain_button_text(rk) or rk, callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk) for rk in pair])
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
+
     rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
-    cid_val = feat_custom_id(fkey)
-    bindings = [(e.custom_emoji_id, e.custom_emoji_id) for e in curr_ents if getattr(e, "custom_emoji_id", None)]
-    header_prefix = f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: "
-    prefix_units = len(header_prefix.encode("utf-16-le")) // 2
+    cid_val = feat_custom_id(fkey) or "None"
+    header_prefix = f"{feat_text('feature_editor')}\n├ Key: {fkey}\n├ Text: "
+    prefix_units = _utf16_len(header_prefix)
     shifted_ents = [
         types.MessageEntity(
             type=e.type,
             offset=e.offset + prefix_units,
             length=e.length,
-            custom_emoji_id=e.custom_emoji_id,
+            custom_emoji_id=getattr(e, "custom_emoji_id", None),
         )
         for e in curr_ents
     ]
+    full_txt = f"{header_prefix}{rendered_curr}\n└ ID: {cid_val}"
     replace_ui_message(
         chat_id,
-        f"{header_prefix}{rendered_curr}\n└ ID: `{cid_val or 'None'}`",
-        emoji_bindings=bindings,
+        full_txt,
         extra_entities=shifted_ents,
-        parse_mode="Markdown",
+        mono_key=cid_val if cid_val != "None" else None,
         reply_markup=markup,
     )
 
@@ -3425,8 +3472,8 @@ def send_feature_editor_list(chat_id):
     lines = [f"{feat_text('feature_editor')}\n"]
     for k in ["welcome_msg", "back", "purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios"]:
         if k in feats:
-            lines.append(f"• `{k}`: {feat_label(k)}")
-    replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
+            lines.append(f"• {k}: {feat_label(k)}")
+    replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
 
 @bot.message_handler(func=lambda message: message.from_user.id == ADMIN_ID and find_feature_key_by_button_text(message.text) == "feature_editor")
 def sa_feature_editor_handler(message):
@@ -3456,12 +3503,12 @@ def handle_edit_feature_callback(call):
     if payload.startswith("mode_name_"):
         fkey = payload.replace("mode_name_", "", 1)
         user_states[ADMIN_ID] = {"type": "waiting_feat_new_name", "feat_key": fkey}
-        replace_ui_message(call.message.chat.id, f"Send text / Telegram Quote / emojis for `{fkey}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, f"Send text / Telegram Quote / emojis for {fkey}", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("mode_ceid_"):
         fkey = payload.replace("mode_ceid_", "", 1)
         user_states[ADMIN_ID] = {"type": "waiting_feat_custom_emoji_id", "feat_key": fkey}
-        replace_ui_message(call.message.chat.id, f"Emoji for `{fkey}`", parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+        replace_ui_message(call.message.chat.id, f"Emoji for {fkey}", reply_markup=get_back_reply_keyboard())
         return
     if payload.startswith("clear_ceid_"):
         fkey = payload.replace("clear_ceid_", "", 1)
@@ -3469,6 +3516,7 @@ def handle_edit_feature_callback(call):
         toast_ok(call, "toast_emoji_cleared")
         send_feature_edit_panel(call.message.chat.id, fkey)
         return
+    toast_ok(call, "toast_edit_opened")
     send_feature_edit_panel(call.message.chat.id, payload)
 
 # ============================================================
@@ -3503,7 +3551,7 @@ def handle_admin_state_input(message):
         target = state["target"]
         extracted = extract_custom_emoji_ids_from_message(message)
         ceid = extracted[0][1] if extracted else None
-        clean_label = re.sub(r"__CE_\d+_[^_]+__", "", text).strip() or None
+        clean_label = CE_TOKEN_RE.sub("", text).strip() or None
         update_receipt_template(target, btn_text=clean_label, btn_custom_emoji_id=ceid)
         send_receipt_editor_panel(message.chat.id)
         return
@@ -3511,19 +3559,19 @@ def handle_admin_state_input(message):
     if action_type == "waiting_gen_key_count":
         digits = re.sub(r"[^\d]", "", text)
         if not digits or int(digits) <= 0:
-            replace_ui_message(message.chat.id, "Invalid Number", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, "Invalid Number")
             return
         cnt = min(int(digits), 50)
         plat, dur = state["platform"], state["duration"]
         user_states[ADMIN_ID] = {"type": "home"}
         claimed_keys, remaining_stock = claim_keys_from_stock(plat, dur, cnt, assigned_to=ADMIN_ID)
         if not claimed_keys:
-            replace_ui_message(message.chat.id, f"Out Of Stock — Available: `{remaining_stock}`", parse_mode="Markdown", reply_markup=get_main_menu_keyboard(ADMIN_ID))
+            replace_ui_message(message.chat.id, f"Out Of Stock — Available: {remaining_stock}", reply_markup=get_main_menu_keyboard(ADMIN_ID))
             return
         keys_markup = types.InlineKeyboardMarkup(row_width=1)
         for k in claimed_keys:
             keys_markup.add(build_copy_key_button(k))
-        replace_ui_message(message.chat.id, "\n".join(f"`{k}`" for k in claimed_keys), parse_mode="Markdown", reply_markup=keys_markup)
+        replace_ui_message(message.chat.id, "\n".join(claimed_keys), reply_markup=keys_markup)
         return
 
     if action_type == "waiting_plan_new_price":
@@ -3551,7 +3599,7 @@ def handle_admin_state_input(message):
             quote_spans=q_spans,
         )
         user_states[ADMIN_ID] = {"type": "feature_editor"}
-        replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
+        send_feature_edit_panel(message.chat.id, fkey)
         return
 
     if action_type in ["waiting_feat_custom_emoji_id", "waiting_feat_new_emoji"]:
@@ -3563,9 +3611,10 @@ def handle_admin_state_input(message):
         elif text.isdigit():
             update_feature_config(fkey, custom_emoji_id=text)
         elif text:
-            update_feature_config(fkey, emoji=text, custom_emoji_id=None, token_map=[])
+            clean_emo = CE_TOKEN_RE.sub("", text).strip()
+            update_feature_config(fkey, emoji=clean_emo, custom_emoji_id=None, token_map=[])
         user_states[ADMIN_ID] = {"type": "feature_editor"}
-        replace_ui_message(message.chat.id, f"Saved `{fkey}`", reply_markup=get_super_admin_reply_keyboard())
+        send_feature_edit_panel(message.chat.id, fkey)
         return
 
     if action_type == "waiting_qr_text_input":
@@ -3582,22 +3631,22 @@ def handle_admin_state_input(message):
             durs = get_android_durations() if plat_fkey == "android" else get_ios_durations()
             if sub_action == "upload_setup_link":
                 user_states[ADMIN_ID] = {"type": "waiting_setup_link_input", "platform": plat_fkey}
-                replace_ui_message(message.chat.id, feat_text("upload_link"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+                replace_ui_message(message.chat.id, feat_text("upload_link"), reply_markup=get_back_reply_keyboard())
             elif sub_action == "add_key":
                 user_states[ADMIN_ID] = {"type": "waiting_select_key_dur", "platform": plat_fkey}
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 for d in durs:
                     markup.add(build_inline_button(d, callback_data=f"admindur_{plat_fkey}_{d.replace(' ', '_')}"))
-                replace_ui_message(message.chat.id, feat_text("add_key"), parse_mode="Markdown", reply_markup=markup)
+                replace_ui_message(message.chat.id, feat_text("add_key"), reply_markup=markup)
             elif sub_action == "delete_key":
                 user_states[ADMIN_ID] = {"type": "delete_menu_choice", "platform": plat_fkey}
-                replace_ui_message(message.chat.id, feat_text("delete_key"), parse_mode="Markdown", reply_markup=get_delete_options_reply_keyboard())
+                replace_ui_message(message.chat.id, feat_text("delete_key"), reply_markup=get_delete_options_reply_keyboard())
             elif sub_action == "stock":
                 user_states[ADMIN_ID] = {"type": "view_stock_select_dur", "platform": plat_fkey}
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 for d in durs:
                     markup.add(build_inline_button(d, callback_data=f"admstock_{plat_fkey}_{d.replace(' ', '_')}"))
-                replace_ui_message(message.chat.id, feat_text("stock_mgr"), parse_mode="Markdown", reply_markup=markup)
+                replace_ui_message(message.chat.id, feat_text("stock_mgr"), reply_markup=markup)
         return
 
     if action_type == "waiting_setup_link_input":
@@ -3605,7 +3654,7 @@ def handle_admin_state_input(message):
         final_url = normalize_url(text)
         loaders_collection.update_one({"loader_key": f"setup_link_{platform}"}, {"$set": {"setup_link": final_url}}, upsert=True)
         user_states[ADMIN_ID] = {"type": "loader_manager"}
-        replace_ui_message(message.chat.id, f"`{final_url}`", parse_mode="Markdown", reply_markup=get_unified_loader_manager_keyboard())
+        replace_ui_message(message.chat.id, final_url, reply_markup=get_unified_loader_manager_keyboard())
         return
 
     if action_type == "delete_menu_choice":
@@ -3613,34 +3662,34 @@ def handle_admin_state_input(message):
         del_act = find_feature_key_by_button_text(text)
         if del_act == "del_single":
             user_states[ADMIN_ID] = {"type": "waiting_delete_single_key", "platform": platform}
-            replace_ui_message(message.chat.id, feat_text("del_single"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            replace_ui_message(message.chat.id, feat_text("del_single"), reply_markup=get_back_reply_keyboard())
         elif del_act == "del_all":
             user_states[ADMIN_ID] = {"type": "waiting_delete_all_select_dur", "platform": platform}
             durations = get_android_durations() if platform == "android" else get_ios_durations()
-            replace_ui_message(message.chat.id, feat_text("del_all"), parse_mode="Markdown", reply_markup=get_durations_reply_keyboard(durations))
+            replace_ui_message(message.chat.id, feat_text("del_all"), reply_markup=get_durations_reply_keyboard(durations))
         elif del_act == "del_platform":
             res = keys_collection.delete_many({"platform": platform})
-            replace_ui_message(message.chat.id, f"Deleted `{res.deleted_count}`", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, f"Deleted {res.deleted_count}")
         return
 
     if action_type == "waiting_delete_single_key":
         res = keys_collection.delete_one({"platform": state["platform"], "license_key": text})
-        replace_ui_message(message.chat.id, "Deleted" if res.deleted_count > 0 else "Not Found", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "Deleted" if res.deleted_count > 0 else "Not Found")
         return
 
     if action_type == "waiting_delete_all_select_dur":
         res = keys_collection.delete_many({"platform": state["platform"], "duration": text})
-        replace_ui_message(message.chat.id, f"Deleted `{res.deleted_count}`", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, f"Deleted {res.deleted_count}")
         return
 
     if action_type == "waiting_key_method":
         add_act = find_feature_key_by_button_text(text)
         if add_act == "add_single":
             user_states[ADMIN_ID] = {**state, "type": "waiting_single_key"}
-            replace_ui_message(message.chat.id, feat_text("add_single"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            replace_ui_message(message.chat.id, feat_text("add_single"), reply_markup=get_back_reply_keyboard())
         elif add_act == "add_bulk":
             user_states[ADMIN_ID] = {**state, "type": "waiting_bulk_keys"}
-            replace_ui_message(message.chat.id, feat_text("add_bulk"), parse_mode="Markdown", reply_markup=get_back_reply_keyboard())
+            replace_ui_message(message.chat.id, feat_text("add_bulk"), reply_markup=get_back_reply_keyboard())
         return
 
     if action_type == "waiting_broadcast_message":
@@ -3655,14 +3704,14 @@ def handle_admin_state_input(message):
                 sent_count += 1
             except Exception:
                 fail_count += 1
-        replace_ui_message(message.chat.id, f"Sent: {sent_count} | Failed: {fail_count}", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, f"Sent: {sent_count} | Failed: {fail_count}")
         return
 
     if action_type == "waiting_custom_qr_amount":
         digits = re.sub(r"[^\d]", "", text or "")
         amount = int(digits) if digits else 0
         if amount <= 0:
-            replace_ui_message(message.chat.id, "Invalid amount", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, "Invalid amount")
             return
         upi_url = f"upi://pay?pa={UPI_ID}&pn={UPI_NAME}&am={amount:.2f}&cu=INR"
         qr_card = build_styled_qr_card(upi_url, "CUSTOM", f"₹{amount}", amount, order_ref=f"CUSTOM-{int(time.time())}")
@@ -3680,12 +3729,12 @@ def handle_admin_state_input(message):
         try:
             new_id = get_next_id("keys")
             keys_collection.insert_one({"id": new_id, "platform": platform, "duration": duration, "license_key": text, "status": "unused", "assigned_to": None})
-            replace_ui_message(message.chat.id, feat_text("add_single"), parse_mode="Markdown")
+            replace_ui_message(message.chat.id, feat_text("add_single"))
             flush_queued_orders_for_stock(platform, duration, admin_chat_id=message.chat.id)
         except DuplicateKeyError:
-            replace_ui_message(message.chat.id, "Duplicate Key", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, "Duplicate Key")
         except Exception:
-            replace_ui_message(message.chat.id, "Save Failed", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, "Save Failed")
         return
 
     if action_type == "waiting_bulk_keys":
@@ -3693,7 +3742,7 @@ def handle_admin_state_input(message):
         platform = state.get("platform", "android")
         lines = [line.strip() for line in text.split("\n") if line.strip()]
         if not lines:
-            replace_ui_message(message.chat.id, "Empty List", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, "Empty List")
             return
         added_count, duplicate_count = 0, 0
         for key in lines:
@@ -3706,7 +3755,7 @@ def handle_admin_state_input(message):
                 added_count += 1
             except DuplicateKeyError:
                 duplicate_count += 1
-        replace_ui_message(message.chat.id, f"Added: `{added_count}` | Skipped: `{duplicate_count}`", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, f"Added: {added_count} | Skipped: {duplicate_count}")
         if added_count > 0:
             flush_queued_orders_for_stock(platform, duration, admin_chat_id=message.chat.id)
         return
@@ -3723,7 +3772,7 @@ def handle_admin_duration_inline(call):
     platform = parts[1]
     duration = "_".join(parts[2:]).replace("_", " ")
     user_states[ADMIN_ID] = {"type": "waiting_key_method", "platform": platform, "duration": duration}
-    replace_ui_message(call.message.chat.id, f"{feat_text('add_key')}\n{duration}", parse_mode="Markdown", reply_markup=get_key_method_reply_keyboard())
+    replace_ui_message(call.message.chat.id, f"{feat_text('add_key')}\n{duration}", reply_markup=get_key_method_reply_keyboard())
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("admstock_"))
 def handle_admin_stock_inline(call):
@@ -3736,10 +3785,10 @@ def handle_admin_stock_inline(call):
     unused_keys = list(keys_collection.find({"platform": platform, "duration": dur, "status": "unused"}, {"license_key": 1}))
     if not unused_keys:
         toast_ok(call, "toast_no_stock")
-        replace_ui_message(call.message.chat.id, "No Stock", parse_mode="Markdown")
+        replace_ui_message(call.message.chat.id, "No Stock")
         return
-    keys_str = "\n".join(f"{idx}. `{k['license_key']}`" for idx, k in enumerate(unused_keys[:30], 1))
-    send_formatted_with_custom_emojis(call.message.chat.id, f"{feat_text('stock_mgr')} ({len(unused_keys)})\n\n{keys_str}", parse_mode="Markdown")
+    keys_str = "\n".join(f"{idx}. {k['license_key']}" for idx, k in enumerate(unused_keys[:30], 1))
+    send_formatted_with_custom_emojis(call.message.chat.id, f"{feat_text('stock_mgr')} ({len(unused_keys)})\n\n{keys_str}")
 
 # ============================================================
 # MAIN REPLY MENU HANDLER
@@ -3755,25 +3804,26 @@ def handle_main_reply_menu(message):
 
     if action == "purchase":
         user_states[user_id] = {"type": "purchase_platform"}
-        replace_ui_message(message.chat.id, feat_text("purchase_header", user_name=get_raw_user_name(message.from_user)), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
+        p_txt, p_ents = _render_feature_raw("purchase_header", user_name=get_raw_user_name(message.from_user))
+        replace_ui_message(message.chat.id, p_txt, extra_entities=p_ents, reply_markup=get_purchase_platform_keyboard())
     elif action == "my_keys":
         keys = list(keys_collection.find({"status": "used", "assigned_to": user_id}))
         if not keys:
-            replace_ui_message(message.chat.id, "No Keys", parse_mode="Markdown")
+            replace_ui_message(message.chat.id, "No Keys")
             return
         for k in keys:
             mk = types.InlineKeyboardMarkup(row_width=1)
             mk.add(build_copy_key_button(k["license_key"]))
-            send_formatted_with_custom_emojis(message.chat.id, f"`{k['license_key']}` ({k.get('duration')})", reply_markup=mk, parse_mode="Markdown", mono_key=k["license_key"])
+            send_formatted_with_custom_emojis(message.chat.id, f"{k['license_key']} ({k.get('duration')})", reply_markup=mk, mono_key=k["license_key"])
     elif action == "how_to_buy":
-        replace_ui_message(message.chat.id, get_how_to_buy_text(), reply_markup=get_main_menu_keyboard(user_id), parse_mode="Markdown")
+        replace_ui_message(message.chat.id, get_how_to_buy_text(), reply_markup=get_main_menu_keyboard(user_id))
     elif action == "setup":
-        replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
+        replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard())
     elif action == "live_stock":
         send_live_stock_and_prices(message.chat.id)
     elif action == "support":
         user_states[user_id] = {"type": "support"}
-        replace_ui_message(message.chat.id, f"{feat_text('support')}\n@{OWNER_USERNAME}", reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
+        replace_ui_message(message.chat.id, f"{feat_text('support')}\n@{OWNER_USERNAME}", reply_markup=get_support_reply_keyboard())
 
 # ============================================================
 # IOS PLANS CALLBACK
@@ -3796,7 +3846,7 @@ def handle_ios_plan_selection(call):
         btn_text = format_feature_template("plan_btn_ios", loader=loader_title, duration=duration, amount=amount, stock=stock_tag)
         markup.add(build_inline_button(btn_text, callback_data=f"plan_ios_{loader_key}_{duration.replace(' ', '_')}_{amount}"))
     markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="shop_back_platform", feat_key="back"))
-    replace_ui_message(call.message.chat.id, loader_title, reply_markup=markup, parse_mode="Markdown")
+    replace_ui_message(call.message.chat.id, loader_title, reply_markup=markup)
 
 # ============================================================
 # HANDLE PLAN -> CREATE ORDER -> QR CARD + INLINE CANCEL -> POLLER
@@ -3842,7 +3892,7 @@ def handle_copy_key_fallback(call):
     license_key = call.data.replace("copykey_", "", 1)
     toast_ok(call, "toast_key_copied")
     try:
-        bot.send_message(call.message.chat.id, f"`{license_key}`", parse_mode="Markdown")
+        bot.send_message(call.message.chat.id, license_key)
     except Exception:
         pass
 
@@ -3866,7 +3916,7 @@ def handle_admin_reply(message):
     try:
         bot.copy_message(chat_id=target_user_id, from_chat_id=message.chat.id, message_id=message.id)
     except Exception:
-        replace_ui_message(message.chat.id, "Send Failed", parse_mode="Markdown")
+        replace_ui_message(message.chat.id, "Send Failed")
 
 # ============================================================
 # BOT COMMANDS & FLASK SERVER
