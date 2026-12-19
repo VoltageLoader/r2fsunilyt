@@ -2948,19 +2948,26 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     caption_text, qr_bindings, custom_ents = build_qr_caption(
         payable_amount, plat_lbl, plan_display, order_ref=gateway_order_id, upi_vpa=gw_upi_id
     )
-    # Use only payment data returned by FamGateway. A static merchant VPA is
-    # not a safe substitute for a dynamic order QR.
-    if not qr_url and not upi_intent:
-        orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
-        replace_ui_message(
-            chat_id,
-            "<b>Payment QR unavailable</b>\n\nThe payment gateway did not return a QR image or UPI payment link. No payment has been requested. Please try again in a moment.",
-            parse_mode="HTML",
-        )
-        print(f"FAMGATEWAY ORDER {gateway_order_id}: missing qr_url and upi_intent in successful response")
-        return
-    upi_url = upi_intent or ""
-    qr_card = build_styled_qr_card(upi_url, plat_lbl, plan_display, payable_amount, order_ref=gateway_order_id, qr_url=qr_url)
+    # Match xx.py checkout behaviour: use the gateway's dynamic UPI intent
+    # when present; otherwise build a transaction-specific UPI URI using the
+    # order's VPA, payable amount and gateway order reference. This is not a
+    # static amount QR: every order carries its own transaction reference.
+    upi_url = (upi_intent or "").strip()
+    if not upi_url:
+        upi_params = {
+            "pa": gw_upi_id,
+            "pn": UPI_NAME,
+            "am": _format_inr_exact(payable_amount),
+            "cu": "INR",
+            "tr": str(gateway_order_id),
+            "tn": f"{plat_lbl} {plan_display} Order {gateway_order_id}",
+        }
+        upi_url = "upi://pay?" + urllib.parse.urlencode(upi_params)
+
+    qr_card = build_styled_qr_card(
+        upi_url, plat_lbl, plan_display, payable_amount,
+        order_ref=gateway_order_id, qr_url=qr_url,
+    )
 
     qr_msg_id = None
     try:
@@ -2971,7 +2978,7 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
             caption=caption_text,
             emoji_bindings=qr_bindings,
             extra_entities=custom_ents,
-            reply_markup=get_qr_inline_keyboard(order_id, fg_order.get("checkout_url") or upi_intent),
+            reply_markup=get_qr_inline_keyboard(order_id, fg_order.get("checkout_url") or upi_url),
         )
         qr_msg_id = qr_msg.message_id if qr_msg else None
     except Exception as e:
@@ -2987,7 +2994,7 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
                     caption=caption_text,
                     emoji_bindings=qr_bindings,
                     extra_entities=custom_ents,
-                    reply_markup=get_qr_inline_keyboard(order_id, fg_order.get("checkout_url") or upi_intent),
+                    reply_markup=get_qr_inline_keyboard(order_id, fg_order.get("checkout_url") or upi_url),
                 )
                 qr_msg_id = qr_msg.message_id if qr_msg else None
             except Exception as retry_exc:
