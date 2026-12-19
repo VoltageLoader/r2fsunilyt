@@ -1712,86 +1712,71 @@ def _publish_proof_to_channel(
 ):
     if not PROOF_CHANNEL:
         return
-    try:
-        status_text = "WAIT FOR STOCK (NO REFUND) ⏳" if queued_stock else "DELIVERED INSTANTLY ✅"
-        channel_caption, c_bind, c_ents = render_receipt_target_caption(
-            target="channel",
-            order_id_str=gateway_order_id,
-            amount=amount,
-            platform_str=platform_str,
-            plan_str=plan_str,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            user_id=user_id,
-            license_key=license_key,
-            utr=utr,
-            status_text=status_text,
-            upi_id=upi_id,
+
+    status_text = "WAIT FOR STOCK (NO REFUND) ⏳" if queued_stock else "DELIVERED INSTANTLY ✅"
+    channel_caption, c_bind, c_ents = render_receipt_target_caption(
+        target="channel", order_id_str=gateway_order_id, amount=amount,
+        platform_str=platform_str, plan_str=plan_str, buyer_name=buyer_name,
+        buyer_username=buyer_username, user_id=user_id, license_key=license_key,
+        utr=utr, status_text=status_text, upi_id=upi_id,
+    )
+    receipt_bindings = collect_receipt_emoji_bindings(duration_str) + c_bind
+    channel_markup = get_channel_proof_inline_keyboard(platform_str, duration_str, amount)
+
+    def _send_channel_receipt(chat_id, markup=None):
+        card = build_verified_receipt_card(
+            order_id_str=gateway_order_id, amount=amount, platform_str=platform_str,
+            plan_str=plan_str, buyer_name=buyer_name, buyer_username=buyer_username,
+            license_key=license_key, utr=utr, user_id=user_id,
+            queued_stock=queued_stock, hide_user=True, hide_key=True,
         )
-        receipt_bindings = collect_receipt_emoji_bindings(duration_str) + c_bind
-
-        def _make_card():
-            return build_verified_receipt_card(
-                order_id_str=gateway_order_id,
-                amount=amount,
-                platform_str=platform_str,
-                plan_str=plan_str,
-                buyer_name=buyer_name,
-                buyer_username=buyer_username,
-                license_key=license_key,
-                utr=utr,
-                user_id=user_id,
-                queued_stock=queued_stock,
-                hide_user=True,
-                hide_key=True,
+        if card:
+            return send_photo_with_custom_emojis(
+                chat_id, photo=card, caption=channel_caption,
+                emoji_bindings=receipt_bindings, extra_entities=c_ents,
+                reply_markup=markup,
             )
+        return send_formatted_with_custom_emojis(
+            chat_id, channel_caption, emoji_bindings=receipt_bindings,
+            extra_entities=c_ents, reply_markup=markup,
+        )
 
-        channel_markup = get_channel_proof_inline_keyboard(platform_str, duration_str, amount)
+    # Admin always receives the channel-format (masked) receipt as well as
+    # the separate full admin receipt sent by _notify_admin_payment_success.
+    admin_source_msg = None
+    try:
+        admin_source_msg = _send_channel_receipt(ADMIN_ID, channel_markup)
+    except Exception as exc:
+        print(f"ADMIN CHANNEL-RECEIPT SEND ERROR: {exc}")
 
-        admin_card = _make_card()
-        if admin_card:
-            send_photo_with_custom_emojis(
-                ADMIN_ID,
-                photo=admin_card,
-                caption=channel_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=c_ents,
-                reply_markup=channel_markup,
-            )
-        else:
-            send_formatted_with_custom_emojis(
-                ADMIN_ID,
-                channel_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=c_ents,
-                reply_markup=channel_markup,
-            )
+    # If a staging chat is configured, publish from there. Otherwise forward
+    # the exact channel-format receipt already delivered to the admin, avoiding
+    # a third duplicate receipt in the admin DM.
+    source_chat_id = STAGE_CHAT_ID if STAGE_CHAT_ID else ADMIN_ID
+    source_msg = admin_source_msg if not STAGE_CHAT_ID else None
+    if STAGE_CHAT_ID:
+        try:
+            source_msg = _send_channel_receipt(source_chat_id, None)
+        except Exception as exc:
+            print(f"STAGE RECEIPT SEND ERROR ({STAGE_CHAT_ID}): {exc}")
 
-        source_chat_id = STAGE_CHAT_ID if STAGE_CHAT_ID else ADMIN_ID
-        stage_card = _make_card()
-        if stage_card:
-            src_msg = send_photo_with_custom_emojis(
-                source_chat_id,
-                photo=stage_card,
-                caption=channel_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=c_ents,
-            )
-        else:
-            src_msg = send_formatted_with_custom_emojis(
-                source_chat_id,
-                channel_caption,
-                emoji_bindings=receipt_bindings,
-                extra_entities=c_ents,
-            )
-
+    if not source_msg:
+        # Last fallback: post directly to the proof channel instead of silently
+        # losing the public receipt if the staging/admin forwarding source fails.
+        try:
+            _send_channel_receipt(PROOF_CHANNEL, None)
+            return
+        except Exception as exc:
+            print(f"DIRECT PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {exc}")
+            return
+    try:
         bot.forward_message(
             chat_id=PROOF_CHANNEL,
             from_chat_id=source_chat_id,
-            message_id=src_msg.message_id,
+            message_id=source_msg.message_id,
         )
-    except Exception as e:
-        print(f"PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {e}")
+    except Exception as exc:
+        print(f"PROOF CHANNEL FORWARD ERROR ({PROOF_CHANNEL}): {exc}")
 
 # ============================================================
 # HELPER: BUILD STYLED QR CARD IMAGE (API QR ONLY)
@@ -1801,10 +1786,13 @@ def _decode_data_uri_image(data_uri):
         return None
     try:
         import base64
-        m = re.match(r"^data:image/[^;]+;base64,(.+)$", str(data_uri).strip(), re.DOTALL)
-        if not m:
+        raw_value = str(data_uri).strip()
+        match = re.match(r"^data:image/[^;]+;base64,(.+)$", raw_value, re.DOTALL)
+        if match:
+            raw_value = match.group(1)
+        raw = base64.b64decode(raw_value, validate=True)
+        if not raw:
             return None
-        raw = base64.b64decode(m.group(1))
         return Image.open(io.BytesIO(raw)).convert("RGB")
     except Exception:
         return None
@@ -1812,21 +1800,38 @@ def _decode_data_uri_image(data_uri):
 def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
     if not HAS_PIL:
         return None
+    if isinstance(qr_url, dict):
+        qr_url = qr_url.get("url") or qr_url.get("image_url") or qr_url.get("base64") or qr_url.get("data")
     if qr_url:
         qr_str = str(qr_url).strip()
-        if qr_str.startswith("data:image/"):
+        if qr_str.startswith("data:image/") or (len(qr_str) > 100 and not qr_str.startswith(("http://", "https://"))):
             img = _decode_data_uri_image(qr_str)
             if img is not None:
                 return img
-        else:
+        elif qr_str.startswith(("https://", "http://")):
             try:
-                r = http_session.get(qr_str, timeout=8)
-                if r.status_code == 200 and r.content:
-                    return Image.open(io.BytesIO(r.content)).convert("RGB")
-            except Exception as e:
-                print(f"API QR FETCH ERROR: {e}")
+                response = http_session.get(qr_str, headers={"Accept": "image/png,image/jpeg,image/*"}, timeout=12)
+                response.raise_for_status()
+                content_type = (response.headers.get("Content-Type") or "").lower()
+                if response.content and (content_type.startswith("image/") or response.content.startswith(b"\x89PNG") or response.content.startswith(b"\xff\xd8")):
+                    return Image.open(io.BytesIO(response.content)).convert("RGB")
+                try:
+                    payload = response.json()
+                    if isinstance(payload, dict):
+                        payload = payload.get("qr_base64") or payload.get("base64") or payload.get("image") or payload.get("data")
+                    if payload:
+                        img = _decode_data_uri_image(payload)
+                        if img is not None:
+                            return img
+                except Exception:
+                    pass
+            except Exception as exc:
+                print(f"API QR FETCH ERROR: {exc}")
     if upi_url and HAS_QRCODE:
-        return qrcode.make(upi_url).convert("RGB")
+        try:
+            return qrcode.make(str(upi_url)).convert("RGB")
+        except Exception as exc:
+            print(f"LOCAL QR GENERATION ERROR: {exc}")
     return None
 
 def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
@@ -1896,41 +1901,36 @@ def famgateway_create_order(amount, customer_name="User"):
     if not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
         raise RuntimeError("FAM_API_KEY missing")
 
-    url = f"{FAMGATEWAY_BASE_URL}/api/create-order"
+    url = f"{FAMGATEWAY_BASE_URL}/api/create-order.php"
     payload = {
-        "api_key": FAM_API_KEY,
         "amount": float(amount),
         "customer_name": str(customer_name or "User"),
     }
-    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=10)
+    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=15)
     resp.raise_for_status()
+    try:
+        body = resp.json()
+    except ValueError as exc:
+        raise RuntimeError(f"FamGateway returned non-JSON response (HTTP {resp.status_code})") from exc
+    if not isinstance(body, dict):
+        raise RuntimeError("FamGateway returned an invalid response")
 
-    body = resp.json()
-    d = body.get("data") if isinstance(body.get("data"), dict) else {}
+    d = body.get("data") if isinstance(body.get("data"), dict) else body
     status_str = str(body.get("status") or d.get("status") or "").strip().lower()
     order_id = d.get("order_id") or body.get("order_id") or d.get("id") or body.get("id")
-    if status_str not in ("success", "ok", "true", "pending") and not order_id:
-        raise RuntimeError(f"Invalid response: {body}")
-    if not order_id:
-        raise RuntimeError(f"Invalid response: {body}")
+    if status_str not in ("success", "ok", "true", "pending") or not order_id:
+        api_message = body.get("message") or d.get("message") or "Order creation failed"
+        raise RuntimeError(str(api_message)[:300])
 
     qr_url = (
-        d.get("qr_url")
-        or d.get("qr_image")
-        or d.get("qr_base64")
-        or d.get("qr")
-        or body.get("qr_url")
-        or body.get("qr_image")
-        or body.get("qr")
+        d.get("qr_url") or d.get("qr_image_url") or d.get("qr_image")
+        or d.get("qr_base64") or d.get("qr") or body.get("qr_url")
+        or body.get("qr_image_url") or body.get("qr_image") or body.get("qr")
     )
     upi_intent = (
-        d.get("upi_intent")
-        or d.get("upi_link")
-        or d.get("intent")
-        or body.get("upi_intent")
-        or body.get("upi_link")
+        d.get("upi_intent") or d.get("upi_link") or d.get("intent")
+        or body.get("upi_intent") or body.get("upi_link")
     )
-
     return {
         "gateway_order_id": str(order_id),
         "qr_url": qr_url,
@@ -1950,16 +1950,24 @@ def famgateway_verify_order(gateway_order_id):
         resp = http_session.get(
             url,
             headers={"X-Api-Key": FAM_API_KEY, "Authorization": f"Bearer {FAM_API_KEY}"},
-            params={"api_key": FAM_API_KEY, "order_id": str(gateway_order_id)},
-            timeout=5,
+            params={"order_id": str(gateway_order_id)},
+            timeout=10,
         )
         if resp.status_code != 200:
             return None
 
         body = resp.json()
         d = body.get("data") if isinstance(body.get("data"), dict) else body
-        status_val = str(body.get("status") or d.get("status") or "").strip().lower()
-        if status_val == "success":
+        status_val = str(
+            d.get("payment_status") or d.get("transaction_status")
+            or d.get("status") or body.get("payment_status")
+            or body.get("transaction_status") or body.get("status") or ""
+        ).strip().lower()
+        is_paid = (
+            d.get("is_paid") is True or body.get("is_paid") is True
+            or status_val in {"success", "paid", "completed", "complete", "approved"}
+        )
+        if is_paid:
             ss_url = (
                 d.get("screenshot_url")
                 or d.get("payment_screenshot")
@@ -2104,40 +2112,42 @@ def deliver_key_to_order(order_doc, license_key, admin_chat_id=None):
     )
 
     user_markup = get_buyer_proof_inline_keyboard(license_key)
-    if receipt_user:
-        send_photo_with_custom_emojis(
-            user_id,
-            photo=receipt_user,
-            caption=user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
-    else:
-        send_formatted_with_custom_emojis(
-            user_id,
-            user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
+    try:
+        if receipt_user:
+            send_photo_with_custom_emojis(
+                user_id, photo=receipt_user, caption=user_caption,
+                emoji_bindings=receipt_bindings, extra_entities=b_ents,
+                reply_markup=user_markup, mono_key=license_key,
+            )
+        else:
+            send_formatted_with_custom_emojis(
+                user_id, user_caption, emoji_bindings=receipt_bindings,
+                extra_entities=b_ents, reply_markup=user_markup,
+                mono_key=license_key,
+            )
+    except Exception as exc:
+        print(f"BUYER RECEIPT SEND ERROR ({user_id}): {exc}")
 
-    _notify_admin_payment_success(order_doc, license_key, gw_order_id, {"utr": utr_val, "amount": amount_val})
-    _publish_proof_to_channel(
-        gateway_order_id=gw_order_id,
-        amount=amount_val,
-        platform_str=platform,
-        plan_str=plan_display,
-        duration_str=duration,
-        utr=utr_val,
-        queued_stock=False,
-        buyer_name=buyer_name,
-        buyer_username=buyer_username,
-        user_id=user_id,
-        license_key=license_key,
-    )
+    try:
+        _notify_admin_payment_success(order_doc, license_key, gw_order_id, {"utr": utr_val, "amount": amount_val})
+    except Exception as exc:
+        print(f"ADMIN RECEIPT NOTIFICATION ERROR: {exc}")
+    try:
+        _publish_proof_to_channel(
+            gateway_order_id=gw_order_id,
+            amount=amount_val,
+            platform_str=platform,
+            plan_str=plan_display,
+            duration_str=duration,
+            utr=utr_val,
+            queued_stock=False,
+            buyer_name=buyer_name,
+            buyer_username=buyer_username,
+            user_id=user_id,
+            license_key=license_key,
+        )
+    except Exception as exc:
+        print(f"CHANNEL RECEIPT PUBLISH ERROR: {exc}")
     if admin_chat_id:
         replace_ui_message(admin_chat_id, f"Auto-Sent Order `#{order_id}` → `{user_id}`", parse_mode="Markdown")
 
@@ -2258,10 +2268,13 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             hide_key=False,
         )
         user_markup = get_buyer_proof_inline_keyboard("QUEUED (WAIT FOR STOCK)")
-        if receipt_user:
-            send_photo_with_custom_emojis(user_id, photo=receipt_user, caption=user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
-        else:
-            send_formatted_with_custom_emojis(user_id, user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
+        try:
+            if receipt_user:
+                send_photo_with_custom_emojis(user_id, photo=receipt_user, caption=user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
+            else:
+                send_formatted_with_custom_emojis(user_id, user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
+        except Exception as exc:
+            print(f"BUYER QUEUED RECEIPT SEND ERROR ({user_id}): {exc}")
 
         admin_alert, a_bind, a_ents = render_receipt_target_caption(
             target="admin",
@@ -2291,10 +2304,13 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             hide_user=False,
             hide_key=False,
         )
-        if receipt_admin:
-            send_photo_with_custom_emojis(ADMIN_ID, photo=receipt_admin, caption=admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
-        else:
-            send_formatted_with_custom_emojis(ADMIN_ID, admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
+        try:
+            if receipt_admin:
+                send_photo_with_custom_emojis(ADMIN_ID, photo=receipt_admin, caption=admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
+            else:
+                send_formatted_with_custom_emojis(ADMIN_ID, admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
+        except Exception as exc:
+            print(f"ADMIN QUEUED RECEIPT SEND ERROR: {exc}")
 
         _publish_proof_to_channel(
             gateway_order_id=gw_order_id,
@@ -2361,25 +2377,21 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
         hide_key=False,
     )
     user_markup = get_buyer_proof_inline_keyboard(license_key)
-    if receipt_user:
-        send_photo_with_custom_emojis(
-            user_id,
-            photo=receipt_user,
-            caption=user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
-    else:
-        send_formatted_with_custom_emojis(
-            user_id,
-            user_caption,
-            emoji_bindings=receipt_bindings,
-            extra_entities=b_ents,
-            reply_markup=user_markup,
-            mono_key=license_key,
-        )
+    try:
+        if receipt_user:
+            send_photo_with_custom_emojis(
+                user_id, photo=receipt_user, caption=user_caption,
+                emoji_bindings=receipt_bindings, extra_entities=b_ents,
+                reply_markup=user_markup, mono_key=license_key,
+            )
+        else:
+            send_formatted_with_custom_emojis(
+                user_id, user_caption, emoji_bindings=receipt_bindings,
+                extra_entities=b_ents, reply_markup=user_markup,
+                mono_key=license_key,
+            )
+    except Exception as exc:
+        print(f"BUYER RECEIPT SEND ERROR ({user_id}): {exc}")
 
     return True, license_key, locked_order
 
@@ -2480,20 +2492,26 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
             )
             if ok and order_doc:
                 u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-                _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
-                _publish_proof_to_channel(
-                    gateway_order_id=gateway_order_id,
-                    amount=(paid_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or "",
-                    platform_str=order_doc.get("platform", "android"),
-                    plan_str=order_doc.get("plan_display", order_doc.get("duration", "")),
-                    duration_str=order_doc.get("duration", ""),
-                    utr=(paid_info or {}).get("utr") or "",
-                    queued_stock=False,
-                    buyer_name=u_doc.get("first_name") or "User",
-                    buyer_username=u_doc.get("username") or "",
-                    user_id=user_id,
-                    license_key=result,
-                )
+                try:
+                    _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
+                except Exception as exc:
+                    print(f"ADMIN RECEIPT NOTIFICATION ERROR: {exc}")
+                try:
+                    _publish_proof_to_channel(
+                        gateway_order_id=gateway_order_id,
+                        amount=(paid_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or "",
+                        platform_str=order_doc.get("platform", "android"),
+                        plan_str=order_doc.get("plan_display", order_doc.get("duration", "")),
+                        duration_str=order_doc.get("duration", ""),
+                        utr=(paid_info or {}).get("utr") or "",
+                        queued_stock=False,
+                        buyer_name=u_doc.get("first_name") or "User",
+                        buyer_username=u_doc.get("username") or "",
+                        user_id=user_id,
+                        license_key=result,
+                    )
+                except Exception as exc:
+                    print(f"CHANNEL RECEIPT PUBLISH ERROR: {exc}")
             return
 
 # ============================================================
@@ -2868,6 +2886,10 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
         payable_amount, plat_lbl, plan_display, order_ref=gateway_order_id, upi_vpa=gw_upi_id
     )
     upi_url = upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}"
+    if not qr_url and not upi_url:
+        orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
+        replace_ui_message(chat_id, "Gateway did not return a QR code or UPI payment link. Please try again.")
+        return
     qr_card = build_styled_qr_card(upi_url, plat_lbl, plan_display, payable_amount, order_ref=gateway_order_id, qr_url=qr_url)
 
     qr_msg_id = None
