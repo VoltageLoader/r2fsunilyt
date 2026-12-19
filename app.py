@@ -707,6 +707,7 @@ def feat_cfg(key):
     return get_features().get(key, default_item).copy()
 
 def template_to_human_preview(template_str, token_map=None, quote_spans=None):
+    """Replace raw __CE_...__ tokens with actual custom emojis and return (text, entities)."""
     rendered, ents = render_template_and_entities(
         template_str or "",
         token_map=token_map or [],
@@ -822,6 +823,28 @@ def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra
         btn_kwargs["callback_data"] = callback_data
     if url is not None:
         btn_kwargs["url"] = url
+
+    ceid = feat_custom_id(feat_key) if feat_key else None
+    if not ceid and extra_feat_keys:
+        for fk in extra_feat_keys:
+            cid = feat_custom_id(fk)
+            if cid:
+                ceid = cid
+                break
+
+    if ceid:
+        try:
+            btn_kwargs["icon_custom_emoji_id"] = str(ceid)
+            return types.InlineKeyboardButton(**btn_kwargs)
+        except TypeError:
+            btn_kwargs.pop("icon_custom_emoji_id", None)
+            btn = types.InlineKeyboardButton(**btn_kwargs)
+            try:
+                btn.icon_custom_emoji_id = str(ceid)
+            except Exception:
+                pass
+            return btn
+
     return types.InlineKeyboardButton(**btn_kwargs)
 
 def toast_ok(call, toast_key_or_text="Done Now"):
@@ -1098,37 +1121,16 @@ def send_formatted_with_custom_emojis(chat_id, text, emoji_bindings=None, extra_
                 rebuilt_entities.append(ent)
     _append_mono_entity(clean_text, rebuilt_entities, mono_key)
     _apply_full_bold_entities(clean_text, rebuilt_entities)
-    try:
-        return bot.send_message(
-            chat_id,
-            clean_text,
-            entities=rebuilt_entities,
-            reply_markup=reply_markup,
-        )
-    except Exception as e1:
-        print(f"SEND_MESSAGE ENTITIES FALLBACK: {e1}")
-        try:
-            return bot.send_message(chat_id, clean_text, reply_markup=reply_markup)
-        except Exception as e2:
-            print(f"SEND_MESSAGE PLAIN FALLBACK: {e2}")
-            return None
+    return bot.send_message(
+        chat_id,
+        clean_text,
+        entities=rebuilt_entities,
+        reply_markup=reply_markup,
+    )
 
 def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=None, extra_entities=None, reply_markup=None, mono_key=None):
     clean_caption = (caption or "").replace("*", "").replace("`", "")
     clean_caption = re.sub(r"__CE_\d+_[^_]+__", "✦", clean_caption)[:1024]
-
-    if hasattr(photo, "seek"):
-        photo.seek(0)
-    raw_bytes = photo.read() if hasattr(photo, "read") else None
-    photo_name = getattr(photo, "name", "qr.png") if hasattr(photo, "name") else "qr.png"
-
-    def _fresh_photo():
-        if raw_bytes is not None:
-            bio = io.BytesIO(raw_bytes)
-            bio.name = photo_name
-            return bio
-        return photo
-
     rebuilt_entities = []
     seen_spans = set()
     max_units = len(clean_caption.encode("utf-16-le")) // 2
@@ -1152,26 +1154,13 @@ def send_photo_with_custom_emojis(chat_id, photo, caption="", emoji_bindings=Non
     _append_mono_entity(clean_caption, rebuilt_entities, mono_key)
     _apply_full_bold_entities(clean_caption, rebuilt_entities)
 
-    try:
-        return bot.send_photo(
-            chat_id=chat_id,
-            photo=_fresh_photo(),
-            caption=clean_caption,
-            caption_entities=rebuilt_entities if rebuilt_entities else None,
-            reply_markup=reply_markup,
-        )
-    except Exception as e1:
-        print(f"SEND_PHOTO ENTITIES FALLBACK: {e1}")
-        try:
-            return bot.send_photo(
-                chat_id=chat_id,
-                photo=_fresh_photo(),
-                caption=clean_caption,
-                reply_markup=reply_markup,
-            )
-        except Exception as e2:
-            print(f"SEND_PHOTO PLAIN FALLBACK: {e2}")
-            return bot.send_message(chat_id, clean_caption or "QR failed", reply_markup=reply_markup)
+    return bot.send_photo(
+        chat_id=chat_id,
+        photo=photo,
+        caption=clean_caption,
+        caption_entities=rebuilt_entities if rebuilt_entities else None,
+        reply_markup=reply_markup,
+    )
 
 def replace_ui_message(chat_id, text, emoji_bindings=None, extra_entities=None, reply_markup=None, parse_mode=None, anchor_msg_id=None):
     return send_formatted_with_custom_emojis(
@@ -1256,6 +1245,19 @@ def _make_styled_btn(text, ceid=None, callback_data=None, url=None, copy_text=No
             kwargs["copy_text"] = types.CopyTextButton(text=copy_text)
         except Exception:
             kwargs["callback_data"] = f"copykey_{copy_text}"
+
+    if ceid:
+        try:
+            kwargs["icon_custom_emoji_id"] = str(ceid)
+            return types.InlineKeyboardButton(**kwargs)
+        except TypeError:
+            kwargs.pop("icon_custom_emoji_id", None)
+            btn = types.InlineKeyboardButton(**kwargs)
+            try:
+                btn.icon_custom_emoji_id = str(ceid)
+            except Exception:
+                pass
+            return btn
     return types.InlineKeyboardButton(**kwargs)
 
 def build_copy_key_button(license_key):
@@ -1783,40 +1785,55 @@ def _publish_proof_to_channel(
                 extra_entities=c_ents,
             )
 
-        if src_msg:
-            bot.forward_message(
-                chat_id=PROOF_CHANNEL,
-                from_chat_id=source_chat_id,
-                message_id=src_msg.message_id,
-            )
+        bot.forward_message(
+            chat_id=PROOF_CHANNEL,
+            from_chat_id=source_chat_id,
+            message_id=src_msg.message_id,
+        )
     except Exception as e:
         print(f"PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {e}")
 
 # ============================================================
 # HELPER: BUILD STYLED QR CARD IMAGE (API QR ONLY)
 # ============================================================
+def _decode_data_uri_image(data_uri):
+    if not HAS_PIL or not data_uri:
+        return None
+    try:
+        import base64
+        m = re.match(r"^data:image/[^;]+;base64,(.+)$", str(data_uri).strip(), re.DOTALL)
+        if not m:
+            return None
+        raw = base64.b64decode(m.group(1))
+        return Image.open(io.BytesIO(raw)).convert("RGB")
+    except Exception:
+        return None
+
 def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
+    if not HAS_PIL:
+        return None
     if qr_url:
-        try:
-            r = http_session.get(qr_url, timeout=10)
-            if r.status_code == 200 and r.content:
-                if HAS_PIL:
+        qr_str = str(qr_url).strip()
+        if qr_str.startswith("data:image/"):
+            img = _decode_data_uri_image(qr_str)
+            if img is not None:
+                return img
+        else:
+            try:
+                r = http_session.get(qr_str, timeout=8)
+                if r.status_code == 200 and r.content:
                     return Image.open(io.BytesIO(r.content)).convert("RGB")
-        except Exception as e:
-            print(f"API QR FETCH ERROR: {e}")
+            except Exception as e:
+                print(f"API QR FETCH ERROR: {e}")
     if upi_url and HAS_QRCODE:
-        try:
-            img = qrcode.make(upi_url)
-            return img.convert("RGB") if HAS_PIL else img
-        except Exception as e:
-            print(f"QRCODE GEN ERROR: {e}")
+        return qrcode.make(upi_url).convert("RGB")
     return None
 
 def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
     qr_pil = _fetch_api_qr_pil_image(qr_url=qr_url, upi_url=upi_url)
     if not HAS_PIL or qr_pil is None:
-        if qr_url:
-            return qr_url
+        if qr_url and not str(qr_url).strip().startswith("data:image/"):
+            return str(qr_url).strip()
         return build_qr_payload(upi_url, "qr")
 
     card_w, card_h = 640, 820
@@ -1826,8 +1843,8 @@ def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref=
     draw.rectangle([0, 0, card_w, 12], fill=(0, 200, 150))
     draw.rounded_rectangle([24, 24, card_w - 24, card_h - 24], radius=24, outline=(45, 55, 78), width=2)
 
-    font_lg = _load_font(22) or ImageFont.load_default()
-    font_md = _load_font(18) or ImageFont.load_default()
+    font_lg = ImageFont.load_default()
+    font_md = ImageFont.load_default()
 
     amt_str = f"₹{_format_inr_exact(amount)}"
     plat_lbl = str(platform_title).upper()
@@ -1885,23 +1902,43 @@ def famgateway_create_order(amount, customer_name="User"):
         "amount": float(amount),
         "customer_name": str(customer_name or "User"),
     }
-    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=12)
-    if resp.status_code >= 400:
-        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=10)
+    resp.raise_for_status()
 
     body = resp.json()
     d = body.get("data") if isinstance(body.get("data"), dict) else {}
-    if body.get("status") != "success" or not d.get("order_id"):
-        raise RuntimeError(f"Gateway error: {str(body)[:200]}")
+    status_str = str(body.get("status") or d.get("status") or "").strip().lower()
+    order_id = d.get("order_id") or body.get("order_id") or d.get("id") or body.get("id")
+    if status_str not in ("success", "ok", "true", "pending") and not order_id:
+        raise RuntimeError(f"Invalid response: {body}")
+    if not order_id:
+        raise RuntimeError(f"Invalid response: {body}")
+
+    qr_url = (
+        d.get("qr_url")
+        or d.get("qr_image")
+        or d.get("qr_base64")
+        or d.get("qr")
+        or body.get("qr_url")
+        or body.get("qr_image")
+        or body.get("qr")
+    )
+    upi_intent = (
+        d.get("upi_intent")
+        or d.get("upi_link")
+        or d.get("intent")
+        or body.get("upi_intent")
+        or body.get("upi_link")
+    )
 
     return {
-        "gateway_order_id": str(d["order_id"]),
-        "qr_url": d.get("qr_url"),
-        "checkout_url": d.get("checkout_url"),
-        "upi_intent": d.get("upi_intent"),
-        "payable_amount": d.get("payable_amount", amount),
-        "upi_id": d.get("upi_id") or UPI_ID,
-        "expires_at_ist": d.get("expires_at_ist"),
+        "gateway_order_id": str(order_id),
+        "qr_url": qr_url,
+        "checkout_url": d.get("checkout_url") or body.get("checkout_url"),
+        "upi_intent": upi_intent,
+        "payable_amount": d.get("payable_amount") or d.get("amount") or body.get("payable_amount") or amount,
+        "upi_id": d.get("upi_id") or body.get("upi_id") or UPI_ID,
+        "expires_at_ist": d.get("expires_at_ist") or body.get("expires_at_ist"),
     }
 
 def famgateway_verify_order(gateway_order_id):
@@ -1914,7 +1951,7 @@ def famgateway_verify_order(gateway_order_id):
             url,
             headers={"X-Api-Key": FAM_API_KEY, "Authorization": f"Bearer {FAM_API_KEY}"},
             params={"api_key": FAM_API_KEY, "order_id": str(gateway_order_id)},
-            timeout=6,
+            timeout=5,
         )
         if resp.status_code != 200:
             return None
@@ -2007,8 +2044,7 @@ def forward_message_to_admin(message):
                 f"└ Handle: {username}"
             )
             sent_info = send_formatted_with_custom_emojis(ADMIN_ID, info_text, parse_mode="Markdown")
-            if sent_info:
-                admin_reply_map[sent_info.message_id] = user_id
+            admin_reply_map[sent_info.message_id] = user_id
 
         sent_forward = bot.forward_message(ADMIN_ID, message.chat.id, message.id)
         admin_reply_map[sent_forward.message_id] = user_id
@@ -2501,6 +2537,17 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text
 # ============================================================
 def build_reply_keyboard_button(feat_key, pad_to=0):
     display_text = feat_plain_button_text(feat_key)
+    custom_id = feat_custom_id(feat_key)
+    if custom_id:
+        try:
+            return types.KeyboardButton(text=display_text, icon_custom_emoji_id=str(custom_id))
+        except TypeError:
+            btn = types.KeyboardButton(text=display_text)
+            try:
+                btn.icon_custom_emoji_id = str(custom_id)
+            except Exception:
+                pass
+            return btn
     return types.KeyboardButton(text=display_text)
 
 def add_line_by_line_rows(markup, keys_list, pad_width=0):
@@ -2793,8 +2840,7 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     try:
         fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(user_obj))
     except Exception as e:
-        print(f"FAMGATEWAY CREATE ORDER ERROR: {e}")
-        replace_ui_message(chat_id, f"Gateway error: {e}", parse_mode="Markdown")
+        replace_ui_message(chat_id, f"`{e}`", parse_mode="Markdown")
         return
 
     gateway_order_id = fg_order["gateway_order_id"]
@@ -2838,9 +2884,19 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
         qr_msg_id = qr_msg.message_id if qr_msg else None
     except Exception as e:
         print(f"QR SEND ERROR: {e}")
-        orders_collection.delete_one({"id": order_id})
-        bot.send_message(chat_id, f"QR send failed: {e}")
-        return
+        fallback_qr = build_qr_payload(upi_url, "qr")
+        try:
+            qr_msg = send_photo_with_custom_emojis(
+                chat_id=chat_id,
+                photo=fallback_qr,
+                caption=caption_text,
+                emoji_bindings=qr_bindings,
+                extra_entities=custom_ents,
+                reply_markup=get_qr_inline_keyboard(order_id),
+            )
+            qr_msg_id = qr_msg.message_id if qr_msg else None
+        except Exception:
+            pass
 
     user_states[user_id] = {
         "type": "plan",
@@ -3803,7 +3859,6 @@ def handle_admin_state_input(message):
         try:
             fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(message.from_user))
         except Exception as e:
-            print(f"CUSTOM QR GATEWAY ERROR: {e}")
             replace_ui_message(message.chat.id, f"API QR Error: `{e}`", parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
             user_states[ADMIN_ID] = {"type": "qr_manager"}
             return
