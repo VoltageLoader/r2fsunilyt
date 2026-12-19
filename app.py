@@ -743,7 +743,10 @@ def _legacy_ce_tokens_from_text(value):
         return token
     return pattern.sub(replace_marker, value), found
 
-def _render_feature_raw(key, user_name=None):
+def _strip_ce_markers_for_editor(value):
+    return re.sub(r"__CE_\d+_[0-9]+__|__R2FCE_\d+_[0-9]+__", "", str(value or ""))
+
+def _render_feature_raw(key, user_name=None, show_ce_ids=False):
     f = feat_cfg(key)
     raw_lbl = _normalise_pasted_template_text(f.get("label", ""))
     if user_name is not None:
@@ -756,6 +759,7 @@ def _render_feature_raw(key, user_name=None):
         raw_lbl,
         token_map=token_map,
         quote_spans=f.get("quote_spans") or [],
+        show_ce_ids=show_ce_ids,
     )
     emo = (f.get("emoji") or "").strip()
     if emo and not (f.get("token_map") or []):
@@ -808,7 +812,7 @@ def feat_plain_button_text(key, user_name=None):
         if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
             raw_lbl = raw_lbl.replace(tok_item[0], "" if has_ceid else tok_item[1])
 
-    raw_lbl = re.sub(r"__CE_\d+_[^_]+__", "", raw_lbl).strip()
+    raw_lbl = re.sub(r"__CE_\d+_[^_]+__|__R2FCE_\d+_[^_]+__", "", raw_lbl).strip()
     emo = (f.get("emoji") or "").strip()
 
     if has_ceid:
@@ -834,7 +838,7 @@ def feat_label(key, user_name=None):
         if isinstance(tok_item, (list, tuple)) and len(tok_item) >= 2:
             lbl = lbl.replace(tok_item[0], "" if has_ceid else tok_item[1])
 
-    lbl = re.sub(r"__CE_\d+_[^_]+__", "", lbl).strip()
+    lbl = re.sub(r"__CE_\d+_[^_]+__|__R2FCE_\d+_[^_]+__", "", lbl).strip()
     emo = (f.get("emoji") or "").strip()
     if has_ceid and emo and lbl.startswith(emo):
         lbl = lbl[len(emo):].strip()
@@ -1035,7 +1039,7 @@ def build_template_from_message_with_tokens(message):
     token_map = [(tk["token"], tk["emo_char"], tk["custom_emoji_id"]) for tk in tokens]
     return template_with_tokens, token_map, quote_spans
 
-def render_template_and_entities(template_str, token_map=None, context_vars=None, quote_spans=None):
+def render_template_and_entities(template_str, token_map=None, context_vars=None, quote_spans=None, show_ce_ids=False):
     rendered = template_str or ""
     if context_vars:
         for k, v in context_vars.items():
@@ -1058,6 +1062,9 @@ def render_template_and_entities(template_str, token_map=None, context_vars=None
                         custom_emoji_id=ceid,
                     )
                 )
+
+    if not show_ce_ids:
+        rendered = _strip_ce_markers_for_editor(rendered)
 
     for qs in (quote_spans or []):
         if not isinstance(qs, dict):
@@ -1732,7 +1739,6 @@ def _publish_proof_to_channel(
     license_key="",
     upi_id=UPI_ID,
 ):
-    # Channel receipt publishing disabled as requested.
     return
 
 # ============================================================
@@ -3316,7 +3322,7 @@ def send_receipt_editor_panel(chat_id):
     ]
     for key, title in [("buyer", "Android Buyer"), ("buyer_ios", "iOS Buyer"), ("admin", "Admin")]:
         c = tpls[key]
-        lines.append(f"• {title} — Btn: {c['btn_text']} | EmojiID: {c.get('btn_custom_emoji_id') or 'None'}")
+        lines.append(f"• {title} — Btn: {c['btn_text']} | Emoji: {'Set' if c.get('btn_custom_emoji_id') else 'None'}")
 
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.row(
@@ -3358,7 +3364,7 @@ def handle_receipt_editor_callback(call):
         return
     if data.startswith("rcpt_edit_txt_"):
         target = data.replace("rcpt_edit_txt_", "", 1)
-        cur = get_receipt_templates()[target]["template"]
+        cur = _strip_ce_markers_for_editor(get_receipt_templates()[target]["template"])
         user_states[ADMIN_ID] = {"type": "waiting_rcpt_template", "target": target}
         replace_ui_message(
             call.message.chat.id,
@@ -3405,7 +3411,7 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
         pair = related_keys[i:i + 2]
         markup.row(*[build_inline_button(feat_plain_button_text(rk) or rk, callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk) for rk in pair])
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
-    rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
+    rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None, show_ce_ids=False)
     header_prefix = f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: "
     prefix_units = len(header_prefix.encode("utf-16-le")) // 2
     shifted_ents = [
@@ -3522,7 +3528,7 @@ def handle_admin_state_input(message):
         target = state["target"]
         extracted = extract_custom_emoji_ids_from_message(message)
         ceid = extracted[0][1] if extracted else None
-        clean_label = re.sub(r"__CE_\d+_[^_]+__", "", text).strip() or None
+        clean_label = re.sub(r"__CE_\d+_[^_]+__|__R2FCE_\d+_[^_]+__", "", text).strip() or None
         update_receipt_template(target, btn_text=clean_label, btn_custom_emoji_id=ceid)
         send_receipt_editor_panel(message.chat.id)
         return
