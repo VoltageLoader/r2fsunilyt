@@ -233,6 +233,7 @@ DEFAULT_FEATURES = {
     "del_platform": {"label": "Del All", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "contact_owner": {"label": "Owner Chat", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "order_cancel": {"label": "Order Cancel", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "checkout_qr_btn": {"label": "Checkout QR", "emoji": "🛒", "custom_emoji_id": None, "token_map": []},
     "receipt_card": {"label": "Receipt Editor", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
@@ -340,7 +341,7 @@ FEATURE_EDITOR_GRID_KEYS = [
     "upload_link", "add_key",
     "delete_key", "stock_mgr",
     "custom_qr", "edit_qr_text",
-    "reset_qr", "add_single",
+    "reset_qr", "checkout_qr_btn", "add_single",
     "add_bulk", "del_single",
     "del_all", "del_platform",
 ]
@@ -1345,7 +1346,8 @@ def build_copy_key_button(license_key):
 def get_qr_inline_keyboard(order_id, checkout_url=None):
     markup = types.InlineKeyboardMarkup(row_width=1)
     if checkout_url:
-        markup.add(types.InlineKeyboardButton("🛒 Checkout QR", url=checkout_url))
+        checkout_label = feat_plain_button_text("checkout_qr_btn") or "Checkout QR"
+        markup.add(build_inline_button(checkout_label, url=checkout_url, feat_key="checkout_qr_btn"))
     cancel_lbl = feat_plain_button_text("order_cancel") or "Cancel Order"
     markup.add(build_inline_button(cancel_lbl, callback_data=f"cancel_order_{order_id}", feat_key="order_cancel"))
     return markup
@@ -2511,11 +2513,18 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text
                         pass
 
             try:
-                replace_ui_message(
+                expiry_message = (
+                    "<b>⌛ Payment Session Expired</b>\n\n"
+                    "Your payment QR is no longer active, and this order has been closed automatically.\n\n"
+                    "To continue, please return to the store and create a new order.\n\n"
+                    "<i>No payment was confirmed for this order.</i>"
+                )
+                bot.send_message(
                     chat_id,
-                    f"{feat_text('toast_qr_expired')}\n{feat_text('order_cancel')}\n@{OWNER_USERNAME}",
-                    parse_mode="Markdown",
+                    expiry_message,
+                    parse_mode="HTML",
                     reply_markup=get_main_menu_keyboard(user_id),
+                    disable_web_page_preview=True,
                 )
             except Exception:
                 pass
@@ -2596,7 +2605,7 @@ def get_manager_platform_keyboard():
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "reset_qr", "back"], pad_width=14)
+    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "checkout_qr_btn", "reset_qr", "back"], pad_width=14)
     return markup
 
 def get_delete_options_reply_keyboard():
@@ -3216,7 +3225,16 @@ def handle_generate_key_callback(call):
         keys_markup = types.InlineKeyboardMarkup(row_width=1)
         for k in claimed_keys:
             keys_markup.add(build_copy_key_button(k))
-        replace_ui_message(call.message.chat.id, f"{feat_text('gen_key')} (From Stock)\n├ {df['label']} • Left: `{remaining_stock}`\n└ `{len(claimed_keys)}`:\n{keys_formatted}", emoji_bindings=build_duration_emoji_bindings(dur), parse_mode="Markdown", reply_markup=keys_markup)
+        generated_message = (
+            "<b>✅ License Keys Generated</b>\n\n"
+            f"<b>Platform:</b> {plat.title()}\n"
+            f"<b>Plan:</b> {df['label']}\n"
+            f"<b>Quantity:</b> {len(claimed_keys)}\n"
+            f"<b>Available Stock:</b> {remaining_stock}\n\n"
+            + "\n".join(f"<code>{k}</code>" for k in claimed_keys)
+            + "\n\n<i>Keep your license keys private and share them only with the intended customer.</i>"
+        )
+        replace_ui_message(call.message.chat.id, generated_message, parse_mode="HTML", reply_markup=keys_markup)
 
 # ============================================================
 # SUPER ADMIN PANEL, MANAGERS, RECEIPT EDITOR & PLAN EDITOR
@@ -3239,7 +3257,7 @@ def sa_qr_manager_handler(message):
     func=lambda message: (
         message.from_user.id == ADMIN_ID
         and (user_states.get(ADMIN_ID) or {}).get("type") == "qr_manager"
-        and find_feature_key_by_button_text(message.text) in ["custom_qr", "edit_qr_text", "reset_qr"]
+        and find_feature_key_by_button_text(message.text) in ["custom_qr", "edit_qr_text", "reset_qr", "checkout_qr_btn"]
     ),
     content_types=["text"],
 )
@@ -3257,6 +3275,8 @@ def sa_qr_manager_actions(message):
         )
         user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
         replace_ui_message(message.chat.id, f"{feat_text('edit_qr_text')}\n\nCurrent preview:\n{preview_text}\n\nSend the new QR caption exactly as you want it:", extra_entities=preview_entities, reply_markup=get_back_reply_keyboard())
+    elif qr_act == "checkout_qr_btn":
+        send_feature_edit_panel(message.chat.id, "checkout_qr_btn")
     elif qr_act == "reset_qr":
         reset_qr_customization()
         user_states[ADMIN_ID] = {"type": "qr_manager"}
@@ -3634,7 +3654,17 @@ def handle_admin_state_input(message):
         keys_markup = types.InlineKeyboardMarkup(row_width=1)
         for k in claimed_keys:
             keys_markup.add(build_copy_key_button(k))
-        replace_ui_message(message.chat.id, "\n".join(f"`{k}`" for k in claimed_keys), parse_mode="Markdown", reply_markup=keys_markup)
+        replace_ui_message(
+            message.chat.id,
+            "<b>✅ License Keys Generated</b>\n\n"
+            f"<b>Platform:</b> {plat.title()}\n"
+            f"<b>Plan:</b> {dur}\n"
+            f"<b>Quantity:</b> {len(claimed_keys)}\n"
+            f"<b>Available Stock:</b> {remaining_stock}\n\n"
+            + "\n".join(f"<code>{k}</code>" for k in claimed_keys)
+            + "\n\n<i>Keep your license keys private and share them only with the intended customer.</i>",
+            parse_mode="HTML", reply_markup=keys_markup
+        )
         return
 
     if action_type == "waiting_plan_new_price":
