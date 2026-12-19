@@ -57,15 +57,16 @@ DEFAULT_QR_TEXT_TEMPLATE = (
 DEFAULT_RECEIPT_TEMPLATES = {
     "buyer": {
         "template": (
-            "✅ PAYMENT CONFIRMED\n\n"
-            "🛒 Plan: {plan} ×1\n"
-            "📱 Platform: {platform}\n"
-            "💰 Amount: {amount}\n"
-            "💳 UPI: {upi_id} (••••{ref_tail})\n"
-            "🔑 Key: {license_key}\n"
-            "🧾 Order: {order_id}\n"
-            "🕒 Time: {time}\n"
-            "✨ Status: {status}"
+            "__CE_0_6282802379632938853__NEW VERIFIED PURCHASE\n"
+            "__CE_1_5229064374403998351__Product: {platform} {plan} \n"
+            "__CE_2_5325547803936572038__Category: {platform}\n"
+            "__CE_3_5409048419211682843__Amount: {amount}\n"
+            "__CE_4_5409048419211682843__Method: : {upi_id} : {utr}\n"
+            "__CE_5_5325547803936572038__Buyer:{buyer_name}{user_id}\n"
+            "__CE_6_6278215586489049525__Order ID: {order_id}\n"
+            "__CE_7_6278036872899861253__License: {license_key}\n"
+            "__CE_8_5325547803936572038__Time: {time}\n"
+            "__CE_9_6282802379632938853__Status:DELIVERED INSTANTLY __CE_10_6098087497068187870__"
         ),
         "token_map": [],
         "quote_spans": [],
@@ -225,6 +226,7 @@ DEFAULT_FEATURES = {
 
     "custom_qr": {"label": "Generate Qr", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "edit_qr_text": {"label": "Edit Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "edit_qr_expiry": {"label": "Edit QR Expiry", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "reset_qr": {"label": "Reset Qr Text", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_single": {"label": "Single Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "add_bulk": {"label": "Bulk Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -306,6 +308,7 @@ FEATURE_CATEGORIES = {
     "stock_mgr": "Admin",
     "custom_qr": "Admin",
     "edit_qr_text": "Admin",
+    "edit_qr_expiry": "Admin",
     "reset_qr": "Admin",
     "add_single": "Admin",
     "add_bulk": "Admin",
@@ -340,7 +343,7 @@ FEATURE_EDITOR_GRID_KEYS = [
     "feature_editor", "plan_editor",
     "upload_link", "add_key",
     "delete_key", "stock_mgr",
-    "custom_qr", "edit_qr_text",
+    "custom_qr", "edit_qr_text", "edit_qr_expiry",
     "reset_qr", "checkout_qr_btn", "add_single",
     "add_bulk", "del_single",
     "del_all", "del_platform",
@@ -2489,6 +2492,49 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
             return
 
 # ============================================================
+# EDITABLE QR EXPIRY MESSAGE (CUSTOM EMOJIS + TELEGRAM QUOTE)
+# ============================================================
+DEFAULT_QR_EXPIRY_TEMPLATE = (
+    "⌛ Payment Session Expired\n\n"
+    "Your payment QR is no longer active, and this order has been closed automatically.\n\n"
+    "To continue, please return to the store and create a new order.\n\n"
+    "No payment was confirmed for this order."
+)
+
+def get_qr_expiry_config():
+    cfg = {"template": DEFAULT_QR_EXPIRY_TEMPLATE, "token_map": [], "quote_spans": []}
+    try:
+        doc = settings_collection.find_one({"_id": "qr_expiry_message"})
+        if doc:
+            if isinstance(doc.get("template"), str) and doc["template"].strip():
+                cfg["template"] = doc["template"]
+            if isinstance(doc.get("token_map"), list):
+                cfg["token_map"] = doc["token_map"]
+            if isinstance(doc.get("quote_spans"), list):
+                cfg["quote_spans"] = doc["quote_spans"]
+    except Exception as exc:
+        print(f"QR EXPIRY CONFIG LOAD ERROR: {exc}")
+    return cfg
+
+def set_qr_expiry_message(template, token_map=None, quote_spans=None):
+    settings_collection.update_one(
+        {"_id": "qr_expiry_message"},
+        {"$set": {"template": template, "token_map": token_map or [], "quote_spans": quote_spans or []}},
+        upsert=True,
+    )
+
+def reset_qr_expiry_message():
+    settings_collection.delete_one({"_id": "qr_expiry_message"})
+
+def render_qr_expiry_message(order_id=""):
+    cfg = get_qr_expiry_config()
+    rendered, entities = render_template_and_entities(
+        cfg["template"], token_map=cfg.get("token_map") or [],
+        context_vars={"order_id": order_id or ""}, quote_spans=cfg.get("quote_spans") or [],
+    )
+    return rendered, entities
+
+# ============================================================
 # BACKGROUND WORKER (EXPIRED QR TOAST + CLEAN MESSAGE)
 # ============================================================
 def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text_msg_id=None):
@@ -2513,18 +2559,10 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text
                         pass
 
             try:
-                expiry_message = (
-                    "<b>⌛ Payment Session Expired</b>\n\n"
-                    "Your payment QR is no longer active, and this order has been closed automatically.\n\n"
-                    "To continue, please return to the store and create a new order.\n\n"
-                    "<i>No payment was confirmed for this order.</i>"
-                )
-                bot.send_message(
-                    chat_id,
-                    expiry_message,
-                    parse_mode="HTML",
+                expiry_message, expiry_entities = render_qr_expiry_message(order_id)
+                send_formatted_with_custom_emojis(
+                    chat_id, expiry_message, emoji_bindings=[], extra_entities=expiry_entities,
                     reply_markup=get_main_menu_keyboard(user_id),
-                    disable_web_page_preview=True,
                 )
             except Exception:
                 pass
@@ -2605,7 +2643,7 @@ def get_manager_platform_keyboard():
 
 def get_qr_manager_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "checkout_qr_btn", "reset_qr", "back"], pad_width=14)
+    add_line_by_line_rows(markup, ["custom_qr", "edit_qr_text", "checkout_qr_btn", "edit_qr_expiry", "reset_qr", "back"], pad_width=14)
     return markup
 
 def get_delete_options_reply_keyboard():
@@ -3069,7 +3107,7 @@ def handle_platform_back(message):
     st_type = state.get("type")
 
     if user_id == ADMIN_ID:
-        if st_type in ["waiting_custom_qr_amount", "waiting_qr_text_input"]:
+        if st_type in ["waiting_custom_qr_amount", "waiting_qr_text_input", "waiting_qr_expiry_input"]:
             user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
             replace_ui_message(message.chat.id, feat_text("qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
             return
@@ -3257,7 +3295,7 @@ def sa_qr_manager_handler(message):
     func=lambda message: (
         message.from_user.id == ADMIN_ID
         and (user_states.get(ADMIN_ID) or {}).get("type") == "qr_manager"
-        and find_feature_key_by_button_text(message.text) in ["custom_qr", "edit_qr_text", "reset_qr", "checkout_qr_btn"]
+        and find_feature_key_by_button_text(message.text) in ["custom_qr", "edit_qr_text", "edit_qr_expiry", "reset_qr", "checkout_qr_btn"]
     ),
     content_types=["text"],
 )
@@ -3275,6 +3313,19 @@ def sa_qr_manager_actions(message):
         )
         user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
         replace_ui_message(message.chat.id, f"{feat_text('edit_qr_text')}\n\nCurrent preview:\n{preview_text}\n\nSend the new QR caption exactly as you want it:", extra_entities=preview_entities, reply_markup=get_back_reply_keyboard())
+    elif qr_act == "edit_qr_expiry":
+        cfg = get_qr_expiry_config()
+        preview, preview_entities = render_qr_expiry_message("ORD-2501")
+        user_states[ADMIN_ID] = {"type": "waiting_qr_expiry_input"}
+        replace_ui_message(
+            message.chat.id,
+            "QR Expiry Message Editor\n\n"
+            "Variable available: {order_id}\n"
+            "Telegram Quote + custom emojis supported.\n\n"
+            f"Current preview:\n{preview}\n\n"
+            "Send the new expiry message exactly as you want it:",
+            extra_entities=preview_entities, reply_markup=get_back_reply_keyboard(),
+        )
     elif qr_act == "checkout_qr_btn":
         send_feature_edit_panel(message.chat.id, "checkout_qr_btn")
     elif qr_act == "reset_qr":
@@ -3714,6 +3765,15 @@ def handle_admin_state_input(message):
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map, quote_spans=quote_spans)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         replace_ui_message(message.chat.id, "QR caption saved successfully.\nOpen Edit QR Text to preview or replace it.", reply_markup=get_qr_manager_reply_keyboard())
+        return
+    if action_type == "waiting_qr_expiry_input":
+        tmpl_with_tokens, token_map, quote_spans = build_template_from_message_with_tokens(message)
+        if not tmpl_with_tokens.strip():
+            replace_ui_message(message.chat.id, "Expiry message cannot be empty. Send the message again.", reply_markup=get_back_reply_keyboard())
+            return
+        set_qr_expiry_message(tmpl_with_tokens, token_map=token_map, quote_spans=quote_spans)
+        user_states[ADMIN_ID] = {"type": "qr_manager"}
+        replace_ui_message(message.chat.id, "QR expiry message saved successfully.", reply_markup=get_qr_manager_reply_keyboard())
         return
 
     if action_type == "waiting_loader_action_platform":
