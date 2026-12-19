@@ -31,7 +31,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
 
 FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "fam_71b7295a7cd83824b519ae56af80c870fe67f162").strip()
+FAM_API_KEY = (os.environ.get("FAM_API_KEY") or os.environ.get("FAMGATEWAY_API_KEY") or "").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -848,11 +848,23 @@ def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra
     return types.InlineKeyboardButton(**btn_kwargs)
 
 def toast_ok(call, toast_key_or_text="Done Now"):
-    if toast_key_or_text in DEFAULT_FEATURES:
-        txt = feat_text(toast_key_or_text)
-    else:
-        txt = str(toast_key_or_text)
+    """Hide redundant success popups; retain important error notifications."""
+    important_alerts = {
+        "toast_blocked_user", "toast_admin_only", "toast_out_stock",
+        "toast_no_stock", "toast_gateway_error", "toast_qr_expired",
+    }
     try:
+        if (
+            isinstance(toast_key_or_text, str)
+            and toast_key_or_text.startswith("toast_")
+            and toast_key_or_text not in important_alerts
+        ):
+            bot.answer_callback_query(call.id)
+            return
+        if toast_key_or_text in DEFAULT_FEATURES:
+            txt = feat_text(toast_key_or_text)
+        else:
+            txt = str(toast_key_or_text)
         bot.answer_callback_query(call.id, text=two_word_toast(txt))
     except Exception:
         pass
@@ -1790,6 +1802,7 @@ def _decode_data_uri_image(data_uri):
         match = re.match(r"^data:image/[^;]+;base64,(.+)$", raw_value, re.DOTALL)
         if match:
             raw_value = match.group(1)
+        # Some gateway responses return a raw base64 image string.
         raw = base64.b64decode(raw_value, validate=True)
         if not raw:
             return None
@@ -1797,41 +1810,59 @@ def _decode_data_uri_image(data_uri):
     except Exception:
         return None
 
+def _extract_qr_value(value):
+    """Normalize the QR field across the documented and legacy response shapes."""
+    if isinstance(value, dict):
+        for key in ("qr_url", "url", "image_url", "qr_image_url", "qr_image", "qr_base64", "base64", "image", "data", "qr"):
+            candidate = value.get(key)
+            if candidate:
+                return _extract_qr_value(candidate)
+        return None
+    if isinstance(value, str):
+        return value.strip() or None
+    return None
+
 def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
     if not HAS_PIL:
         return None
-    if isinstance(qr_url, dict):
-        qr_url = qr_url.get("url") or qr_url.get("image_url") or qr_url.get("base64") or qr_url.get("data")
-    if qr_url:
-        qr_str = str(qr_url).strip()
+    qr_str = _extract_qr_value(qr_url)
+    if qr_str:
         if qr_str.startswith("data:image/") or (len(qr_str) > 100 and not qr_str.startswith(("http://", "https://"))):
             img = _decode_data_uri_image(qr_str)
             if img is not None:
                 return img
         elif qr_str.startswith(("https://", "http://")):
             try:
-                response = http_session.get(qr_str, headers={"Accept": "image/png,image/jpeg,image/*"}, timeout=12)
+                # The gateway QR endpoint may require the same merchant API key
+                # as order creation; pass it privately in the request headers.
+                headers = {"Accept": "image/png,image/jpeg,image/webp,image/*"}
+                if FAM_API_KEY:
+                    headers["X-Api-Key"] = FAM_API_KEY
+                response = http_session.get(qr_str, headers=headers, timeout=15)
                 response.raise_for_status()
                 content_type = (response.headers.get("Content-Type") or "").lower()
-                if response.content and (content_type.startswith("image/") or response.content.startswith(b"\x89PNG") or response.content.startswith(b"\xff\xd8")):
-                    return Image.open(io.BytesIO(response.content)).convert("RGB")
+                content = response.content or b""
+                if content and (content_type.startswith("image/") or content.startswith(b"\x89PNG") or content.startswith(b"\xff\xd8") or content.startswith(b"RIFF")):
+                    return Image.open(io.BytesIO(content)).convert("RGB")
                 try:
                     payload = response.json()
-                    if isinstance(payload, dict):
-                        payload = payload.get("qr_base64") or payload.get("base64") or payload.get("image") or payload.get("data")
-                    if payload:
-                        img = _decode_data_uri_image(payload)
+                    img_value = _extract_qr_value(payload)
+                    if img_value:
+                        img = _decode_data_uri_image(img_value)
                         if img is not None:
                             return img
                 except Exception:
                     pass
+                print(f"FAMGATEWAY QR IMAGE INVALID: HTTP {response.status_code}, content-type={content_type or 'unknown'}")
             except Exception as exc:
-                print(f"API QR FETCH ERROR: {exc}")
+                print(f"FAMGATEWAY QR IMAGE FETCH FAILED: {type(exc).__name__}: {str(exc)[:240]}")
+    # Only use the API's own dynamic UPI intent as a fallback. Never build a
+    # payment QR from the bot's static UPI ID when the API did not return it.
     if upi_url and HAS_QRCODE:
         try:
             return qrcode.make(str(upi_url)).convert("RGB")
         except Exception as exc:
-            print(f"LOCAL QR GENERATION ERROR: {exc}")
+            print(f"DYNAMIC UPI QR FALLBACK FAILED: {type(exc).__name__}: {str(exc)[:180]}")
     return None
 
 def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
@@ -1891,38 +1922,49 @@ def build_qr_payload(upi_url, tag="qr"):
 # FAMGATEWAY API CLIENT
 # ============================================================
 def _fam_headers():
+    if not FAM_API_KEY:
+        raise RuntimeError("FamGateway API key is missing. Set FAM_API_KEY in Render Environment.")
     return {
         "Content-Type": "application/json",
+        "Accept": "application/json",
         "X-Api-Key": FAM_API_KEY,
-        "Authorization": f"Bearer {FAM_API_KEY}",
     }
 
 def famgateway_create_order(amount, customer_name="User"):
-    if not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
-        raise RuntimeError("FAM_API_KEY missing")
-
+    headers = _fam_headers()
     url = f"{FAMGATEWAY_BASE_URL}/api/create-order.php"
     payload = {
         "amount": float(amount),
         "customer_name": str(customer_name or "User"),
     }
-    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=15)
-    resp.raise_for_status()
+    try:
+        resp = http_session.post(url, headers=headers, json=payload, timeout=20)
+    except requests.RequestException as exc:
+        raise RuntimeError(f"FamGateway connection failed: {type(exc).__name__}") from exc
+
     try:
         body = resp.json()
     except ValueError as exc:
-        raise RuntimeError(f"FamGateway returned non-JSON response (HTTP {resp.status_code})") from exc
+        snippet = (resp.text or "").strip().replace("\n", " ")[:180]
+        raise RuntimeError(f"FamGateway returned non-JSON (HTTP {resp.status_code}). {snippet}") from exc
+
     if not isinstance(body, dict):
-        raise RuntimeError("FamGateway returned an invalid response")
+        raise RuntimeError(f"FamGateway returned an invalid response (HTTP {resp.status_code}).")
 
     d = body.get("data") if isinstance(body.get("data"), dict) else body
     status_str = str(body.get("status") or d.get("status") or "").strip().lower()
     order_id = d.get("order_id") or body.get("order_id") or d.get("id") or body.get("id")
-    if status_str not in ("success", "ok", "true", "pending") or not order_id:
-        api_message = body.get("message") or d.get("message") or "Order creation failed"
-        raise RuntimeError(str(api_message)[:300])
+    if resp.status_code != 200 or status_str not in ("success", "ok", "true", "pending") or not order_id:
+        api_message = body.get("message") or d.get("message") or body.get("error") or d.get("error")
+        if resp.status_code == 401:
+            api_message = "API key rejected. Check the FAM_API_KEY value in Render Environment."
+        elif resp.status_code == 404:
+            api_message = "FamGateway endpoint not found. Check the API endpoint in the gateway dashboard/docs."
+        elif not api_message:
+            api_message = f"Order creation failed (HTTP {resp.status_code}, status={status_str or 'missing'})."
+        raise RuntimeError(str(api_message)[:280])
 
-    qr_url = (
+    qr_url = _extract_qr_value(
         d.get("qr_url") or d.get("qr_image_url") or d.get("qr_image")
         or d.get("qr_base64") or d.get("qr") or body.get("qr_url")
         or body.get("qr_image_url") or body.get("qr_image") or body.get("qr")
@@ -2858,7 +2900,12 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     try:
         fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(user_obj))
     except Exception as e:
-        replace_ui_message(chat_id, f"`{e}`", parse_mode="Markdown")
+        print(f"FAMGATEWAY CREATE ORDER FAILED: {type(e).__name__}: {str(e)[:500]}")
+        replace_ui_message(
+            chat_id,
+            "<b>Payment service is temporarily unavailable</b>\n\nWe could not prepare your secure payment. No payment has been requested. Please try again shortly.",
+            parse_mode="HTML",
+        )
         return
 
     gateway_order_id = fg_order["gateway_order_id"]
@@ -2885,11 +2932,18 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     caption_text, qr_bindings, custom_ents = build_qr_caption(
         payable_amount, plat_lbl, plan_display, order_ref=gateway_order_id, upi_vpa=gw_upi_id
     )
-    upi_url = upi_intent or f"upi://pay?pa={gw_upi_id}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gateway_order_id}"
-    if not qr_url and not upi_url:
+    # Use only payment data returned by FamGateway. A static merchant VPA is
+    # not a safe substitute for a dynamic order QR.
+    if not qr_url and not upi_intent:
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
-        replace_ui_message(chat_id, "Gateway did not return a QR code or UPI payment link. Please try again.")
+        replace_ui_message(
+            chat_id,
+            "<b>Payment QR unavailable</b>\n\nThe payment gateway did not return a QR image or UPI payment link. No payment has been requested. Please try again in a moment.",
+            parse_mode="HTML",
+        )
+        print(f"FAMGATEWAY ORDER {gateway_order_id}: missing qr_url and upi_intent in successful response")
         return
+    upi_url = upi_intent or ""
     qr_card = build_styled_qr_card(upi_url, plat_lbl, plan_display, payable_amount, order_ref=gateway_order_id, qr_url=qr_url)
 
     qr_msg_id = None
@@ -2905,20 +2959,42 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
         )
         qr_msg_id = qr_msg.message_id if qr_msg else None
     except Exception as e:
-        print(f"QR SEND ERROR: {e}")
-        fallback_qr = build_qr_payload(upi_url, "qr")
-        try:
-            qr_msg = send_photo_with_custom_emojis(
-                chat_id=chat_id,
-                photo=fallback_qr,
-                caption=caption_text,
-                emoji_bindings=qr_bindings,
-                extra_entities=custom_ents,
-                reply_markup=get_qr_inline_keyboard(order_id),
+        print(f"QR SEND ERROR: {type(e).__name__}: {str(e)[:300]}")
+        # Retry only with the gateway's dynamic UPI intent; never create a QR
+        # from the bot's static merchant VPA.
+        fallback_qr = build_qr_payload(upi_url, "qr") if upi_url else qr_url
+        if fallback_qr:
+            try:
+                qr_msg = send_photo_with_custom_emojis(
+                    chat_id=chat_id,
+                    photo=fallback_qr,
+                    caption=caption_text,
+                    emoji_bindings=qr_bindings,
+                    extra_entities=custom_ents,
+                    reply_markup=get_qr_inline_keyboard(order_id),
+                )
+                qr_msg_id = qr_msg.message_id if qr_msg else None
+            except Exception as retry_exc:
+                print(f"QR SEND RETRY FAILED: {type(retry_exc).__name__}: {str(retry_exc)[:300]}")
+
+    if not qr_msg_id:
+        if fg_order.get("checkout_url"):
+            checkout_markup = types.InlineKeyboardMarkup(row_width=1)
+            checkout_markup.add(types.InlineKeyboardButton("Open Secure Checkout", url=fg_order["checkout_url"]))
+            bot.send_message(
+                chat_id,
+                "<b>Secure checkout is ready</b>\n\nOpen the payment page below to complete your order.",
+                parse_mode="HTML",
+                reply_markup=checkout_markup,
             )
-            qr_msg_id = qr_msg.message_id if qr_msg else None
-        except Exception:
-            pass
+        else:
+            orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
+            bot.send_message(
+                chat_id,
+                "<b>Payment QR could not be displayed</b>\n\nPlease try again in a moment. No payment has been requested.",
+                parse_mode="HTML",
+            )
+            return
 
     user_states[user_id] = {
         "type": "plan",
@@ -4068,7 +4144,6 @@ def handle_plan(call):
         duration = "_".join(parts[2:-1]).replace("_", " ")
         platform_label = feat_label("android") or "Android"
 
-    toast_ok(call, "toast_qr_ready")
     start_plan_checkout(
         chat_id=call.message.chat.id,
         user_obj=call.from_user,
