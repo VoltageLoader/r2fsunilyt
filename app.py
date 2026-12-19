@@ -1,5 +1,6 @@
 import io
 import os
+import html
 import re
 import threading
 import time
@@ -700,14 +701,36 @@ def feat_cfg(key):
     default_item = DEFAULT_FEATURES.get(key, {"label": key.replace("_", " "), "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []})
     return get_features().get(key, default_item).copy()
 
+def _normalise_pasted_template_text(value):
+    """Normalize copied Telegram/export text without exposing internal CE markers."""
+    value = html.unescape(str(value or ""))
+    # Telegram/Markdown exports sometimes escape underscores as \_.
+    value = value.replace(r"\_", "_")
+    return value
+
+def _legacy_ce_tokens_from_text(value):
+    """Convert visible __CE_n_ID__ placeholders into renderable custom-emoji tokens."""
+    found = []
+    pattern = re.compile(r"__CE_(\d+)_([0-9]{5,})__")
+    def replace_marker(match):
+        idx = len(found)
+        token = f"__R2FCE_{idx}_{match.group(2)}__"
+        found.append((token, "✨", str(match.group(2))))
+        return token
+    return pattern.sub(replace_marker, value), found
+
 def _render_feature_raw(key, user_name=None):
     f = feat_cfg(key)
-    raw_lbl = f.get("label", "")
+    raw_lbl = _normalise_pasted_template_text(f.get("label", ""))
     if user_name is not None:
         raw_lbl = raw_lbl.replace("{name}", str(user_name)).replace("{user}", str(user_name))
+    raw_lbl, legacy_tokens = _legacy_ce_tokens_from_text(raw_lbl)
+    token_map = list(f.get("token_map") or [])
+    known_tokens = {str(item[0]) for item in token_map if isinstance(item, (list, tuple)) and len(item) >= 3}
+    token_map.extend(item for item in legacy_tokens if item[0] not in known_tokens)
     rendered, ents = render_template_and_entities(
         raw_lbl,
-        token_map=f.get("token_map") or [],
+        token_map=token_map,
         quote_spans=f.get("quote_spans") or [],
     )
     emo = (f.get("emoji") or "").strip()
@@ -939,9 +962,38 @@ def extract_custom_emoji_tokens_from_message(message):
     return tokens
 
 def build_template_from_message_with_tokens(message):
-    text_source = message.text or message.caption or ""
+    text_source = _normalise_pasted_template_text(message.text or message.caption or "")
     tokens = extract_custom_emoji_tokens_from_message(message)
     quote_spans = extract_quote_spans_from_message(message)
+
+    # Also accept pasted/exported __CE_index_customEmojiId__ placeholders.
+    # The placeholder itself is never stored as visible text; it is rendered as
+    # a single fallback emoji carrying Telegram's custom_emoji entity.
+    marker_pattern = re.compile(r"__CE_(\d+)_([0-9]{5,})__")
+    marker_tokens = []
+    marker_cursor = 0
+    marker_output_units = 0
+    def replace_marker(match):
+        nonlocal marker_cursor, marker_output_units
+        idx = len(marker_tokens)
+        token = f"__R2FCE_{idx}_{match.group(2)}__"
+        prefix = text_source[marker_cursor:match.start()]
+        offset_units = marker_output_units + len(prefix.encode("utf-16-le")) // 2
+        token_units = len(token.encode("utf-16-le")) // 2
+        marker_tokens.append({
+            "index": idx,
+            "emo_char": "✨",
+            "custom_emoji_id": str(match.group(2)),
+            "token": token,
+            "offset": offset_units,
+            "length": token_units,
+        })
+        marker_cursor = match.end()
+        marker_output_units = offset_units + token_units
+        return token
+    text_source = marker_pattern.sub(replace_marker, text_source)
+    if marker_tokens:
+        tokens.extend(marker_tokens)
     if not tokens:
         return text_source, [], quote_spans
 
@@ -1181,6 +1233,17 @@ def replace_ui_message(chat_id, text, emoji_bindings=None, extra_entities=None, 
         extra_entities=extra_entities,
         reply_markup=reply_markup,
         parse_mode=parse_mode,
+    )
+
+def replace_feature_ui_message(chat_id, feature_key, user_name=None, reply_markup=None):
+    """Send an editable feature with its own exact custom-emoji entities."""
+    rendered, entities = _render_feature_raw(feature_key, user_name=user_name)
+    return send_formatted_with_custom_emojis(
+        chat_id,
+        rendered,
+        emoji_bindings=[],
+        extra_entities=entities,
+        reply_markup=reply_markup,
     )
 
 # ============================================================
@@ -2852,11 +2915,11 @@ def send_welcome(message):
         arg = payload[1].strip().lower()
         if arg == "buy":
             user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-            replace_ui_message(
+            replace_feature_ui_message(
                 message.chat.id,
-                feat_text("purchase_header", user_name=user_name),
+                "purchase_header",
+                user_name=user_name,
                 reply_markup=get_purchase_platform_keyboard(),
-                parse_mode="Markdown",
             )
             return
         decoded = _decode_plan_payload(arg)
@@ -2960,11 +3023,11 @@ def handle_open_purchase_key_callback(call):
     toast_ok(call, "toast_store_opened")
     user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
     u_name = get_raw_user_name(call.from_user)
-    replace_ui_message(
+    replace_feature_ui_message(
         call.message.chat.id,
-        feat_text("purchase_header", user_name=u_name),
+        "purchase_header",
+        user_name=u_name,
         reply_markup=get_purchase_platform_keyboard(),
-        parse_mode="Markdown",
     )
 
 # ============================================================
@@ -2980,7 +3043,7 @@ def handle_inline_back(call):
     if call.data == "shop_back_platform":
         u_name = get_raw_user_name(call.from_user)
         user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-        replace_ui_message(call.message.chat.id, feat_text("purchase_header", user_name=u_name), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
+        replace_feature_ui_message(call.message.chat.id, "purchase_header", user_name=u_name, reply_markup=get_purchase_platform_keyboard())
         return
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
     replace_ui_message(call.message.chat.id, feat_text("main_menu"), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(user_id))
@@ -3037,7 +3100,7 @@ def handle_platform_back(message):
     if st_type == "purchase_plans":
         u_name = get_raw_user_name(message.from_user)
         user_states[user_id] = {"type": "purchase_platform", "nav_stack": ["home", "purchase_platform"]}
-        replace_ui_message(message.chat.id, feat_text("purchase_header", user_name=u_name), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
+        replace_feature_ui_message(message.chat.id, "purchase_header", user_name=u_name, reply_markup=get_purchase_platform_keyboard())
         return
 
     user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
@@ -3813,7 +3876,7 @@ def handle_main_reply_menu(message):
 
     if action == "purchase":
         user_states[user_id] = {"type": "purchase_platform"}
-        replace_ui_message(message.chat.id, feat_text("purchase_header", user_name=get_raw_user_name(message.from_user)), reply_markup=get_purchase_platform_keyboard(), parse_mode="Markdown")
+        replace_feature_ui_message(message.chat.id, "purchase_header", user_name=get_raw_user_name(message.from_user), reply_markup=get_purchase_platform_keyboard())
     elif action == "my_keys":
         keys = list(keys_collection.find({"status": "used", "assigned_to": user_id}))
         if not keys:
