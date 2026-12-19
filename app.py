@@ -7,7 +7,6 @@ import time
 import urllib.parse
 
 from flask import Flask
-import requests
 import telebot
 from telebot import types
 from pymongo import MongoClient, ASCENDING
@@ -19,14 +18,17 @@ try:
 except Exception:
     HAS_PIL = False
 
+try:
+    import qrcode
+    HAS_QRCODE = True
+except Exception:
+    HAS_QRCODE = False
+
 # ============================================================
 # CONFIGURATION
 # ============================================================
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGODB_URI = os.environ.get("MONGODB_URI")
-
-FAMGATEWAY_BASE_URL = "https://famgateway.in"
-FAM_API_KEY = os.environ.get("FAM_API_KEY", "").strip()
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN ENVIRONMENT VARIABLE IS NOT SET")
@@ -35,7 +37,7 @@ if not MONGODB_URI:
     raise ValueError("MONGODB_URI ENVIRONMENT VARIABLE IS NOT SET")
 
 ADMIN_ID = 6795305850
-UPI_ID = "r2fsunilyt@fam"
+UPI_ID = "8905094188@ybl"
 UPI_NAME = "R2FSUNILYT"
 OWNER_USERNAME = "R2FSUNILYT"
 STORE_TITLE = "R2F STORE"
@@ -43,15 +45,16 @@ CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 PROOF_CHANNEL = os.environ.get("PROOF_CHANNEL", "@VoltageLoader").strip()
 
 QR_EXPIRE_SECONDS = 600
+PAYMENT_SCREENSHOT_PROMPT = "📸 Send Payment Screenshot"
 
 DEFAULT_QR_TEXT_TEMPLATE = (
     "{platform} · {plan} ×1\n"
-    "💳 Method: UPI Instant Pay\n"
+    "💳 Method: UPI Direct Pay ({upi_id})\n"
     "💵 Exact Payable: ₹{amount}\n"
     "🧾 Order ID: {order_id}\n"
     "⏳ Expires in 10 minutes\n"
     "📱 Scan this QR with PhonePe, GPay, Paytm, or BHIM.\n\n"
-    "Keys are delivered automatically once payment confirms!"
+    "📸 Send Payment Screenshot below for admin verification!"
 )
 
 DEFAULT_RECEIPT_TEMPLATES = {
@@ -175,7 +178,7 @@ DEFAULT_FEATURES = {
             "🔥Welcome to R2F Digital Store, {name}🍼!\n\n"
             "• Browse products & instant license keys\n"
             "• Pay securely via UPI QR\n"
-            "• Receive keys + Setup Channel instantly after payment\n\n"
+            "• Send payment screenshot for instant approval\n\n"
             "Tap a button below to begin:"
         ),
         "emoji": "",
@@ -245,7 +248,7 @@ DEFAULT_FEATURES = {
     "toast_qr_ready": {"label": "QR Ready", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_qr_expired": {"label": "Expired QR", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_out_stock": {"label": "Out Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "toast_gateway_error": {"label": "Gateway Error", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "toast_gateway_error": {"label": "UPI Error", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_key_copied": {"label": "Key Copied", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_reset_sent": {"label": "Reset Sent", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "toast_key_deleted": {"label": "Key Deleted", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -378,7 +381,6 @@ IOS_LOADER_FEATURE_KEYS = {
 }
 
 bot = telebot.TeleBot(TOKEN, threaded=True, num_threads=8)
-http_session = requests.Session()
 
 # ============================================================
 # MONGODB DATABASE
@@ -706,14 +708,11 @@ def feat_cfg(key):
     return get_features().get(key, default_item).copy()
 
 def _normalise_pasted_template_text(value):
-    """Normalize copied Telegram/export text without exposing internal CE markers."""
     value = html.unescape(str(value or ""))
-    # Telegram/Markdown exports sometimes escape underscores as \_.
     value = value.replace(r"\_", "_")
     return value
 
 def _legacy_ce_tokens_from_text(value):
-    """Convert visible __CE_n_ID__ placeholders into renderable custom-emoji tokens."""
     found = []
     pattern = re.compile(r"__CE_(\d+)_([0-9]{5,})__")
     def replace_marker(match):
@@ -970,9 +969,6 @@ def build_template_from_message_with_tokens(message):
     tokens = extract_custom_emoji_tokens_from_message(message)
     quote_spans = extract_quote_spans_from_message(message)
 
-    # Also accept pasted/exported __CE_index_customEmojiId__ placeholders.
-    # The placeholder itself is never stored as visible text; it is rendered as
-    # a single fallback emoji carrying Telegram's custom_emoji entity.
     marker_pattern = re.compile(r"__CE_(\d+)_([0-9]{5,})__")
     marker_tokens = []
     marker_cursor = 0
@@ -1135,7 +1131,6 @@ def _apply_full_bold_entities(text, entities_list):
         entities_list.insert(0, types.MessageEntity(type="bold", offset=0, length=total_units))
 
 def _clean_markup_and_shift_entities(source_text, entities):
-    """Remove legacy Markdown marker chars while keeping Telegram UTF-16 entity offsets aligned."""
     source_text = source_text or ""
     out = []
     unit_map = [0]
@@ -1240,7 +1235,6 @@ def replace_ui_message(chat_id, text, emoji_bindings=None, extra_entities=None, 
     )
 
 def replace_feature_ui_message(chat_id, feature_key, user_name=None, reply_markup=None):
-    """Send an editable feature with its own exact custom-emoji entities."""
     rendered, entities = _render_feature_raw(feature_key, user_name=user_name)
     return send_formatted_with_custom_emojis(
         chat_id,
@@ -1306,6 +1300,8 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         context_vars=ctx,
         quote_spans=qcfg.get("quote_spans") or [],
     )
+    if PAYMENT_SCREENSHOT_PROMPT.lower() not in rendered.lower():
+        rendered = f"{rendered}\n\n{PAYMENT_SCREENSHOT_PROMPT}"
     bindings = []
     for item in (qcfg.get("token_map") or []):
         if isinstance(item, (list, tuple)) and len(item) >= 3:
@@ -1346,13 +1342,39 @@ def build_copy_key_button(license_key):
         copy_text=license_key,
     )
 
-def get_qr_inline_keyboard(order_id, checkout_url=None):
+def build_upi_intent(amount, order_ref="", upi_id=UPI_ID, upi_name=UPI_NAME):
+    amt = _format_inr_exact(amount)
+    params = {
+        "pa": upi_id or UPI_ID,
+        "pn": upi_name or UPI_NAME,
+        "am": amt,
+        "cu": "INR",
+        "tn": f"R2F-{order_ref}" if order_ref else STORE_TITLE,
+    }
+    return "upi://pay?" + urllib.parse.urlencode(params)
+
+def get_qr_inline_keyboard(order_id, upi_intent=None):
     markup = types.InlineKeyboardMarkup(row_width=1)
-    if checkout_url:
+    if upi_intent and upi_intent.startswith("https://"):
         checkout_label = feat_plain_button_text("checkout_qr_btn") or "Checkout QR"
-        markup.add(build_inline_button(checkout_label, url=checkout_url, feat_key="checkout_qr_btn"))
+        markup.add(build_inline_button(checkout_label, url=upi_intent, feat_key="checkout_qr_btn"))
     cancel_lbl = feat_plain_button_text("order_cancel") or "Cancel Order"
     markup.add(build_inline_button(cancel_lbl, callback_data=f"cancel_order_{order_id}", feat_key="order_cancel"))
+    return markup
+
+def get_admin_approval_keyboard(order_id, user_id):
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.row(
+        types.InlineKeyboardButton("✅ Approve", callback_data=f"pay_approve_{order_id}"),
+        types.InlineKeyboardButton("❌ Reject", callback_data=f"pay_reject_{order_id}"),
+    )
+    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1}) or {}
+    username = u_doc.get("username")
+    dm_url = f"https://t.me/{str(username).lstrip('@')}" if username else f"tg://user?id={user_id}"
+    try:
+        markup.add(types.InlineKeyboardButton("Open Buyer DM", url=dm_url))
+    except Exception:
+        pass
     return markup
 
 def get_buyer_proof_inline_keyboard(license_key):
@@ -1463,8 +1485,8 @@ def get_how_to_buy_text():
         f"{feat_text('how_to_buy')}\n\n"
         f"1. Tap {feat_label('purchase')}\n"
         f"2. Select Android or iOS\n"
-        f"3. Choose plan & scan QR (valid 10 min)\n"
-        f"4. Auto-verified → Key delivered here\n\n"
+        f"3. Choose plan & scan UPI QR (valid 10 min)\n"
+        f"4. Send payment screenshot → Admin approves → Key delivered\n\n"
         f"{feat_text('contact_owner')} @{OWNER_USERNAME}\n"
         f"{CHANNEL_LINK}"
     )
@@ -1547,7 +1569,7 @@ def render_receipt_target_caption(
             "platform": plat_upper,
             "plan": plan_str,
             "upi_id": upi_id or UPI_ID,
-            "utr": str(utr or "AUTO"),
+            "utr": str(utr or "SS_APPROVED"),
             "ref_tail": ref_tail,
             "buyer_name": str(buyer_name or "User"),
             "buyer_handle": handle,
@@ -1840,140 +1862,70 @@ def _publish_proof_to_channel(
         print(f"PROOF CHANNEL SEND ERROR ({PROOF_CHANNEL}): {e}")
 
 # ============================================================
-# HELPER: BUILD STYLED QR CARD IMAGE
+# HELPER: LOCAL UPI QR CARD IMAGE (NO API)
 # ============================================================
-def _fetch_qr_pil_image(qr_url=None):
-    if not qr_url:
-        raise RuntimeError("FamGateway API did not return qr_url")
+def _build_local_upi_qr_pil(upi_intent, size=420):
     if not HAS_PIL:
         return None
-    try:
-        r = http_session.get(qr_url, timeout=15)
-        r.raise_for_status()
-        if not r.content:
-            raise RuntimeError("Empty QR image from FamGateway")
-        return Image.open(io.BytesIO(r.content)).convert("RGB")
-    except Exception as exc:
-        raise RuntimeError(f"Could not load API QR image: {exc}") from exc
+    if HAS_QRCODE:
+        qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=10,
+            border=2,
+        )
+        qr.add_data(upi_intent)
+        qr.make(fit=True)
+        img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+        return img.resize((size, size))
 
-def build_styled_qr_card(platform_title, plan_title, amount, order_ref="", qr_url=None):
-    if not qr_url:
-        raise RuntimeError("FamGateway API QR URL is missing")
+    img = Image.new("RGB", (size, size), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([16, 16, size - 16, size - 16], outline=(0, 0, 0), width=6)
+    draw.text((48, size // 2 - 12), f"UPI: {UPI_ID}", fill=(0, 0, 0))
+    return img
+
+def build_styled_qr_card(platform_title, plan_title, amount, order_ref="", upi_id=UPI_ID):
+    upi_intent = build_upi_intent(amount=amount, order_ref=order_ref, upi_id=upi_id, upi_name=UPI_NAME)
     if not HAS_PIL:
-        return qr_url
-    qr_pil = _fetch_qr_pil_image(qr_url=qr_url)
+        return upi_intent
 
-    card_w, card_h = 640, 820
+    qr_pil = _build_local_upi_qr_pil(upi_intent, size=420)
+    card_w, card_h = 640, 840
     card = Image.new("RGB", (card_w, card_h), (15, 18, 28))
     draw = ImageDraw.Draw(card)
 
     draw.rectangle([0, 0, card_w, 12], fill=(0, 200, 150))
     draw.rounded_rectangle([24, 24, card_w - 24, card_h - 24], radius=24, outline=(45, 55, 78), width=2)
 
-    font_lg = ImageFont.load_default()
-    font_md = ImageFont.load_default()
+    font_lg = _load_font(22) or ImageFont.load_default()
+    font_md = _load_font(18) or ImageFont.load_default()
 
     amt_str = f"₹{_format_inr_exact(amount)}"
     plat_lbl = str(platform_title).upper()
     plan_lbl = f"{plan_title}  •  {amt_str}"
 
-    draw.text((48, 52), OWNER_USERNAME, fill=(0, 220, 165), font=font_lg)
-    draw.text((48, 86), f"PLATFORM: {plat_lbl}", fill=(240, 244, 255), font=font_lg)
-    draw.text((48, 122), f"PLAN & PRICE: {plan_lbl}", fill=(255, 212, 85), font=font_lg)
+    draw.text((48, 48), OWNER_USERNAME, fill=(0, 220, 165), font=font_lg)
+    draw.text((48, 84), f"PLATFORM: {plat_lbl}", fill=(240, 244, 255), font=font_md)
+    draw.text((48, 118), f"PLAN & PRICE: {plan_lbl}", fill=(255, 212, 85), font=font_md)
 
     qr_box_size = 420
-    qr_resized = qr_pil.resize((qr_box_size, qr_box_size))
     qr_x = (card_w - qr_box_size) // 2
-    qr_y = 180
+    qr_y = 175
     draw.rounded_rectangle([qr_x - 18, qr_y - 18, qr_x + qr_box_size + 18, qr_y + qr_box_size + 18], radius=20, fill=(255, 255, 255))
-    card.paste(qr_resized, (qr_x, qr_y))
+    card.paste(qr_pil, (qr_x, qr_y))
 
+    draw.text((48, 642), f"UPI ID: {upi_id}", fill=(240, 244, 255), font=font_md)
     if order_ref:
-        draw.text((48, 650), f"ORDER: {order_ref}", fill=(175, 188, 215), font=font_md)
-    draw.text((48, 686), "UPI INSTANT PAY  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
-    draw.text((48, 722), "VALID FOR 10 MINUTES", fill=(255, 130, 130), font=font_md)
+        draw.text((48, 676), f"ORDER: {order_ref}", fill=(175, 188, 215), font=font_md)
+    draw.text((48, 712), "SEND PAYMENT SCREENSHOT FOR APPROVAL", fill=(120, 235, 190), font=font_md)
+    draw.text((48, 748), "VALID FOR 10 MINUTES", fill=(255, 130, 130), font=font_md)
 
     bio = io.BytesIO()
     card.save(bio, format="PNG")
     bio.seek(0)
     bio.name = "qr_card.png"
     return bio
-
-# ============================================================
-# FAMGATEWAY API CLIENT
-# ============================================================
-def _fam_headers():
-    return {
-        "Content-Type": "application/json",
-        "X-Api-Key": FAM_API_KEY,
-        "Authorization": f"Bearer {FAM_API_KEY}",
-    }
-
-def famgateway_create_order(amount, customer_name="User"):
-    if not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
-        raise RuntimeError("FAM_API_KEY missing")
-
-    url = f"{FAMGATEWAY_BASE_URL}/api/create-order.php"
-    payload = {
-        "amount": float(amount),
-        "customer_name": str(customer_name or "User"),
-    }
-    resp = http_session.post(url, headers=_fam_headers(), json=payload, timeout=15)
-    resp.raise_for_status()
-
-    body = resp.json()
-    d = body.get("data") if isinstance(body.get("data"), dict) else {}
-    if body.get("status") != "success" or not d.get("order_id"):
-        raise RuntimeError(f"Invalid response: {body}")
-
-    return {
-        "gateway_order_id": str(d["order_id"]),
-        "qr_url": d.get("qr_url"),
-        "checkout_url": d.get("checkout_url"),
-        "upi_intent": d.get("upi_intent"),
-        "payable_amount": d.get("payable_amount", amount),
-        "upi_id": d.get("upi_id"),
-        "expires_at_ist": d.get("expires_at_ist"),
-    }
-
-def famgateway_verify_order(gateway_order_id):
-    if not gateway_order_id or not FAM_API_KEY or FAM_API_KEY == "FAMPE API KEY":
-        return None
-
-    url = f"{FAMGATEWAY_BASE_URL}/api/verify-order.php"
-    try:
-        resp = http_session.get(
-            url,
-            headers={"X-Api-Key": FAM_API_KEY, "Authorization": f"Bearer {FAM_API_KEY}"},
-            params={"order_id": str(gateway_order_id)},
-            timeout=5,
-        )
-        if resp.status_code != 200:
-            return None
-
-        body = resp.json()
-        d = body.get("data") if isinstance(body.get("data"), dict) else body
-        status_val = str(body.get("status") or d.get("status") or "").strip().lower()
-        if status_val == "success":
-            ss_url = (
-                d.get("screenshot_url")
-                or d.get("payment_screenshot")
-                or d.get("screenshot")
-                or d.get("proof_url")
-                or d.get("image_url")
-                or body.get("screenshot_url")
-                or body.get("screenshot")
-                or ""
-            )
-            return {
-                "utr": d.get("utr") or body.get("utr") or "",
-                "sender_name": d.get("sender_name") or body.get("sender_name") or "",
-                "amount": d.get("amount") or body.get("amount") or "",
-                "screenshot_url": str(ss_url).strip(),
-            }
-        return None
-    except Exception:
-        return None
 
 # ============================================================
 # HELPER: SETUP LINKS
@@ -2057,7 +2009,7 @@ def deliver_key_to_order(order_doc, license_key, admin_chat_id=None):
     plan_display = order_doc.get("plan_display", duration)
     gw_order_id = order_doc.get("gateway_order_id") or str(order_id)
     amount_val = order_doc.get("paid_amount") or order_doc.get("payable_amount") or order_doc.get("amount") or ""
-    utr_val = order_doc.get("utr") or ""
+    utr_val = order_doc.get("utr") or "SS_APPROVED"
 
     orders_collection.update_one(
         {"id": order_id},
@@ -2170,60 +2122,113 @@ def flush_queued_orders_for_stock(platform, duration, admin_chat_id=None):
         deliver_key_to_order(locked, claimed["license_key"], admin_chat_id=admin_chat_id)
 
 # ============================================================
-# AUTO PAYMENT VERIFICATION & KEY DELIVERY
+# ADMIN SCREENSHOT APPROVAL & REJECTION FLOW
 # ============================================================
-def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None, payment_info=None):
-    locked_order = orders_collection.find_one_and_update(
-        {"id": order_id, "status": "pending"},
-        {"$set": {"status": "processing"}},
+def _is_payment_screenshot_message(message):
+    if message.content_type == "photo":
+        return True
+    if message.content_type == "document" and message.document:
+        mime = (message.document.mime_type or "").lower()
+        return mime.startswith("image/")
+    return False
+
+def _send_screenshot_to_admin_for_approval(message, order_doc):
+    user = message.from_user
+    user_id = user.id
+    order_id = order_doc["id"]
+    gw_order_id = order_doc.get("gateway_order_id") or str(order_id)
+    amount_val = order_doc.get("payable_amount") or order_doc.get("amount") or ""
+    plan_display = order_doc.get("plan_display") or order_doc.get("duration") or ""
+    platform_str = order_doc.get("platform") or "android"
+    buyer_name = get_raw_user_name(user)
+    buyer_handle = f"@{user.username}" if user.username else "NO USERNAME"
+
+    orders_collection.update_one(
+        {"id": order_id},
+        {
+            "$set": {
+                "status": "awaiting_approval",
+                "ss_submitted_at": time.time(),
+                "ss_chat_id": message.chat.id,
+                "ss_message_id": message.message_id,
+            }
+        },
+    )
+
+    caption = (
+        f"📸 PAYMENT SCREENSHOT FOR APPROVAL\n\n"
+        f"🧾 Order ID: {gw_order_id} (#{order_id})\n"
+        f"👤 Buyer: {buyer_name} ({buyer_handle} · {user_id})\n"
+        f"📱 Platform: {platform_str.upper()}\n"
+        f"🛒 Plan: {plan_display}\n"
+        f"💵 Amount: ₹{_format_inr_exact(amount_val)}\n"
+        f"💳 UPI: {UPI_ID}\n\n"
+        f"Approve ya Reject karein:"
+    )
+    markup = get_admin_approval_keyboard(order_id, user_id)
+
+    try:
+        if message.content_type == "photo" and message.photo:
+            file_id = message.photo[-1].file_id
+            sent = bot.send_photo(ADMIN_ID, photo=file_id, caption=caption, reply_markup=markup)
+        else:
+            file_id = message.document.file_id
+            sent = bot.send_document(ADMIN_ID, document=file_id, caption=caption, reply_markup=markup)
+        orders_collection.update_one(
+            {"id": order_id},
+            {"$set": {"admin_ss_msg_id": sent.message_id}},
+        )
+    except Exception as exc:
+        print(f"ADMIN SS FORWARD ERROR: {exc}")
+        replace_ui_message(ADMIN_ID, caption, reply_markup=markup)
+
+    send_formatted_with_custom_emojis(
+        user_id,
+        f"⏳ Screenshot received for Order {gw_order_id}.\nAdmin approval ka wait karein — approve hote hi key mil jayegi.",
+        reply_markup=get_main_menu_keyboard(user_id),
+    )
+
+def approve_order_by_admin(order_id, admin_chat_id=None, admin_msg_id=None):
+    order_doc = orders_collection.find_one_and_update(
+        {"id": order_id, "status": {"$in": ["pending", "awaiting_approval", "paid_no_stock"]}},
+        {"$set": {"status": "processing", "approved_at": time.time()}},
         return_document=True,
     )
-    if not locked_order:
-        return False, "already_handled", None
+    if not order_doc:
+        return False, "Order already handled or not found."
 
-    user_id = locked_order["user_id"]
-    platform = locked_order.get("platform", "android")
-    duration = locked_order["duration"]
-    plan_display = locked_order.get("plan_display", duration)
-    gw_order_id = locked_order.get("gateway_order_id") or str(order_id)
-    utr_val = (payment_info or {}).get("utr") or ""
-    amount_val = (payment_info or {}).get("amount") or locked_order.get("payable_amount") or locked_order.get("amount") or ""
+    user_id = order_doc["user_id"]
+    platform = order_doc.get("platform", "android")
+    duration = order_doc.get("duration", "1 Day")
+    plan_display = order_doc.get("plan_display", duration)
+    gw_order_id = order_doc.get("gateway_order_id") or str(order_id)
+    amount_val = order_doc.get("payable_amount") or order_doc.get("amount") or ""
 
     assigned_key = keys_collection.find_one_and_update(
         {"platform": platform, "duration": duration, "status": "unused"},
         {"$set": {"status": "used", "assigned_to": user_id, "assigned_at": time.time()}},
         return_document=True,
     )
+
+    st = user_states.get(user_id)
+    if st and st.get("order_id") == order_id:
+        user_states.pop(user_id, None)
+    for mid in [order_doc.get("qr_msg_id"), order_doc.get("text_msg_id")]:
+        if mid:
+            try:
+                bot.delete_message(user_id, mid)
+            except Exception:
+                pass
+
+    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
+    buyer_name = u_doc.get("first_name") or "User"
+    buyer_username = u_doc.get("username") or ""
+
     if not assigned_key:
         orders_collection.update_one(
-            {"id": order_id, "status": {"$nin": ["paid_no_stock", "approved"]}},
-            {
-                "$set": {
-                    "status": "paid_no_stock",
-                    "paid_at": time.time(),
-                    "utr": utr_val,
-                    "paid_amount": amount_val,
-                }
-            },
+            {"id": order_id},
+            {"$set": {"status": "paid_no_stock", "paid_at": time.time(), "paid_amount": amount_val}},
         )
-
-        st = user_states.get(user_id)
-        target_qr_id = qr_msg_id or (st.get("qr_msg_id") if st and st.get("order_id") == order_id else None)
-        target_txt_id = text_msg_id or (st.get("text_msg_id") if st and st.get("order_id") == order_id else None)
-        target_chat_id = chat_id or user_id
-        if st and st.get("order_id") == order_id:
-            user_states.pop(user_id, None)
-        for mid in [target_qr_id, target_txt_id]:
-            if mid:
-                try:
-                    bot.delete_message(target_chat_id, mid)
-                except Exception:
-                    pass
-
-        u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-        buyer_name = u_doc.get("first_name") or "User"
-        buyer_username = u_doc.get("username") or ""
-
         user_msg, b_bind, b_ents = render_receipt_target_caption(
             target="buyer",
             order_id_str=gw_order_id,
@@ -2234,8 +2239,8 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             buyer_username=buyer_username,
             user_id=user_id,
             license_key="QUEUED (WAIT FOR STOCK)",
-            utr=utr_val,
-            status_text="WAIT FOR STOCK (NO REFUND) ⏳",
+            utr="SS_APPROVED",
+            status_text="APPROVED — WAIT FOR STOCK ⏳",
         )
         receipt_bindings = collect_receipt_emoji_bindings(duration) + b_bind
         receipt_user = build_verified_receipt_card(
@@ -2246,50 +2251,14 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             buyer_name=buyer_name,
             buyer_username=buyer_username,
             license_key="QUEUED",
-            utr=utr_val,
+            utr="SS_APPROVED",
             user_id=user_id,
             queued_stock=True,
-            hide_user=False,
-            hide_key=False,
         )
-        user_markup = get_buyer_proof_inline_keyboard("QUEUED (WAIT FOR STOCK)")
         if receipt_user:
-            send_photo_with_custom_emojis(user_id, photo=receipt_user, caption=user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
+            send_photo_with_custom_emojis(user_id, photo=receipt_user, caption=user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents)
         else:
-            send_formatted_with_custom_emojis(user_id, user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents, reply_markup=user_markup)
-
-        admin_alert, a_bind, a_ents = render_receipt_target_caption(
-            target="admin",
-            order_id_str=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            user_id=user_id,
-            license_key="QUEUED (STOCK EMPTY)",
-            utr=utr_val,
-            status_text="PAID — STOCK EMPTY (AUTO-QUEUE) ⚠️",
-        )
-        alert_markup = get_admin_proof_inline_keyboard(user_id, buyer_username)
-        receipt_admin = build_verified_receipt_card(
-            order_id_str=gw_order_id,
-            amount=amount_val,
-            platform_str=platform,
-            plan_str=plan_display,
-            buyer_name=buyer_name,
-            buyer_username=buyer_username,
-            license_key="QUEUED",
-            utr=utr_val,
-            user_id=user_id,
-            queued_stock=True,
-            hide_user=False,
-            hide_key=False,
-        )
-        if receipt_admin:
-            send_photo_with_custom_emojis(ADMIN_ID, photo=receipt_admin, caption=admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
-        else:
-            send_formatted_with_custom_emojis(ADMIN_ID, admin_alert, emoji_bindings=receipt_bindings + a_bind, extra_entities=a_ents, reply_markup=alert_markup)
+            send_formatted_with_custom_emojis(user_id, user_msg, emoji_bindings=receipt_bindings, extra_entities=b_ents)
 
         _publish_proof_to_channel(
             gateway_order_id=gw_order_id,
@@ -2297,35 +2266,29 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             platform_str=platform,
             plan_str=plan_display,
             duration_str=duration,
-            utr=utr_val,
+            utr="SS_APPROVED",
             queued_stock=True,
             buyer_name=buyer_name,
             buyer_username=buyer_username,
             user_id=user_id,
             license_key="QUEUED",
         )
-        return False, "paid_no_stock", locked_order
-
-    orders_collection.update_one({"id": order_id}, {"$set": {"status": "approved", "utr": utr_val}})
-
-    st = user_states.get(user_id)
-    target_qr_id = qr_msg_id or (st.get("qr_msg_id") if st and st.get("order_id") == order_id else None)
-    target_txt_id = text_msg_id or (st.get("text_msg_id") if st and st.get("order_id") == order_id else None)
-    target_chat_id = chat_id or user_id
-    if st and st.get("order_id") == order_id:
-        user_states.pop(user_id, None)
-
-    for mid in [target_qr_id, target_txt_id]:
-        if mid:
+        if admin_chat_id and admin_msg_id:
             try:
-                bot.delete_message(target_chat_id, mid)
+                bot.edit_message_caption(
+                    chat_id=admin_chat_id,
+                    message_id=admin_msg_id,
+                    caption=f"✅ APPROVED (QUEUED FOR STOCK) — Order #{order_id} → User {user_id}",
+                )
             except Exception:
                 pass
+        return True, "Approved & queued (no stock)."
 
     license_key = assigned_key["license_key"]
-    u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-    buyer_name = u_doc.get("first_name") or "User"
-    buyer_username = u_doc.get("username") or ""
+    orders_collection.update_one(
+        {"id": order_id},
+        {"$set": {"status": "approved", "utr": "SS_APPROVED", "paid_amount": amount_val, "delivered_key": license_key}},
+    )
 
     user_caption, b_bind, b_ents = render_receipt_target_caption(
         target="buyer",
@@ -2337,7 +2300,7 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
         buyer_username=buyer_username,
         user_id=user_id,
         license_key=license_key,
-        utr=utr_val,
+        utr="SS_APPROVED",
         status_text="DELIVERED INSTANTLY ✅",
     )
     receipt_bindings = collect_receipt_emoji_bindings(duration) + b_bind
@@ -2349,11 +2312,9 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
         buyer_name=buyer_name,
         buyer_username=buyer_username,
         license_key=license_key,
-        utr=utr_val,
+        utr="SS_APPROVED",
         user_id=user_id,
         queued_stock=False,
-        hide_user=False,
-        hide_key=False,
     )
     user_markup = get_buyer_proof_inline_keyboard(license_key)
     if receipt_user:
@@ -2376,7 +2337,103 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
             mono_key=license_key,
         )
 
-    return True, license_key, locked_order
+    _notify_admin_payment_success(order_doc, license_key, gw_order_id, {"utr": "SS_APPROVED", "amount": amount_val})
+    _publish_proof_to_channel(
+        gateway_order_id=gw_order_id,
+        amount=amount_val,
+        platform_str=platform,
+        plan_str=plan_display,
+        duration_str=duration,
+        utr="SS_APPROVED",
+        queued_stock=False,
+        buyer_name=buyer_name,
+        buyer_username=buyer_username,
+        user_id=user_id,
+        license_key=license_key,
+    )
+
+    if admin_chat_id and admin_msg_id:
+        try:
+            bot.edit_message_caption(
+                chat_id=admin_chat_id,
+                message_id=admin_msg_id,
+                caption=f"✅ APPROVED — Order #{order_id} | Key: {license_key}",
+            )
+        except Exception:
+            pass
+    return True, f"Key delivered: {license_key}"
+
+def reject_order_by_admin(order_id, admin_chat_id=None, admin_msg_id=None):
+    order_doc = orders_collection.find_one({"id": order_id})
+    if not order_doc:
+        return False, "Order not found."
+    if order_doc.get("status") == "approved":
+        return False, "Order already approved."
+
+    user_id = order_doc["user_id"]
+    gw_order_id = order_doc.get("gateway_order_id") or str(order_id)
+    amount_val = order_doc.get("payable_amount") or order_doc.get("amount") or ""
+
+    orders_collection.update_one(
+        {"id": order_id},
+        {"$set": {"status": "pending", "rejected_at": time.time()}},
+    )
+
+    reject_msg = (
+        f"❌ Payment Screenshot Rejected\n\n"
+        f"🧾 Order ID: {gw_order_id}\n"
+        f"💵 Amount: ₹{_format_inr_exact(amount_val)}\n"
+        f"💳 UPI: {UPI_ID}\n\n"
+        f"Kripya sahi payment karein aur valid/clear payment screenshot dobara bhejein."
+    )
+    send_formatted_with_custom_emojis(user_id, reject_msg)
+
+    if admin_chat_id and admin_msg_id:
+        try:
+            bot.edit_message_caption(
+                chat_id=admin_chat_id,
+                message_id=admin_msg_id,
+                caption=f"❌ REJECTED — Order #{order_id} → User {user_id} ko dobara pay/SS ka message bhej diya gaya.",
+            )
+        except Exception:
+            pass
+    return True, "Rejected & notified user."
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("pay_approve_"))
+def handle_admin_approve_callback(call):
+    if call.from_user.id != ADMIN_ID:
+        toast_ok(call, "toast_admin_only")
+        return
+    raw_id = call.data.replace("pay_approve_", "", 1)
+    if not raw_id.isdigit():
+        return
+    ok, msg = approve_order_by_admin(
+        int(raw_id),
+        admin_chat_id=call.message.chat.id if call.message else None,
+        admin_msg_id=call.message.message_id if call.message else None,
+    )
+    try:
+        bot.answer_callback_query(call.id, text=two_word_toast(msg), show_alert=not ok)
+    except Exception:
+        pass
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("pay_reject_"))
+def handle_admin_reject_callback(call):
+    if call.from_user.id != ADMIN_ID:
+        toast_ok(call, "toast_admin_only")
+        return
+    raw_id = call.data.replace("pay_reject_", "", 1)
+    if not raw_id.isdigit():
+        return
+    ok, msg = reject_order_by_admin(
+        int(raw_id),
+        admin_chat_id=call.message.chat.id if call.message else None,
+        admin_msg_id=call.message.message_id if call.message else None,
+    )
+    try:
+        bot.answer_callback_query(call.id, text=two_word_toast(msg), show_alert=not ok)
+    except Exception:
+        pass
 
 def _notify_admin_payment_success(order_doc, license_key, gateway_order_id, payment_info):
     user_id = order_doc.get("user_id")
@@ -2384,7 +2441,7 @@ def _notify_admin_payment_success(order_doc, license_key, gateway_order_id, paym
     buyer_username = u_doc.get("username") or ""
     first_name = u_doc.get("first_name") or "User"
     amount = (payment_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or ""
-    utr = (payment_info or {}).get("utr") or ""
+    utr = (payment_info or {}).get("utr") or "SS_APPROVED"
     plan_str = order_doc.get("plan_display", order_doc.get("duration", ""))
     platform_str = order_doc.get("platform", "android")
     duration_str = order_doc.get("duration", "")
@@ -2416,10 +2473,7 @@ def _notify_admin_payment_success(order_doc, license_key, gateway_order_id, paym
         utr=utr,
         user_id=user_id,
         queued_stock=False,
-        hide_user=False,
-        hide_key=False,
     )
-
     if receipt_admin:
         try:
             send_photo_with_custom_emojis(
@@ -2434,62 +2488,7 @@ def _notify_admin_payment_success(order_doc, license_key, gateway_order_id, paym
             return
         except Exception:
             pass
-
-    ss_url = normalize_url((payment_info or {}).get("screenshot_url") or "")
-    if ss_url:
-        try:
-            r = http_session.get(ss_url, timeout=8)
-            if r.status_code == 200 and r.content:
-                bio = io.BytesIO(r.content)
-                bio.name = "payment_ss.jpg"
-                send_photo_with_custom_emojis(
-                    ADMIN_ID,
-                    photo=bio,
-                    caption=admin_caption,
-                    emoji_bindings=receipt_bindings,
-                    extra_entities=a_ents,
-                    reply_markup=admin_markup,
-                    mono_key=license_key,
-                )
-                return
-        except Exception:
-            pass
-
     send_formatted_with_custom_emojis(ADMIN_ID, admin_caption, emoji_bindings=receipt_bindings, extra_entities=a_ents, reply_markup=admin_markup, mono_key=license_key)
-
-def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=None, text_msg_id=None):
-    deadline = time.time() + QR_EXPIRE_SECONDS
-    while time.time() < deadline:
-        time.sleep(5)
-        row = orders_collection.find_one({"id": order_id}, {"status": 1})
-        if not row or row.get("status") != "pending":
-            return
-        paid_info = famgateway_verify_order(gateway_order_id)
-        if paid_info:
-            ok, result, order_doc = auto_fulfill_order(
-                order_id,
-                chat_id=chat_id,
-                qr_msg_id=qr_msg_id,
-                text_msg_id=text_msg_id,
-                payment_info=paid_info,
-            )
-            if ok and order_doc:
-                u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
-                _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
-                _publish_proof_to_channel(
-                    gateway_order_id=gateway_order_id,
-                    amount=(paid_info or {}).get("amount") or order_doc.get("payable_amount") or order_doc.get("amount") or "",
-                    platform_str=order_doc.get("platform", "android"),
-                    plan_str=order_doc.get("plan_display", order_doc.get("duration", "")),
-                    duration_str=order_doc.get("duration", ""),
-                    utr=(paid_info or {}).get("utr") or "",
-                    queued_stock=False,
-                    buyer_name=u_doc.get("first_name") or "User",
-                    buyer_username=u_doc.get("username") or "",
-                    user_id=user_id,
-                    license_key=result,
-                )
-            return
 
 # ============================================================
 # EDITABLE QR EXPIRY MESSAGE (CUSTOM EMOJIS + TELEGRAM QUOTE)
@@ -2693,12 +2692,12 @@ def _cancel_pending_order(chat_id, user_id, order_id=None, qr_msg_id=None):
 
     if target_order_id is not None:
         try:
-            orders_collection.delete_one({"id": int(target_order_id), "user_id": user_id, "status": "pending"})
+            orders_collection.delete_one({"id": int(target_order_id), "user_id": user_id, "status": {"$in": ["pending", "awaiting_approval"]}})
         except Exception:
             pass
     else:
         try:
-            orders_collection.delete_many({"user_id": user_id, "status": "pending"})
+            orders_collection.delete_many({"user_id": user_id, "status": {"$in": ["pending", "awaiting_approval"]}})
         except Exception:
             pass
 
@@ -2849,7 +2848,7 @@ def send_live_stock_and_prices(chat_id):
     replace_ui_message(chat_id, "\n".join(lines), emoji_bindings=extra_bindings, parse_mode="Markdown")
 
 # ============================================================
-# SHARED CHECKOUT HELPER (CALLBACKS & CHANNEL DEEP-LINKS)
+# SHARED CHECKOUT HELPER (LOCAL UPI QR + SCREENSHOT APPROVAL)
 # ============================================================
 def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_label=None):
     user_id = user_obj.id
@@ -2866,73 +2865,65 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
             send_ios_loaders_inline(chat_id)
         return
 
-    try:
-        fg_order = famgateway_create_order(amount=amount, customer_name=get_raw_user_name(user_obj))
-    except Exception as e:
-        replace_ui_message(chat_id, f"`{e}`", parse_mode="Markdown")
-        return
-
-    gateway_order_id = fg_order["gateway_order_id"]
-    payable_amount = fg_order["payable_amount"]
-    qr_url = fg_order.get("qr_url")
-    checkout_url = fg_order.get("checkout_url")
-    gw_upi_id = fg_order.get("upi_id") or "Gateway"
-
     current_time = time.time()
     order_id = get_next_id("orders")
+    local_order_id = f"R2F-{order_id}-{int(current_time) % 10000}"
+    payable_amount = _format_inr_exact(amount)
+    upi_intent = build_upi_intent(amount=payable_amount, order_ref=local_order_id, upi_id=UPI_ID, upi_name=UPI_NAME)
+
     orders_collection.insert_one({
         "id": order_id,
-        "gateway_order_id": gateway_order_id,
+        "gateway_order_id": local_order_id,
         "user_id": user_id,
         "platform": plat,
         "duration": duration,
         "plan_display": f"{plat_lbl} · {plan_display}",
         "amount": amount,
         "payable_amount": payable_amount,
+        "upi_intent": upi_intent,
         "created_at": current_time,
         "status": "pending",
     })
 
-    if not qr_url:
-        orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
-        replace_ui_message(chat_id, "Payment QR is temporarily unavailable. Please try again shortly.")
-        return
-
     caption_text, qr_bindings, custom_ents = build_qr_caption(
-        payable_amount, plat_lbl, plan_display, order_ref=gateway_order_id, upi_vpa=gw_upi_id
+        payable_amount, plat_lbl, plan_display, order_ref=local_order_id, upi_vpa=UPI_ID
     )
-    try:
-        qr_card = build_styled_qr_card(plat_lbl, plan_display, payable_amount, order_ref=gateway_order_id, qr_url=qr_url)
-    except Exception as exc:
-        orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
-        replace_ui_message(chat_id, "Payment QR is temporarily unavailable. Please try again shortly.")
-        print(f"FAMGATEWAY QR BUILD FAILED: {exc}")
-        return
+    qr_card = build_styled_qr_card(plat_lbl, plan_display, payable_amount, order_ref=local_order_id, upi_id=UPI_ID)
 
     qr_msg_id = None
     try:
         qr_bindings = list(qr_bindings or []) + build_duration_emoji_bindings(duration)
-        qr_msg = send_photo_with_custom_emojis(
-            chat_id=chat_id,
-            photo=qr_card,
-            caption=caption_text,
-            emoji_bindings=qr_bindings,
-            extra_entities=custom_ents,
-            reply_markup=get_qr_inline_keyboard(order_id, checkout_url=checkout_url),
-        )
+        if isinstance(qr_card, io.BytesIO):
+            qr_msg = send_photo_with_custom_emojis(
+                chat_id=chat_id,
+                photo=qr_card,
+                caption=caption_text,
+                emoji_bindings=qr_bindings,
+                extra_entities=custom_ents,
+                reply_markup=get_qr_inline_keyboard(order_id),
+            )
+        else:
+            qr_msg = send_formatted_with_custom_emojis(
+                chat_id=chat_id,
+                text=f"{caption_text}\n\nUPI Link: {upi_intent}",
+                emoji_bindings=qr_bindings,
+                extra_entities=custom_ents,
+                reply_markup=get_qr_inline_keyboard(order_id),
+            )
         qr_msg_id = qr_msg.message_id if qr_msg else None
         if not qr_msg_id:
             raise RuntimeError("Telegram did not confirm QR message delivery")
+        orders_collection.update_one({"id": order_id}, {"$set": {"qr_msg_id": qr_msg_id}})
     except Exception as exc:
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
         replace_ui_message(chat_id, "Could not send the payment QR. Please try again shortly.")
-        print(f"FAMGATEWAY QR SEND FAILED: {exc}")
+        print(f"LOCAL QR SEND FAILED: {exc}")
         return
 
     user_states[user_id] = {
-        "type": "plan",
+        "type": "awaiting_payment_ss",
         "order_id": order_id,
-        "gateway_order_id": gateway_order_id,
+        "gateway_order_id": local_order_id,
         "platform": plat,
         "duration": duration,
         "plan_display": f"{plat_lbl} · {plan_display}",
@@ -2940,7 +2931,6 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
         "timestamp": current_time,
         "qr_msg_id": qr_msg_id,
     }
-    threading.Thread(target=auto_payment_poller, args=(chat_id, user_id, order_id, gateway_order_id, qr_msg_id, None), daemon=True).start()
     threading.Thread(target=send_timeout_failed_message, args=(chat_id, user_id, order_id, qr_msg_id, None), daemon=True).start()
 
 # ============================================================
@@ -3259,7 +3249,6 @@ def handle_generate_key_callback(call):
             replace_ui_message(call.message.chat.id, f"Out Of Stock ({plat} • {df['label']}) — Available: `{remaining_stock}`", emoji_bindings=build_duration_emoji_bindings(dur), parse_mode="Markdown", reply_markup=get_main_menu_keyboard(ADMIN_ID))
             return
         toast_ok(call, "toast_keys_created")
-        keys_formatted = "\n".join(f"`{k}`" for k in claimed_keys)
         keys_markup = types.InlineKeyboardMarkup(row_width=1)
         for k in claimed_keys:
             keys_markup.add(build_copy_key_button(k))
@@ -3308,7 +3297,7 @@ def sa_qr_manager_actions(message):
         qcfg = get_qr_config()
         preview_text, preview_entities = render_template_and_entities(
             qcfg["text_template"], token_map=qcfg.get("token_map") or [],
-            context_vars={"amount": "25", "platform": "Android", "plan": "5 Hour", "upi_id": "API", "upi_name": "API", "owner": OWNER_USERNAME, "order_id": "ORDER_ID"},
+            context_vars={"amount": "25", "platform": "Android", "plan": "5 Hour", "upi_id": UPI_ID, "upi_name": UPI_NAME, "owner": OWNER_USERNAME, "order_id": "ORDER_ID"},
             quote_spans=qcfg.get("quote_spans") or [],
         )
         user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
@@ -3448,7 +3437,7 @@ def send_receipt_preview(chat_id, target):
         buyer_username="buyer_demo",
         user_id=123456789,
         license_key="R2F-SAMPLE-KEY-25",
-        utr="601234567890",
+        utr="SS_APPROVED",
         status_text="DELIVERED INSTANTLY ✅",
     )
     prefix = f"PREVIEW ({target.upper()} — BOLD):\n\n"
@@ -3568,7 +3557,6 @@ def send_feature_edit_panel(chat_id, fkey, anchor_msg_id=None):
         markup.row(*[build_inline_button(feat_plain_button_text(rk) or rk, callback_data=f"editfeat_mode_ceid_{rk}", feat_key=rk) for rk in pair])
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
     rendered_curr, curr_ents = _render_feature_raw(fkey, user_name="User" if fkey in ("welcome_msg", "purchase_header") else None)
-    cid_val = feat_custom_id(fkey)
     header_prefix = f"{feat_text('feature_editor')}\n├ Key: `{fkey}`\n├ Text: "
     prefix_units = len(header_prefix.encode("utf-16-le")) // 2
     shifted_ents = [
@@ -3865,19 +3853,19 @@ def handle_admin_state_input(message):
         if amount <= 0:
             replace_ui_message(message.chat.id, "Enter a valid amount.", reply_markup=get_back_reply_keyboard())
             return
-        try:
-            api_order = famgateway_create_order(amount=amount, customer_name="R2F Store Admin")
-            api_qr_url = api_order.get("qr_url")
-            if not api_qr_url:
-                raise RuntimeError("FamGateway API did not return a QR image URL")
-            qr_card = build_styled_qr_card("CUSTOM", f"₹{amount}", amount, order_ref=api_order["gateway_order_id"], qr_url=api_qr_url)
-            cap = f"Custom API QR\nAmount: ₹{amount}\nOrder ID: {api_order['gateway_order_id']}"
-            custom_markup = types.InlineKeyboardMarkup(row_width=1)
-            if api_order.get("checkout_url"):
-                custom_markup.add(types.InlineKeyboardButton("🛒 Checkout QR", url=api_order["checkout_url"]))
-            send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=cap, reply_markup=custom_markup)
-        except Exception as exc:
-            replace_ui_message(message.chat.id, f"API QR unavailable: {exc}", reply_markup=get_qr_manager_reply_keyboard())
+        order_ref = f"QR-{int(time.time())}"
+        qr_card = build_styled_qr_card("CUSTOM", f"₹{amount}", amount, order_ref=order_ref, upi_id=UPI_ID)
+        cap = (
+            f"Custom UPI QR\n"
+            f"UPI ID: {UPI_ID}\n"
+            f"Amount: ₹{amount}\n"
+            f"Order ID: {order_ref}\n\n"
+            f"{PAYMENT_SCREENSHOT_PROMPT}"
+        )
+        if isinstance(qr_card, io.BytesIO):
+            send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=cap)
+        else:
+            send_formatted_with_custom_emojis(message.chat.id, cap)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         return
 
@@ -4010,7 +3998,7 @@ def handle_ios_plan_selection(call):
     replace_ui_message(call.message.chat.id, loader_title, reply_markup=markup, parse_mode="Markdown")
 
 # ============================================================
-# HANDLE PLAN -> CREATE ORDER -> QR CARD + INLINE CANCEL -> POLLER
+# HANDLE PLAN -> CREATE ORDER -> LOCAL QR CARD + INLINE CANCEL
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
@@ -4046,7 +4034,7 @@ def handle_plan(call):
     )
 
 # ============================================================
-# COPY KEY FALLBACK, CATCH-ALL & ADMIN REPLY
+# COPY KEY FALLBACK, SCREENSHOT CATCH-ALL & ADMIN REPLY
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("copykey_"))
 def handle_copy_key_fallback(call):
@@ -4062,8 +4050,19 @@ def handle_copy_key_fallback(call):
     content_types=["text", "photo", "document", "video", "audio", "voice"],
 )
 def forward_user_messages_to_admin_catchall(message):
-    if is_blocked(message.from_user.id):
+    user_id = message.from_user.id
+    if is_blocked(user_id):
         return
+
+    if _is_payment_screenshot_message(message):
+        pending_order = orders_collection.find_one(
+            {"user_id": user_id, "status": {"$in": ["pending", "awaiting_approval"]}},
+            sort=[("id", -1)],
+        )
+        if pending_order:
+            _send_screenshot_to_admin_for_approval(message, pending_order)
+            return
+
     forward_message_to_admin(message)
 
 @bot.message_handler(
