@@ -707,6 +707,7 @@ def feat_cfg(key):
     return get_features().get(key, default_item).copy()
 
 def template_to_human_preview(template_str, token_map=None, quote_spans=None):
+    """Replace raw __CE_...__ tokens with actual custom emojis and return (text, entities)."""
     rendered, ents = render_template_and_entities(
         template_str or "",
         token_map=token_map or [],
@@ -847,6 +848,7 @@ def build_inline_button(text, callback_data=None, url=None, feat_key=None, extra
     return types.InlineKeyboardButton(**btn_kwargs)
 
 def toast_ok(call, toast_key_or_text="Done Now"):
+    """Hide redundant success popups; retain important error notifications."""
     important_alerts = {
         "toast_blocked_user", "toast_admin_only", "toast_out_stock",
         "toast_no_stock", "toast_gateway_error", "toast_qr_expired",
@@ -1279,12 +1281,22 @@ def build_copy_key_button(license_key):
     )
 
 def get_qr_inline_keyboard(order_id, checkout_url=None):
+    """Premium payment actions shown directly under the QR photo."""
     markup = types.InlineKeyboardMarkup(row_width=1)
-    if checkout_url:
-        clean_url = normalize_url(checkout_url)
-        if clean_url.startswith(("http://", "https://")):
-            markup.add(types.InlineKeyboardButton("Open Live QR / Checkout", url=clean_url))
-    cancel_lbl = feat_plain_button_text("order_cancel") or "Order Cancel"
+
+    # The Checkout QR button opens the dynamic checkout/payment URL returned
+    # for this exact FamGateway order. Prefer hosted checkout, then the
+    # gateway's dynamic UPI intent as a fallback.
+    payment_url = (checkout_url or "").strip()
+    if payment_url:
+        markup.add(
+            types.InlineKeyboardButton(
+                "🛒 Checkout QR",
+                url=payment_url,
+            )
+        )
+
+    cancel_lbl = feat_plain_button_text("order_cancel") or "❌ Cancel Order"
     markup.add(
         build_inline_button(
             cancel_lbl,
@@ -1755,12 +1767,17 @@ def _publish_proof_to_channel(
             extra_entities=c_ents, reply_markup=markup,
         )
 
+    # Admin always receives the channel-format (masked) receipt as well as
+    # the separate full admin receipt sent by _notify_admin_payment_success.
     admin_source_msg = None
     try:
         admin_source_msg = _send_channel_receipt(ADMIN_ID, channel_markup)
     except Exception as exc:
         print(f"ADMIN CHANNEL-RECEIPT SEND ERROR: {exc}")
 
+    # If a staging chat is configured, publish from there. Otherwise forward
+    # the exact channel-format receipt already delivered to the admin, avoiding
+    # a third duplicate receipt in the admin DM.
     source_chat_id = STAGE_CHAT_ID if STAGE_CHAT_ID else ADMIN_ID
     source_msg = admin_source_msg if not STAGE_CHAT_ID else None
     if STAGE_CHAT_ID:
@@ -1770,6 +1787,8 @@ def _publish_proof_to_channel(
             print(f"STAGE RECEIPT SEND ERROR ({STAGE_CHAT_ID}): {exc}")
 
     if not source_msg:
+        # Last fallback: post directly to the proof channel instead of silently
+        # losing the public receipt if the staging/admin forwarding source fails.
         try:
             _send_channel_receipt(PROOF_CHANNEL, None)
             return
@@ -1786,7 +1805,7 @@ def _publish_proof_to_channel(
         print(f"PROOF CHANNEL FORWARD ERROR ({PROOF_CHANNEL}): {exc}")
 
 # ============================================================
-# HELPER: BUILD STYLED QR CARD IMAGE (BOT QR + API FALLBACK)
+# HELPER: BUILD STYLED QR CARD IMAGE (API QR ONLY)
 # ============================================================
 def _decode_data_uri_image(data_uri):
     if not HAS_PIL or not data_uri:
@@ -1797,6 +1816,7 @@ def _decode_data_uri_image(data_uri):
         match = re.match(r"^data:image/[^;]+;base64,(.+)$", raw_value, re.DOTALL)
         if match:
             raw_value = match.group(1)
+        # Some gateway responses return a raw base64 image string.
         raw = base64.b64decode(raw_value, validate=True)
         if not raw:
             return None
@@ -1805,6 +1825,7 @@ def _decode_data_uri_image(data_uri):
         return None
 
 def _extract_qr_value(value):
+    """Normalize the QR field across the documented and legacy response shapes."""
     if isinstance(value, dict):
         for key in ("qr_url", "url", "image_url", "qr_image_url", "qr_image", "qr_base64", "base64", "image", "data", "qr"):
             candidate = value.get(key)
@@ -1826,6 +1847,8 @@ def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
                 return img
         elif qr_str.startswith(("https://", "http://")):
             try:
+                # The gateway QR endpoint may require the same merchant API key
+                # as order creation; pass it privately in the request headers.
                 headers = {"Accept": "image/png,image/jpeg,image/webp,image/*"}
                 if FAM_API_KEY:
                     headers["X-Api-Key"] = FAM_API_KEY
@@ -1847,6 +1870,8 @@ def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
                 print(f"FAMGATEWAY QR IMAGE INVALID: HTTP {response.status_code}, content-type={content_type or 'unknown'}")
             except Exception as exc:
                 print(f"FAMGATEWAY QR IMAGE FETCH FAILED: {type(exc).__name__}: {str(exc)[:240]}")
+    # Only use the API's own dynamic UPI intent as a fallback. Never build a
+    # payment QR from the bot's static UPI ID when the API did not return it.
     if upi_url and HAS_QRCODE:
         try:
             return qrcode.make(str(upi_url)).convert("RGB")
@@ -1854,28 +1879,12 @@ def _fetch_api_qr_pil_image(qr_url=None, upi_url=None):
             print(f"DYNAMIC UPI QR FALLBACK FAILED: {type(exc).__name__}: {str(exc)[:180]}")
     return None
 
-def build_qr_payload(upi_url, tag="qr"):
-    if HAS_QRCODE:
-        qr_img = qrcode.make(upi_url)
-        bio = io.BytesIO()
-        qr_img.save(bio, format="PNG")
-        bio.seek(0)
-        bio.name = f"{tag}.png"
-        return bio
-    return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
-
-def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None, checkout_url=None):
+def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref="", qr_url=None):
     qr_pil = _fetch_api_qr_pil_image(qr_url=qr_url, upi_url=upi_url)
-    if qr_pil is None and HAS_QRCODE:
-        qr_data = upi_url or checkout_url or f"{FAMGATEWAY_BASE_URL}/pay?order={order_ref}"
-        try:
-            qr_pil = qrcode.make(qr_data).convert("RGB")
-        except Exception:
-            qr_pil = None
-
     if not HAS_PIL or qr_pil is None:
-        fallback_data = upi_url or checkout_url or f"{FAMGATEWAY_BASE_URL}/pay?order={order_ref}"
-        return build_qr_payload(fallback_data, "qr")
+        if qr_url and not str(qr_url).strip().startswith("data:image/"):
+            return str(qr_url).strip()
+        return build_qr_payload(upi_url, "qr")
 
     card_w, card_h = 640, 820
     card = Image.new("RGB", (card_w, card_h), (15, 18, 28))
@@ -1884,16 +1893,16 @@ def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref=
     draw.rectangle([0, 0, card_w, 12], fill=(0, 200, 150))
     draw.rounded_rectangle([24, 24, card_w - 24, card_h - 24], radius=24, outline=(45, 55, 78), width=2)
 
-    font_lg = _load_font(22) or ImageFont.load_default()
-    font_md = _load_font(18) or ImageFont.load_default()
+    font_lg = ImageFont.load_default()
+    font_md = ImageFont.load_default()
 
     amt_str = f"₹{_format_inr_exact(amount)}"
     plat_lbl = str(platform_title).upper()
     plan_lbl = f"{plan_title}  •  {amt_str}"
 
-    draw.text((48, 48), OWNER_USERNAME, fill=(0, 220, 165), font=font_lg)
-    draw.text((48, 84), f"PLATFORM: {plat_lbl}", fill=(240, 244, 255), font=font_lg)
-    draw.text((48, 120), f"PLAN & PRICE: {plan_lbl}", fill=(255, 212, 85), font=font_lg)
+    draw.text((48, 52), OWNER_USERNAME, fill=(0, 220, 165), font=font_lg)
+    draw.text((48, 86), f"PLATFORM: {plat_lbl}", fill=(240, 244, 255), font=font_lg)
+    draw.text((48, 122), f"PLAN & PRICE: {plan_lbl}", fill=(255, 212, 85), font=font_lg)
 
     qr_box_size = 420
     qr_resized = qr_pil.resize((qr_box_size, qr_box_size))
@@ -1904,7 +1913,7 @@ def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref=
 
     if order_ref:
         draw.text((48, 650), f"ORDER: {order_ref}", fill=(175, 188, 215), font=font_md)
-    draw.text((48, 686), "BOT QR + GATEWAY  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
+    draw.text((48, 686), "API GATEWAY QR  •  AUTO VERIFY", fill=(120, 235, 190), font=font_md)
     draw.text((48, 722), "VALID FOR 10 MINUTES", fill=(255, 130, 130), font=font_md)
 
     bio = io.BytesIO()
@@ -1912,6 +1921,16 @@ def build_styled_qr_card(upi_url, platform_title, plan_title, amount, order_ref=
     bio.seek(0)
     bio.name = "qr_card.png"
     return bio
+
+def build_qr_payload(upi_url, tag="qr"):
+    if HAS_QRCODE:
+        qr_img = qrcode.make(upi_url)
+        bio = io.BytesIO()
+        qr_img.save(bio, format="PNG")
+        bio.seek(0)
+        bio.name = f"{tag}.png"
+        return bio
+    return f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={urllib.parse.quote(upi_url)}"
 
 # ============================================================
 # FAMGATEWAY API CLIENT
@@ -2875,7 +2894,7 @@ def send_live_stock_and_prices(chat_id):
     replace_ui_message(chat_id, "\n".join(lines), emoji_bindings=extra_bindings, parse_mode="Markdown")
 
 # ============================================================
-# SHARED CHECKOUT HELPER (BOT QR + INLINE LINK + CANCEL)
+# SHARED CHECKOUT HELPER (CALLBACKS & CHANNEL DEEP-LINKS)
 # ============================================================
 def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_label=None):
     user_id = user_obj.id
@@ -2907,7 +2926,6 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     payable_amount = fg_order["payable_amount"]
     qr_url = fg_order.get("qr_url")
     upi_intent = fg_order.get("upi_intent")
-    checkout_url = fg_order.get("checkout_url")
     gw_upi_id = fg_order.get("upi_id") or UPI_ID
 
     current_time = time.time()
@@ -2915,6 +2933,8 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     orders_collection.insert_one({
         "id": order_id,
         "gateway_order_id": gateway_order_id,
+        "checkout_url": fg_order.get("checkout_url") or upi_intent or "",
+        "qr_url": qr_url or "",
         "user_id": user_id,
         "platform": plat,
         "duration": duration,
@@ -2928,17 +2948,19 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
     caption_text, qr_bindings, custom_ents = build_qr_caption(
         payable_amount, plat_lbl, plan_display, order_ref=gateway_order_id, upi_vpa=gw_upi_id
     )
-    upi_url = upi_intent or f"upi://pay?pa={gw_upi_id}&pn={urllib.parse.quote(UPI_NAME)}&am={_format_inr_exact(payable_amount)}&cu=INR&tr={urllib.parse.quote(str(gateway_order_id))}"
-    qr_card = build_styled_qr_card(
-        upi_url,
-        plat_lbl,
-        plan_display,
-        payable_amount,
-        order_ref=gateway_order_id,
-        qr_url=qr_url,
-        checkout_url=checkout_url,
-    )
-    qr_markup = get_qr_inline_keyboard(order_id, checkout_url=checkout_url)
+    # Use only payment data returned by FamGateway. A static merchant VPA is
+    # not a safe substitute for a dynamic order QR.
+    if not qr_url and not upi_intent:
+        orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
+        replace_ui_message(
+            chat_id,
+            "<b>Payment QR unavailable</b>\n\nThe payment gateway did not return a QR image or UPI payment link. No payment has been requested. Please try again in a moment.",
+            parse_mode="HTML",
+        )
+        print(f"FAMGATEWAY ORDER {gateway_order_id}: missing qr_url and upi_intent in successful response")
+        return
+    upi_url = upi_intent or ""
+    qr_card = build_styled_qr_card(upi_url, plat_lbl, plan_display, payable_amount, order_ref=gateway_order_id, qr_url=qr_url)
 
     qr_msg_id = None
     try:
@@ -2949,32 +2971,37 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
             caption=caption_text,
             emoji_bindings=qr_bindings,
             extra_entities=custom_ents,
-            reply_markup=qr_markup,
+            reply_markup=get_qr_inline_keyboard(order_id, fg_order.get("checkout_url") or upi_intent),
         )
         qr_msg_id = qr_msg.message_id if qr_msg else None
     except Exception as e:
         print(f"QR SEND ERROR: {type(e).__name__}: {str(e)[:300]}")
-        fallback_qr = build_qr_payload(upi_url, "qr")
-        try:
-            qr_msg = send_photo_with_custom_emojis(
-                chat_id=chat_id,
-                photo=fallback_qr,
-                caption=caption_text,
-                emoji_bindings=qr_bindings,
-                extra_entities=custom_ents,
-                reply_markup=qr_markup,
-            )
-            qr_msg_id = qr_msg.message_id if qr_msg else None
-        except Exception as retry_exc:
-            print(f"QR SEND RETRY FAILED: {type(retry_exc).__name__}: {str(retry_exc)[:300]}")
+        # Retry only with the gateway's dynamic UPI intent; never create a QR
+        # from the bot's static merchant VPA.
+        fallback_qr = build_qr_payload(upi_url, "qr") if upi_url else qr_url
+        if fallback_qr:
+            try:
+                qr_msg = send_photo_with_custom_emojis(
+                    chat_id=chat_id,
+                    photo=fallback_qr,
+                    caption=caption_text,
+                    emoji_bindings=qr_bindings,
+                    extra_entities=custom_ents,
+                    reply_markup=get_qr_inline_keyboard(order_id, fg_order.get("checkout_url") or upi_intent),
+                )
+                qr_msg_id = qr_msg.message_id if qr_msg else None
+            except Exception as retry_exc:
+                print(f"QR SEND RETRY FAILED: {type(retry_exc).__name__}: {str(retry_exc)[:300]}")
 
     if not qr_msg_id:
-        if checkout_url:
+        if fg_order.get("checkout_url"):
+            checkout_markup = types.InlineKeyboardMarkup(row_width=1)
+            checkout_markup.add(types.InlineKeyboardButton("Open Secure Checkout", url=fg_order["checkout_url"]))
             bot.send_message(
                 chat_id,
                 "<b>Secure checkout is ready</b>\n\nOpen the payment page below to complete your order.",
                 parse_mode="HTML",
-                reply_markup=qr_markup,
+                reply_markup=checkout_markup,
             )
         else:
             orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
@@ -3506,44 +3533,20 @@ def send_receipt_preview(chat_id, target):
     )
     prefix = f"PREVIEW ({target.upper()} — BOLD):\n\n"
     prefix_units = len(prefix.encode("utf-16-le")) // 2
-    card = build_verified_receipt_card(
-        order_id_str="ORD-2501",
-        amount=25,
-        platform_str="android",
-        plan_str="ANDROID · 5 Hour",
-        buyer_name="Sample Buyer",
-        buyer_username="buyer_demo",
-        license_key="R2F-SAMPLE-KEY-25",
-        utr="601234567890",
-        user_id=123456789,
-        queued_stock=False,
-        hide_user=(target == "channel"),
-        hide_key=(target == "channel"),
+    send_formatted_with_custom_emojis(
+        chat_id,
+        f"{prefix}{preview_txt}",
+        emoji_bindings=p_bind,
+        extra_entities=[
+            types.MessageEntity(
+                type=e.type,
+                offset=e.offset + prefix_units,
+                length=e.length,
+                custom_emoji_id=e.custom_emoji_id,
+            )
+            for e in p_ents
+        ],
     )
-    shifted_ents = [
-        types.MessageEntity(
-            type=e.type,
-            offset=e.offset + prefix_units,
-            length=e.length,
-            custom_emoji_id=e.custom_emoji_id,
-        )
-        for e in p_ents
-    ]
-    if card:
-        send_photo_with_custom_emojis(
-            chat_id,
-            photo=card,
-            caption=f"{prefix}{preview_txt}",
-            emoji_bindings=p_bind,
-            extra_entities=shifted_ents,
-        )
-    else:
-        send_formatted_with_custom_emojis(
-            chat_id,
-            f"{prefix}{preview_txt}",
-            emoji_bindings=p_bind,
-            extra_entities=shifted_ents,
-        )
 
 def send_receipt_editor_panel(chat_id):
     user_states[ADMIN_ID] = {"type": "receipt_editor_home"}
@@ -3977,20 +3980,10 @@ def handle_admin_state_input(message):
         gw_order_id = fg_order["gateway_order_id"]
         payable_amount = fg_order["payable_amount"]
         qr_url = fg_order.get("qr_url")
-        checkout_url = fg_order.get("checkout_url")
         upi_url = fg_order.get("upi_intent") or f"upi://pay?pa={fg_order.get('upi_id') or UPI_ID}&pn={UPI_NAME}&am={payable_amount}&cu=INR&tr={gw_order_id}"
-        qr_card = build_styled_qr_card(upi_url, "CUSTOM API", f"₹{payable_amount}", payable_amount, order_ref=gw_order_id, qr_url=qr_url, checkout_url=checkout_url)
+        qr_card = build_styled_qr_card(upi_url, "CUSTOM API", f"₹{payable_amount}", payable_amount, order_ref=gw_order_id, qr_url=qr_url)
         caption_txt, qr_bind, qr_ents = build_qr_caption(payable_amount, "CUSTOM API", f"₹{payable_amount}", order_ref=gw_order_id, upi_vpa=fg_order.get("upi_id") or UPI_ID)
-        qr_markup = get_qr_manager_reply_keyboard()
-        if checkout_url:
-            clean_url = normalize_url(checkout_url)
-            if clean_url.startswith(("http://", "https://")):
-                inline_qr = types.InlineKeyboardMarkup(row_width=1)
-                inline_qr.add(types.InlineKeyboardButton("Open Live QR / Checkout", url=clean_url))
-                send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=caption_txt, emoji_bindings=qr_bind, extra_entities=qr_ents, reply_markup=inline_qr)
-                user_states[ADMIN_ID] = {"type": "qr_manager"}
-                return
-        send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=caption_txt, emoji_bindings=qr_bind, extra_entities=qr_ents, reply_markup=qr_markup)
+        send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=caption_txt, emoji_bindings=qr_bind, extra_entities=qr_ents, reply_markup=get_qr_manager_reply_keyboard())
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         return
 
@@ -4142,7 +4135,7 @@ def handle_ios_plan_selection(call):
     replace_ui_message(call.message.chat.id, loader_title, reply_markup=markup, parse_mode="Markdown")
 
 # ============================================================
-# HANDLE PLAN -> CREATE ORDER -> QR CARD + INLINE LINK + CANCEL
+# HANDLE PLAN -> CREATE ORDER -> QR CARD + INLINE CANCEL -> POLLER
 # ============================================================
 @bot.callback_query_handler(func=lambda call: call.data.startswith("plan_"))
 def handle_plan(call):
