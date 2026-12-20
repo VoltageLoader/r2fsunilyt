@@ -256,6 +256,9 @@ DEFAULT_FEATURES = {
     "receipt_card": {"label": "Receipt Editor", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "admin_ss_footer": {"label": DEFAULT_ADMIN_SS_FOOTER, "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
     "buyer_after_ss_msg": {"label": DEFAULT_BUYER_AFTER_SS_MSG, "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "payment_ss_prompt": {"label": PAYMENT_SCREENSHOT_PROMPT, "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "approve_btn": {"label": "Yes", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
+    "reject_btn": {"label": "No", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
     "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
     "toast_store_opened": {"label": "Store Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -316,6 +319,9 @@ FEATURE_CATEGORIES = {
     "receipt_card": "Store",
     "admin_ss_footer": "Store",
     "buyer_after_ss_msg": "Store",
+    "payment_ss_prompt": "Store",
+    "approve_btn": "Store",
+    "reject_btn": "Store",
     "super_admin": "Admin",
     "broadcast": "Admin",
     "gen_key": "Admin",
@@ -355,20 +361,23 @@ FEATURE_EDITOR_GRID_KEYS = [
     "support", "contact_owner",
     "order_cancel", "receipt_card",
     "admin_ss_footer", "buyer_after_ss_msg",
-    "android", "ios",
-    "win_ios", "aurix_ios",
-    "dur_5h", "dur_1d",
-    "dur_2d", "dur_7d",
-    "dur_30d", "gen_key",
-    "super_admin", "broadcast",
-    "qr", "manager",
-    "feature_editor", "plan_editor",
-    "upload_link", "add_key",
-    "delete_key", "stock_mgr",
-    "custom_qr", "edit_qr_text", "edit_qr_expiry",
-    "reset_qr", "checkout_qr_btn", "add_single",
-    "add_bulk", "del_single",
-    "del_all", "del_platform",
+    "payment_ss_prompt", "approve_btn",
+    "reject_btn", "android",
+    "ios", "win_ios",
+    "aurix_ios", "dur_5h",
+    "dur_1d", "dur_2d",
+    "dur_7d", "dur_30d",
+    "gen_key", "super_admin",
+    "broadcast", "qr",
+    "manager", "feature_editor",
+    "plan_editor", "upload_link",
+    "add_key", "delete_key",
+    "stock_mgr", "custom_qr",
+    "edit_qr_text", "edit_qr_expiry",
+    "reset_qr", "checkout_qr_btn",
+    "add_single", "add_bulk",
+    "del_single", "del_all",
+    "del_platform",
 ]
 
 RELATED_FEATURE_GROUPS = {
@@ -377,9 +386,12 @@ RELATED_FEATURE_GROUPS = {
     "purchase": ["purchase_header", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "purchase_header": ["purchase", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios"],
     "order_cancel": ["purchase", "qr", "edit_qr_text"],
-    "receipt_card": ["purchase", "admin_ss_footer", "buyer_after_ss_msg", "android", "ios", "my_keys"],
-    "admin_ss_footer": ["buyer_after_ss_msg", "receipt_card"],
-    "buyer_after_ss_msg": ["admin_ss_footer", "receipt_card"],
+    "receipt_card": ["purchase", "admin_ss_footer", "buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn", "android", "ios", "my_keys"],
+    "admin_ss_footer": ["buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn", "receipt_card"],
+    "buyer_after_ss_msg": ["admin_ss_footer", "payment_ss_prompt", "approve_btn", "reject_btn", "receipt_card"],
+    "payment_ss_prompt": ["admin_ss_footer", "buyer_after_ss_msg", "approve_btn", "reject_btn", "receipt_card"],
+    "approve_btn": ["reject_btn", "admin_ss_footer", "buyer_after_ss_msg", "receipt_card"],
+    "reject_btn": ["approve_btn", "admin_ss_footer", "buyer_after_ss_msg", "receipt_card"],
     "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
@@ -925,7 +937,7 @@ def find_feature_key_by_button_text(text):
         return "order_cancel"
     features = get_features()
     for k in features.keys():
-        if k.startswith("toast_") or k in ["welcome_msg", "purchase_header", "admin_ss_footer", "buyer_after_ss_msg"]:
+        if k.startswith("toast_") or k in ["welcome_msg", "purchase_header", "admin_ss_footer", "buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn"]:
             continue
         btn_txt = feat_plain_button_text(k)
         raw_lbl = feat_label(k)
@@ -1328,8 +1340,19 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         context_vars=ctx,
         quote_spans=qcfg.get("quote_spans") or [],
     )
-    if PAYMENT_SCREENSHOT_PROMPT.lower() not in rendered.lower():
-        rendered = f"{rendered}\n\n{PAYMENT_SCREENSHOT_PROMPT}"
+    prompt_txt, prompt_ents = _render_feature_raw("payment_ss_prompt")
+    if prompt_txt and prompt_txt.lower() not in rendered.lower():
+        base_units = len(rendered.encode("utf-16-le")) // 2 + 2
+        rendered = f"{rendered}\n\n{prompt_txt}"
+        for ent in prompt_ents:
+            custom_ents.append(
+                types.MessageEntity(
+                    type=ent.type,
+                    offset=ent.offset + base_units,
+                    length=ent.length,
+                    custom_emoji_id=getattr(ent, "custom_emoji_id", None),
+                )
+            )
     bindings = []
     for item in (qcfg.get("token_map") or []):
         if isinstance(item, (list, tuple)) and len(item) >= 3:
@@ -1397,9 +1420,11 @@ def get_qr_inline_keyboard(order_id, upi_intent=None):
 
 def get_admin_approval_keyboard(order_id, user_id):
     markup = types.InlineKeyboardMarkup(row_width=2)
+    yes_lbl = feat_plain_button_text("approve_btn") or "Yes"
+    no_lbl = feat_plain_button_text("reject_btn") or "No"
     markup.row(
-        types.InlineKeyboardButton("✅ Approve", callback_data=f"pay_approve_{order_id}"),
-        types.InlineKeyboardButton("❌ Reject", callback_data=f"pay_reject_{order_id}"),
+        build_inline_button(yes_lbl, callback_data=f"pay_approve_{order_id}", feat_key="approve_btn"),
+        build_inline_button(no_lbl, callback_data=f"pay_reject_{order_id}", feat_key="reject_btn"),
     )
     u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1}) or {}
     username = u_doc.get("username")
@@ -3295,21 +3320,11 @@ def send_receipt_preview(chat_id, target):
         utr="SS_APPROVED",
         status_text="DELIVERED INSTANTLY ✅",
     )
-    prefix = f"PREVIEW ({target.upper()} — BOLD):\n\n"
-    prefix_units = len(prefix.encode("utf-16-le")) // 2
     send_formatted_with_custom_emojis(
         chat_id,
-        f"{prefix}{preview_txt}",
+        preview_txt,
         emoji_bindings=p_bind,
-        extra_entities=[
-            types.MessageEntity(
-                type=e.type,
-                offset=e.offset + prefix_units,
-                length=e.length,
-                custom_emoji_id=e.custom_emoji_id,
-            )
-            for e in p_ents
-        ],
+        extra_entities=p_ents,
     )
 
 def send_receipt_editor_panel(chat_id):
@@ -3448,7 +3463,7 @@ def send_feature_editor_list(chat_id):
         markup.row(*row_btns)
     markup.add(types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"))
     lines = [f"{feat_text('feature_editor')}\n"]
-    for k in ["welcome_msg", "back", "purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "admin_ss_footer", "buyer_after_ss_msg", "android", "ios", "win_ios", "aurix_ios"]:
+    for k in ["welcome_msg", "back", "purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "admin_ss_footer", "buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn", "android", "ios", "win_ios", "aurix_ios"]:
         if k in feats:
             lines.append(f"• `{k}`: {feat_label(k)}")
     replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
@@ -3710,17 +3725,28 @@ def handle_admin_state_input(message):
             return
         order_ref = f"QR-{int(time.time())}"
         qr_card = build_styled_qr_card("CUSTOM", f"₹{amount}", amount, order_ref=order_ref, upi_id=UPI_ID)
+        prompt_txt, prompt_ents = _render_feature_raw("payment_ss_prompt")
         cap = (
             f"Custom UPI QR\n"
             f"UPI ID: {UPI_ID}\n"
             f"Amount: ₹{amount}\n"
             f"Order ID: {order_ref}\n\n"
-            f"{PAYMENT_SCREENSHOT_PROMPT}"
+            f"{prompt_txt}"
         )
+        base_units = len(f"Custom UPI QR\nUPI ID: {UPI_ID}\nAmount: ₹{amount}\nOrder ID: {order_ref}\n\n".encode("utf-16-le")) // 2
+        shifted_ents = [
+            types.MessageEntity(
+                type=e.type,
+                offset=e.offset + base_units,
+                length=e.length,
+                custom_emoji_id=getattr(e, "custom_emoji_id", None),
+            )
+            for e in prompt_ents
+        ]
         if isinstance(qr_card, io.BytesIO):
-            send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=cap)
+            send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=cap, extra_entities=shifted_ents)
         else:
-            send_formatted_with_custom_emojis(message.chat.id, cap)
+            send_formatted_with_custom_emojis(message.chat.id, cap, extra_entities=shifted_ents)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         return
 
