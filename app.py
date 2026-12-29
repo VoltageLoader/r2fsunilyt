@@ -40,6 +40,8 @@ ADMIN_ID = 6795305850
 UPI_ID = "8905094188@ybl"
 UPI_NAME = "R2FSUNILYT"
 OWNER_USERNAME = "R2FSUNILYT"
+# Set OWNER_WHATSAPP_NUMBER in the hosting environment (country code + number, digits only).
+OWNER_WHATSAPP_NUMBER = re.sub(r"\D", "", os.environ.get("OWNER_WHATSAPP_NUMBER", ""))
 STORE_TITLE = "R2F STORE"
 CHANNEL_LINK = "https://t.me/+YBATwAPAGSBjNjg1"
 PROOF_CHANNEL = ""
@@ -60,6 +62,22 @@ DEFAULT_QR_TEXT_TEMPLATE = (
 DEFAULT_ADMIN_SS_FOOTER = (
     "✨ Custom note niche set karein — Owner - @R2FSUNILYT\n"
     "Channel: https://t.me/+YBATwAPAGSBjNjg1"
+)
+
+DEFAULT_ADMIN_SS_CAPTION_TEMPLATE = (
+    "💎 𝗣𝗔𝗬𝗠𝗘𝗡𝗧 𝗩𝗘𝗥𝗜𝗙𝗜𝗖𝗔𝗧𝗜𝗢𝗡\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "🧾 Order: {gateway_order_id}  ·  #{order_id}\n"
+    "👤 Buyer: {buyer_name}\n"
+    "🔗 Username: {buyer_handle}\n"
+    "🆔 User ID: {user_id}\n"
+    "📦 Product: {platform} · {plan}\n"
+    "💰 Payable: ₹{amount}\n"
+    "🏦 UPI: {upi_id}\n"
+    "🕒 Submitted: {time}\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "⚡ 𝗔𝗗𝗠𝗜𝗡 𝗔𝗖𝗧𝗜𝗢𝗡\n"
+    "Review the payment proof, then approve or reject below.\n\n"
 )
 
 DEFAULT_BUYER_AFTER_SS_MSG = (
@@ -256,9 +274,6 @@ DEFAULT_FEATURES = {
     "receipt_card": {"label": "Receipt Editor", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "admin_ss_footer": {"label": DEFAULT_ADMIN_SS_FOOTER, "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
     "buyer_after_ss_msg": {"label": DEFAULT_BUYER_AFTER_SS_MSG, "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "payment_ss_prompt": {"label": PAYMENT_SCREENSHOT_PROMPT, "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "approve_btn": {"label": "Yes", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
-    "reject_btn": {"label": "No", "emoji": "", "custom_emoji_id": None, "token_map": [], "quote_spans": []},
     "back": {"label": "Back", "emoji": "", "custom_emoji_id": None, "token_map": []},
 
     "toast_store_opened": {"label": "Store Opened", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -319,9 +334,6 @@ FEATURE_CATEGORIES = {
     "receipt_card": "Store",
     "admin_ss_footer": "Store",
     "buyer_after_ss_msg": "Store",
-    "payment_ss_prompt": "Store",
-    "approve_btn": "Store",
-    "reject_btn": "Store",
     "super_admin": "Admin",
     "broadcast": "Admin",
     "gen_key": "Admin",
@@ -361,23 +373,20 @@ FEATURE_EDITOR_GRID_KEYS = [
     "support", "contact_owner",
     "order_cancel", "receipt_card",
     "admin_ss_footer", "buyer_after_ss_msg",
-    "payment_ss_prompt", "approve_btn",
-    "reject_btn", "android",
-    "ios", "win_ios",
-    "aurix_ios", "dur_5h",
-    "dur_1d", "dur_2d",
-    "dur_7d", "dur_30d",
-    "gen_key", "super_admin",
-    "broadcast", "qr",
-    "manager", "feature_editor",
-    "plan_editor", "upload_link",
-    "add_key", "delete_key",
-    "stock_mgr", "custom_qr",
-    "edit_qr_text", "edit_qr_expiry",
-    "reset_qr", "checkout_qr_btn",
-    "add_single", "add_bulk",
-    "del_single", "del_all",
-    "del_platform",
+    "android", "ios",
+    "win_ios", "aurix_ios",
+    "dur_5h", "dur_1d",
+    "dur_2d", "dur_7d",
+    "dur_30d", "gen_key",
+    "super_admin", "broadcast",
+    "qr", "manager",
+    "feature_editor", "plan_editor",
+    "upload_link", "add_key",
+    "delete_key", "stock_mgr",
+    "custom_qr", "edit_qr_text", "edit_qr_expiry",
+    "reset_qr", "checkout_qr_btn", "add_single",
+    "add_bulk", "del_single",
+    "del_all", "del_platform",
 ]
 
 RELATED_FEATURE_GROUPS = {
@@ -386,12 +395,9 @@ RELATED_FEATURE_GROUPS = {
     "purchase": ["purchase_header", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "purchase_header": ["purchase", "order_cancel", "receipt_card", "android", "ios", "win_ios", "aurix_ios"],
     "order_cancel": ["purchase", "qr", "edit_qr_text"],
-    "receipt_card": ["purchase", "admin_ss_footer", "buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn", "android", "ios", "my_keys"],
-    "admin_ss_footer": ["buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn", "receipt_card"],
-    "buyer_after_ss_msg": ["admin_ss_footer", "payment_ss_prompt", "approve_btn", "reject_btn", "receipt_card"],
-    "payment_ss_prompt": ["admin_ss_footer", "buyer_after_ss_msg", "approve_btn", "reject_btn", "receipt_card"],
-    "approve_btn": ["reject_btn", "admin_ss_footer", "buyer_after_ss_msg", "receipt_card"],
-    "reject_btn": ["approve_btn", "admin_ss_footer", "buyer_after_ss_msg", "receipt_card"],
+    "receipt_card": ["purchase", "admin_ss_footer", "buyer_after_ss_msg", "android", "ios", "my_keys"],
+    "admin_ss_footer": ["buyer_after_ss_msg", "receipt_card"],
+    "buyer_after_ss_msg": ["admin_ss_footer", "receipt_card"],
     "live_stock": ["android", "ios", "win_ios", "aurix_ios", "dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "android": ["dur_5h", "dur_1d", "dur_2d", "dur_7d", "dur_30d"],
     "ios": ["win_ios", "aurix_ios", "dur_1d", "dur_7d", "dur_30d"],
@@ -937,7 +943,7 @@ def find_feature_key_by_button_text(text):
         return "order_cancel"
     features = get_features()
     for k in features.keys():
-        if k.startswith("toast_") or k in ["welcome_msg", "purchase_header", "admin_ss_footer", "buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn"]:
+        if k.startswith("toast_") or k in ["welcome_msg", "purchase_header", "admin_ss_footer", "buyer_after_ss_msg"]:
             continue
         btn_txt = feat_plain_button_text(k)
         raw_lbl = feat_label(k)
@@ -1340,19 +1346,8 @@ def build_qr_caption(amount, platform, plan_display, order_ref="", upi_vpa=UPI_I
         context_vars=ctx,
         quote_spans=qcfg.get("quote_spans") or [],
     )
-    prompt_txt, prompt_ents = _render_feature_raw("payment_ss_prompt")
-    if prompt_txt and prompt_txt.lower() not in rendered.lower():
-        base_units = len(rendered.encode("utf-16-le")) // 2 + 2
-        rendered = f"{rendered}\n\n{prompt_txt}"
-        for ent in prompt_ents:
-            custom_ents.append(
-                types.MessageEntity(
-                    type=ent.type,
-                    offset=ent.offset + base_units,
-                    length=ent.length,
-                    custom_emoji_id=getattr(ent, "custom_emoji_id", None),
-                )
-            )
+    if PAYMENT_SCREENSHOT_PROMPT.lower() not in rendered.lower():
+        rendered = f"{rendered}\n\n{PAYMENT_SCREENSHOT_PROMPT}"
     bindings = []
     for item in (qcfg.get("token_map") or []):
         if isinstance(item, (list, tuple)) and len(item) >= 3:
@@ -1420,11 +1415,9 @@ def get_qr_inline_keyboard(order_id, upi_intent=None):
 
 def get_admin_approval_keyboard(order_id, user_id):
     markup = types.InlineKeyboardMarkup(row_width=2)
-    yes_lbl = feat_plain_button_text("approve_btn") or "Yes"
-    no_lbl = feat_plain_button_text("reject_btn") or "No"
     markup.row(
-        build_inline_button(yes_lbl, callback_data=f"pay_approve_{order_id}", feat_key="approve_btn"),
-        build_inline_button(no_lbl, callback_data=f"pay_reject_{order_id}", feat_key="reject_btn"),
+        types.InlineKeyboardButton("✅ Approve", callback_data=f"pay_approve_{order_id}"),
+        types.InlineKeyboardButton("❌ Reject", callback_data=f"pay_reject_{order_id}"),
     )
     u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1}) or {}
     username = u_doc.get("username")
@@ -1536,15 +1529,19 @@ def render_receipt_target_caption(
         "status": status_text,
     }
 
+    raw_template, legacy_tokens = _legacy_ce_tokens_from_text(t_cfg.get("template", ""))
+    receipt_token_map = list(t_cfg.get("token_map") or [])
+    known_receipt_tokens = {str(item[0]) for item in receipt_token_map if isinstance(item, (list, tuple)) and len(item) >= 3}
+    receipt_token_map.extend(item for item in legacy_tokens if item[0] not in known_receipt_tokens)
     rendered, custom_ents = render_template_and_entities(
-        t_cfg.get("template", ""),
-        token_map=t_cfg.get("token_map") or [],
+        raw_template,
+        token_map=receipt_token_map,
         context_vars=ctx,
         quote_spans=t_cfg.get("quote_spans") or [],
     )
     bindings = [
         (item[1], str(item[2]))
-        for item in (t_cfg.get("token_map") or [])
+        for item in receipt_token_map
         if isinstance(item, (list, tuple)) and len(item) >= 3
     ]
     return rendered, bindings, custom_ents
@@ -2025,6 +2022,49 @@ def _is_payment_screenshot_message(message):
         return mime.startswith("image/")
     return False
 
+def get_admin_ss_caption_config():
+    cfg = {"template": DEFAULT_ADMIN_SS_CAPTION_TEMPLATE, "token_map": [], "quote_spans": []}
+    try:
+        doc = settings_collection.find_one({"_id": "admin_ss_caption_template"}) or {}
+        if isinstance(doc.get("template"), str) and doc["template"].strip():
+            cfg["template"] = doc["template"]
+        if isinstance(doc.get("token_map"), list):
+            cfg["token_map"] = doc["token_map"]
+        if isinstance(doc.get("quote_spans"), list):
+            cfg["quote_spans"] = doc["quote_spans"]
+    except Exception as exc:
+        print(f"ADMIN SS CAPTION CONFIG ERROR: {exc}")
+    return cfg
+
+def save_admin_ss_caption_template(template, token_map=None, quote_spans=None):
+    settings_collection.update_one(
+        {"_id": "admin_ss_caption_template"},
+        {"$set": {"template": template, "token_map": token_map or [], "quote_spans": quote_spans or []}},
+        upsert=True,
+    )
+
+def render_admin_ss_caption(message, order_doc):
+    user = message.from_user
+    u_name = get_raw_user_name(user)
+    handle = f"@{user.username}" if user.username else "No username"
+    cfg = get_admin_ss_caption_config()
+    context = {
+        "gateway_order_id": str(order_doc.get("gateway_order_id") or order_doc.get("id") or ""),
+        "order_id": str(order_doc.get("id") or ""),
+        "buyer_name": str(u_name or "User"),
+        "buyer_handle": handle,
+        "user_id": str(user.id),
+        "platform": str(order_doc.get("platform") or "Android").upper(),
+        "plan": str(order_doc.get("plan_display") or order_doc.get("duration") or ""),
+        "amount": _format_inr_exact(order_doc.get("payable_amount") or order_doc.get("amount") or ""),
+        "upi_id": UPI_ID,
+        "time": format_ist_timestamp(),
+    }
+    return render_template_and_entities(
+        cfg["template"], token_map=cfg.get("token_map") or [],
+        context_vars=context, quote_spans=cfg.get("quote_spans") or [],
+    )
+
 def _send_screenshot_to_admin_for_approval(message, order_doc):
     user = message.from_user
     user_id = user.id
@@ -2036,47 +2076,32 @@ def _send_screenshot_to_admin_for_approval(message, order_doc):
     buyer_name = get_raw_user_name(user)
     buyer_handle = f"@{user.username}" if user.username else "NO USERNAME"
 
-    orders_collection.update_one(
-        {"id": order_id},
+    # Only the first screenshot for an order gets the payment-approval card.
+    # The atomic condition prevents duplicate approval cards from concurrent updates.
+    claimed = orders_collection.update_one(
+        {
+            "id": order_id,
+            "user_id": user_id,
+            "status": "pending",
+            "first_ss_submitted": {"$ne": True},
+        },
         {
             "$set": {
                 "status": "awaiting_approval",
+                "first_ss_submitted": True,
                 "ss_submitted_at": time.time(),
                 "ss_chat_id": message.chat.id,
                 "ss_message_id": message.message_id,
             }
         },
     )
+    if claimed.modified_count != 1:
+        return False
 
-    footer_txt, footer_ents = _render_feature_raw("admin_ss_footer", user_name=buyer_name)
-    base_caption = (
-        f"📸 PAYMENT SCREENSHOT FOR APPROVAL\n\n"
-        f"🧾 Order ID: {gw_order_id} (#{order_id})\n"
-        f"👤 Buyer: {buyer_name} ({buyer_handle} · {user_id})\n"
-        f"📱 Platform: {platform_str.upper()}\n"
-        f"🛒 Plan: {plan_display}\n"
-        f"💵 Amount: ₹{_format_inr_exact(amount_val)}\n"
-        f"💳 UPI: {UPI_ID}\n\n"
-        f"Approve ya Reject karein:\n\n"
-    )
-    clean_base, shifted_base = _clean_markup_and_shift_entities(base_caption, [])
-    clean_footer, shifted_footer = _clean_markup_and_shift_entities(footer_txt, footer_ents)
-    full_caption = f"{clean_base}{clean_footer}"[:1024]
-    base_units = len(clean_base.encode("utf-16-le")) // 2
+    full_caption, caption_ents = render_admin_ss_caption(message, order_doc)
+    full_caption = full_caption[:1024]
     max_units = len(full_caption.encode("utf-16-le")) // 2
-    caption_ents = list(shifted_base)
-    for ent in shifted_footer:
-        if getattr(ent, "type", None) in ("custom_emoji", "code", "bold", "blockquote", "expandable_blockquote"):
-            s_off = ent.offset + base_units
-            if s_off + ent.length <= max_units:
-                caption_ents.append(
-                    types.MessageEntity(
-                        type=ent.type,
-                        offset=s_off,
-                        length=ent.length,
-                        custom_emoji_id=getattr(ent, "custom_emoji_id", None),
-                    )
-                )
+    caption_ents = [e for e in caption_ents if getattr(e, "offset", 0) + getattr(e, "length", 0) <= max_units]
     markup = get_admin_approval_keyboard(order_id, user_id)
 
     try:
@@ -2114,6 +2139,7 @@ def _send_screenshot_to_admin_for_approval(message, order_doc):
         extra_entities=buyer_after_ents,
         reply_markup=get_main_menu_keyboard(user_id),
     )
+    return True
 
 def approve_order_by_admin(order_id, admin_chat_id=None, admin_msg_id=None):
     order_doc = orders_collection.find_one_and_update(
@@ -2566,6 +2592,18 @@ def get_key_method_reply_keyboard():
 def get_support_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=12)
+    return markup
+
+def get_contact_owner_inline_keyboard():
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    telegram_url = f"https://t.me/{OWNER_USERNAME.lstrip('@')}"
+    markup.add(types.InlineKeyboardButton("Telegram Owner", url=telegram_url))
+    if OWNER_WHATSAPP_NUMBER:
+        markup.add(types.InlineKeyboardButton(
+            "WhatsApp Owner",
+            url=f"https://wa.me/{OWNER_WHATSAPP_NUMBER}",
+        ))
+    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
     return markup
 
 def get_back_reply_keyboard():
@@ -3320,11 +3358,21 @@ def send_receipt_preview(chat_id, target):
         utr="SS_APPROVED",
         status_text="DELIVERED INSTANTLY ✅",
     )
+    prefix = f"PREVIEW ({target.upper()} — BOLD):\n\n"
+    prefix_units = len(prefix.encode("utf-16-le")) // 2
     send_formatted_with_custom_emojis(
         chat_id,
-        preview_txt,
+        f"{prefix}{preview_txt}",
         emoji_bindings=p_bind,
-        extra_entities=p_ents,
+        extra_entities=[
+            types.MessageEntity(
+                type=e.type,
+                offset=e.offset + prefix_units,
+                length=e.length,
+                custom_emoji_id=e.custom_emoji_id,
+            )
+            for e in p_ents
+        ],
     )
 
 def send_receipt_editor_panel(chat_id):
@@ -3358,6 +3406,7 @@ def send_receipt_editor_panel(chat_id):
         types.InlineKeyboardButton("Preview Admin", callback_data="rcpt_prev_admin"),
     )
     markup.add(types.InlineKeyboardButton("Reset All Receipts", callback_data="rcpt_reset_all"))
+    markup.add(types.InlineKeyboardButton("💎 Payment Screenshot Caption", callback_data="rcpt_edit_payment_ss"))
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
     replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
 
@@ -3367,6 +3416,22 @@ def handle_receipt_editor_callback(call):
         toast_ok(call, "toast_admin_only")
         return
     data = call.data
+    if data == "rcpt_edit_payment_ss":
+        cfg = get_admin_ss_caption_config()
+        preview, preview_ents = render_template_and_entities(
+            cfg["template"], token_map=cfg.get("token_map") or [],
+            context_vars={"gateway_order_id": "R2F-2501", "order_id": "2501", "buyer_name": "Sample Buyer",
+                          "buyer_handle": "@buyer_demo", "user_id": "123456789", "platform": "ANDROID",
+                          "plan": "5 Hour", "amount": "25", "upi_id": UPI_ID, "time": format_ist_timestamp()},
+            quote_spans=cfg.get("quote_spans") or [],
+        )
+        user_states[ADMIN_ID] = {"type": "waiting_admin_ss_caption"}
+        replace_ui_message(call.message.chat.id,
+            "💎 PAYMENT SCREENSHOT CAPTION EDITOR\n\n"
+            "Vars: {gateway_order_id} {order_id} {buyer_name} {buyer_handle} {user_id} {platform} {plan} {amount} {upi_id} {time}\n"
+            "Send your new caption. Telegram premium custom emojis and quote formatting are supported.\n\n"
+            f"Preview:\n{preview}", extra_entities=preview_ents, reply_markup=get_back_reply_keyboard())
+        return
     if data == "rcpt_reset_all":
         reset_receipt_templates()
         toast_ok(call, "toast_all_reset")
@@ -3463,7 +3528,7 @@ def send_feature_editor_list(chat_id):
         markup.row(*row_btns)
     markup.add(types.InlineKeyboardButton("Reset All", callback_data="editfeat_reset_all"))
     lines = [f"{feat_text('feature_editor')}\n"]
-    for k in ["welcome_msg", "back", "purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "admin_ss_footer", "buyer_after_ss_msg", "payment_ss_prompt", "approve_btn", "reject_btn", "android", "ios", "win_ios", "aurix_ios"]:
+    for k in ["welcome_msg", "back", "purchase_header", "how_to_buy", "purchase", "order_cancel", "receipt_card", "admin_ss_footer", "buyer_after_ss_msg", "android", "ios", "win_ios", "aurix_ios"]:
         if k in feats:
             lines.append(f"• `{k}`: {feat_label(k)}")
     replace_ui_message(chat_id, "\n".join(lines), parse_mode="Markdown", reply_markup=markup)
@@ -3529,6 +3594,15 @@ def handle_admin_state_input(message):
 
     if find_feature_key_by_button_text(text) == "back":
         handle_platform_back(message)
+        return
+
+    if action_type == "waiting_admin_ss_caption":
+        tmpl_str, t_map, q_spans = build_template_from_message_with_tokens(message)
+        if not tmpl_str.strip():
+            replace_ui_message(message.chat.id, "Caption cannot be empty. Send the caption again.", reply_markup=get_back_reply_keyboard())
+            return
+        save_admin_ss_caption_template(tmpl_str, token_map=t_map, quote_spans=q_spans)
+        send_receipt_editor_panel(message.chat.id)
         return
 
     if action_type == "waiting_rcpt_template":
@@ -3725,28 +3799,17 @@ def handle_admin_state_input(message):
             return
         order_ref = f"QR-{int(time.time())}"
         qr_card = build_styled_qr_card("CUSTOM", f"₹{amount}", amount, order_ref=order_ref, upi_id=UPI_ID)
-        prompt_txt, prompt_ents = _render_feature_raw("payment_ss_prompt")
         cap = (
             f"Custom UPI QR\n"
             f"UPI ID: {UPI_ID}\n"
             f"Amount: ₹{amount}\n"
             f"Order ID: {order_ref}\n\n"
-            f"{prompt_txt}"
+            f"{PAYMENT_SCREENSHOT_PROMPT}"
         )
-        base_units = len(f"Custom UPI QR\nUPI ID: {UPI_ID}\nAmount: ₹{amount}\nOrder ID: {order_ref}\n\n".encode("utf-16-le")) // 2
-        shifted_ents = [
-            types.MessageEntity(
-                type=e.type,
-                offset=e.offset + base_units,
-                length=e.length,
-                custom_emoji_id=getattr(e, "custom_emoji_id", None),
-            )
-            for e in prompt_ents
-        ]
         if isinstance(qr_card, io.BytesIO):
-            send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=cap, extra_entities=shifted_ents)
+            send_photo_with_custom_emojis(message.chat.id, photo=qr_card, caption=cap)
         else:
-            send_formatted_with_custom_emojis(message.chat.id, cap, extra_entities=shifted_ents)
+            send_formatted_with_custom_emojis(message.chat.id, cap)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
         return
 
@@ -3825,7 +3888,7 @@ def handle_admin_stock_inline(call):
 # MAIN REPLY MENU HANDLER
 # ============================================================
 @bot.message_handler(
-    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
+    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support", "contact_owner"]
 )
 def handle_main_reply_menu(message):
     user_id = message.from_user.id
@@ -3853,7 +3916,18 @@ def handle_main_reply_menu(message):
         send_live_stock_and_prices(message.chat.id)
     elif action == "support":
         user_states[user_id] = {"type": "support"}
-        replace_ui_message(message.chat.id, f"{feat_text('support')}\n@{OWNER_USERNAME}", reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
+        replace_ui_message(message.chat.id, feat_text("support"), reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
+    elif action == "contact_owner":
+        user_states[user_id] = {"type": "home"}
+        contact_text = "Contact the owner directly using one of the links below."
+        if not OWNER_WHATSAPP_NUMBER:
+            contact_text += "\nWhatsApp link is not configured yet; set OWNER_WHATSAPP_NUMBER in your hosting environment."
+        replace_ui_message(
+            message.chat.id,
+            contact_text,
+            reply_markup=get_contact_owner_inline_keyboard(),
+            parse_mode="Markdown",
+        )
 
 # ============================================================
 # IOS PLANS CALLBACK
@@ -3937,12 +4011,15 @@ def forward_user_messages_to_admin_catchall(message):
 
     if _is_payment_screenshot_message(message):
         pending_order = orders_collection.find_one(
-            {"user_id": user_id, "status": {"$in": ["pending", "awaiting_approval"]}},
+            {
+                "user_id": user_id,
+                "status": {"$in": ["pending", "awaiting_approval"]},
+            },
             sort=[("id", -1)],
         )
-        if pending_order:
-            _send_screenshot_to_admin_for_approval(message, pending_order)
+        if pending_order and _send_screenshot_to_admin_for_approval(message, pending_order):
             return
+        # No eligible first-proof submission: forward as a normal message, without Yes/No buttons.
 
     forward_message_to_admin(message)
 
