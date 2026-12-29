@@ -80,6 +80,19 @@ DEFAULT_ADMIN_SS_CAPTION_TEMPLATE = (
     "Review the payment proof, then approve or reject below.\n\n"
 )
 
+DEFAULT_ADMIN_APPROVAL_BUTTONS = {"approve": "✅ Approve", "reject": "❌ Reject"}
+DEFAULT_GENERATED_KEYS_TEMPLATE = (
+    "✨ LICENSE KEYS GENERATED SUCCESSFULLY\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "📱 Platform: {platform}\n"
+    "📦 Plan: {plan}\n"
+    "🔢 Quantity: {quantity}\n"
+    "📦 Remaining Stock: {stock}\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "🔐 Your Keys:\n{keys}\n\n"
+    "⚠️ Keep these keys private and share them only with the intended customer."
+)
+
 DEFAULT_BUYER_AFTER_SS_MSG = (
     "⏳ Screenshot received! Admin approval ka wait karein — approve hote hi key mil jayegi.\n"
     "Owner - @R2FSUNILYT"
@@ -1413,11 +1426,61 @@ def get_qr_inline_keyboard(order_id, upi_intent=None):
     markup.add(build_inline_button(cancel_lbl, callback_data=f"cancel_order_{order_id}", feat_key="order_cancel"))
     return markup
 
+def get_admin_approval_button_config():
+    cfg = dict(DEFAULT_ADMIN_APPROVAL_BUTTONS)
+    try:
+        doc = settings_collection.find_one({"_id": "admin_approval_buttons"}) or {}
+        for key in ("approve", "reject"):
+            if isinstance(doc.get(key), str) and doc[key].strip():
+                cfg[key] = doc[key].strip()[:64]
+    except Exception as exc:
+        print(f"APPROVAL BUTTON CONFIG ERROR: {exc}")
+    return cfg
+
+def save_admin_approval_button_config(approve, reject):
+    settings_collection.update_one(
+        {"_id": "admin_approval_buttons"},
+        {"$set": {"approve": str(approve or DEFAULT_ADMIN_APPROVAL_BUTTONS["approve"])[:64],
+                  "reject": str(reject or DEFAULT_ADMIN_APPROVAL_BUTTONS["reject"])[:64]}},
+        upsert=True,
+    )
+
+def get_generated_keys_template_config():
+    cfg = {"template": DEFAULT_GENERATED_KEYS_TEMPLATE, "token_map": [], "quote_spans": []}
+    try:
+        doc = settings_collection.find_one({"_id": "generated_keys_template"}) or {}
+        if isinstance(doc.get("template"), str) and doc["template"].strip():
+            cfg["template"] = doc["template"]
+        if isinstance(doc.get("token_map"), list):
+            cfg["token_map"] = doc["token_map"]
+        if isinstance(doc.get("quote_spans"), list):
+            cfg["quote_spans"] = doc["quote_spans"]
+    except Exception as exc:
+        print(f"GENERATED KEY TEMPLATE CONFIG ERROR: {exc}")
+    return cfg
+
+def save_generated_keys_template(template, token_map=None, quote_spans=None):
+    settings_collection.update_one(
+        {"_id": "generated_keys_template"},
+        {"$set": {"template": template, "token_map": token_map or [], "quote_spans": quote_spans or []}},
+        upsert=True,
+    )
+
+def render_generated_keys_message(platform, plan, quantity, stock, keys):
+    cfg = get_generated_keys_template_config()
+    return render_template_and_entities(
+        cfg["template"], token_map=cfg.get("token_map") or [],
+        context_vars={"platform": str(platform).title(), "plan": str(plan),
+                      "quantity": str(quantity), "stock": str(stock), "keys": str(keys)},
+        quote_spans=cfg.get("quote_spans") or [],
+    )
+
 def get_admin_approval_keyboard(order_id, user_id):
     markup = types.InlineKeyboardMarkup(row_width=2)
+    labels = get_admin_approval_button_config()
     markup.row(
-        types.InlineKeyboardButton("✅ Approve", callback_data=f"pay_approve_{order_id}"),
-        types.InlineKeyboardButton("❌ Reject", callback_data=f"pay_reject_{order_id}"),
+        types.InlineKeyboardButton(labels["approve"], callback_data=f"pay_approve_{order_id}"),
+        types.InlineKeyboardButton(labels["reject"], callback_data=f"pay_reject_{order_id}"),
     )
     u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1}) or {}
     username = u_doc.get("username")
@@ -3018,7 +3081,7 @@ def handle_platform_back(message):
             user_states[ADMIN_ID] = {"type": "qr_manager", "nav_stack": ["home", "super_admin", "qr_manager"]}
             replace_ui_message(message.chat.id, feat_text("qr"), parse_mode="Markdown", reply_markup=get_qr_manager_reply_keyboard())
             return
-        if st_type in ["receipt_editor_home", "waiting_rcpt_template", "waiting_rcpt_btn"]:
+        if st_type in ["receipt_editor_home", "waiting_rcpt_template", "waiting_rcpt_btn", "waiting_admin_ss_caption", "waiting_approval_button_labels", "waiting_generated_keys_template"]:
             user_states[ADMIN_ID] = {"type": "feature_editor", "nav_stack": ["home", "super_admin", "feature_editor"]}
             send_feature_editor_list(message.chat.id)
             return
@@ -3169,16 +3232,13 @@ def handle_generate_key_callback(call):
         keys_markup = types.InlineKeyboardMarkup(row_width=1)
         for k in claimed_keys:
             keys_markup.add(build_copy_key_button(k, platform_str=plat))
-        generated_message = (
-            "<b>✅ License Keys Generated</b>\n\n"
-            f"<b>Platform:</b> {plat.title()}\n"
-            f"<b>Plan:</b> {df['label']}\n"
-            f"<b>Quantity:</b> {len(claimed_keys)}\n"
-            f"<b>Available Stock:</b> {remaining_stock}\n\n"
-            + "\n".join(f"<code>{k}</code>" for k in claimed_keys)
-            + "\n\n<i>Keep your license keys private and share them only with the intended customer.</i>"
+        generated_message, generated_entities = render_generated_keys_message(
+            plat, df["label"], len(claimed_keys), remaining_stock, "\n".join(claimed_keys)
         )
-        replace_ui_message(call.message.chat.id, generated_message, parse_mode="HTML", reply_markup=keys_markup)
+        send_formatted_with_custom_emojis(
+            call.message.chat.id, generated_message, extra_entities=generated_entities,
+            reply_markup=keys_markup,
+        )
 
 # ============================================================
 # SUPER ADMIN PANEL, MANAGERS, RECEIPT EDITOR & PLAN EDITOR
@@ -3407,6 +3467,10 @@ def send_receipt_editor_panel(chat_id):
     )
     markup.add(types.InlineKeyboardButton("Reset All Receipts", callback_data="rcpt_reset_all"))
     markup.add(types.InlineKeyboardButton("💎 Payment Screenshot Caption", callback_data="rcpt_edit_payment_ss"))
+    approval_cfg = get_admin_approval_button_config()
+    markup.add(types.InlineKeyboardButton("🛡️ Approve / Reject Buttons", callback_data="rcpt_edit_approval_btns"))
+    markup.add(types.InlineKeyboardButton("🔐 Generate Key Message", callback_data="rcpt_edit_generated_keys"))
+    lines.append(f"\nApproval Buttons — {approval_cfg['approve']}  |  {approval_cfg['reject']}")
     markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="editfeat_back_list", feat_key="back"))
     replace_ui_message(chat_id, "\n".join(lines), reply_markup=markup)
 
@@ -3416,6 +3480,39 @@ def handle_receipt_editor_callback(call):
         toast_ok(call, "toast_admin_only")
         return
     data = call.data
+    if data == "rcpt_edit_approval_btns":
+        cfg = get_admin_approval_button_config()
+        user_states[ADMIN_ID] = {"type": "waiting_approval_button_labels"}
+        replace_ui_message(
+            call.message.chat.id,
+            "🛡️ APPROVE / REJECT BUTTON EDITOR\n\n"
+            "Send exactly two lines:\n"
+            "Line 1 = Approve button text\nLine 2 = Reject button text\n\n"
+            f"Current: {cfg['approve']}\n{cfg['reject']}\n\n"
+            "Example:\n✅ PAYMENT VERIFIED\n❌ PAYMENT REJECTED\n\n"
+            "Button labels are editable text. The key-generation message supports premium custom emojis and quote formatting.",
+            reply_markup=get_back_reply_keyboard(),
+        )
+        return
+    if data == "rcpt_edit_generated_keys":
+        cfg = get_generated_keys_template_config()
+        preview, preview_ents = render_template_and_entities(
+            cfg["template"], token_map=cfg.get("token_map") or [],
+            context_vars={"platform": "Android", "plan": "5 Hour", "quantity": "2",
+                          "stock": "18", "keys": "R2F-XXXX-1111\nR2F-XXXX-2222"},
+            quote_spans=cfg.get("quote_spans") or [],
+        )
+        user_states[ADMIN_ID] = {"type": "waiting_generated_keys_template"}
+        replace_ui_message(
+            call.message.chat.id,
+            "🔐 GENERATE KEY MESSAGE EDITOR\n\n"
+            "Vars: {platform} {plan} {quantity} {stock} {keys}\n"
+            "{keys} will be replaced by the generated keys.\n"
+            "Telegram premium custom emojis and quote formatting are supported.\n\n"
+            f"Preview:\n{preview}\n\nSend the new message template:",
+            extra_entities=preview_ents, reply_markup=get_back_reply_keyboard(),
+        )
+        return
     if data == "rcpt_edit_payment_ss":
         cfg = get_admin_ss_caption_config()
         preview, preview_ents = render_template_and_entities(
@@ -3594,6 +3691,24 @@ def handle_admin_state_input(message):
 
     if find_feature_key_by_button_text(text) == "back":
         handle_platform_back(message)
+        return
+
+    if action_type == "waiting_approval_button_labels":
+        raw_lines = [line.strip() for line in (message.text or message.caption or "").splitlines() if line.strip()]
+        if len(raw_lines) != 2:
+            replace_ui_message(message.chat.id, "Please send exactly two non-empty lines: first Approve, second Reject.", reply_markup=get_back_reply_keyboard())
+            return
+        save_admin_approval_button_config(raw_lines[0], raw_lines[1])
+        send_receipt_editor_panel(message.chat.id)
+        return
+
+    if action_type == "waiting_generated_keys_template":
+        tmpl_str, t_map, q_spans = build_template_from_message_with_tokens(message)
+        if not tmpl_str.strip():
+            replace_ui_message(message.chat.id, "Message template cannot be empty. Send it again.", reply_markup=get_back_reply_keyboard())
+            return
+        save_generated_keys_template(tmpl_str, token_map=t_map, quote_spans=q_spans)
+        send_receipt_editor_panel(message.chat.id)
         return
 
     if action_type == "waiting_admin_ss_caption":
