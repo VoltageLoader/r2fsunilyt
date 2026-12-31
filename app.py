@@ -244,6 +244,7 @@ DEFAULT_FEATURES = {
     "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "language": {"label": "🌐 Language", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -471,6 +472,57 @@ try:
     print("MONGODB CONNECTED SUCCESSFULLY!")
 except Exception as e:
     raise RuntimeError(f"MONGODB CONNECTION FAILED: {e}")
+
+
+# ============================================================
+# USER LANGUAGE SETTINGS
+# ============================================================
+LANGUAGE_TEXT = {
+    "en": {
+        "purchase": "🛒 Buy License", "my_keys": "🔑 My Keys",
+        "how_to_buy": "📘 How to Buy", "setup": "⚙️ Setup",
+        "language": "🌐 Language", "support": "🆘 Support",
+        "choose_language": "🌐 <b>Select your language</b>\nChoose the language for bot messages and buttons.",
+        "language_saved": "✅ Language changed to English.",
+        "no_keys": "You don't have any keys yet.",
+    },
+    "hi": {
+        "purchase": "🛒 लाइसेंस खरीदें", "my_keys": "🔑 मेरी कीज़",
+        "how_to_buy": "📘 खरीदने का तरीका", "setup": "⚙️ सेटअप",
+        "language": "🌐 भाषा बदलें", "support": "🆘 सहायता",
+        "choose_language": "🌐 <b>अपनी भाषा चुनें</b>\nबॉट के मैसेज और बटन इसी भाषा में दिखेंगे।",
+        "language_saved": "✅ भाषा हिंदी कर दी गई है।",
+        "no_keys": "अभी आपके अकाउंट में कोई की उपलब्ध नहीं है।",
+    },
+}
+
+def get_user_language(user_id):
+    try:
+        doc = users_collection.find_one({"user_id": int(user_id)}, {"language": 1})
+        return "hi" if doc and doc.get("language") == "hi" else "en"
+    except Exception:
+        return "en"
+
+def set_user_language(user_id, language):
+    language = "hi" if language == "hi" else "en"
+    users_collection.update_one(
+        {"user_id": int(user_id)},
+        {"$set": {"language": language, "updated_at": time.time()}},
+        upsert=True,
+    )
+
+def lang_text(user_id, key):
+    return LANGUAGE_TEXT[get_user_language(user_id)].get(key, key)
+
+def get_language_keyboard(user_id=None):
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    markup.row(
+        types.InlineKeyboardButton("🇮🇳 हिंदी", callback_data="set_language_hi"),
+        types.InlineKeyboardButton("🇬🇧 English", callback_data="set_language_en"),
+    )
+    back_label = "⬅️ वापस" if user_id and get_user_language(user_id) == "hi" else "⬅️ Back"
+    markup.add(types.InlineKeyboardButton(back_label, callback_data="ui_back_home"))
+    return markup
 
 # ============================================================
 # RECEIPT TEMPLATES (BUYER ANDROID / BUYER IOS / ADMIN + BUTTONS)
@@ -922,7 +974,7 @@ def toast_ok(call, toast_key_or_text="Done Now"):
     else:
         txt = str(toast_key_or_text)
     try:
-        bot.answer_callback_query(call.id, text=two_word_toast(txt))
+        bot.answer_callback_query(call.id)
     except Exception:
         pass
 
@@ -957,6 +1009,10 @@ def find_feature_key_by_button_text(text):
     cleaned = (text or "").strip()
     if not cleaned:
         return None
+    for language_code in ("en", "hi"):
+        for feature_key in ("purchase", "my_keys", "how_to_buy", "setup", "language", "support"):
+            if cleaned == LANGUAGE_TEXT[language_code].get(feature_key):
+                return feature_key
     if is_order_cancel_text(cleaned):
         return "order_cancel"
     features = get_features()
@@ -2587,6 +2643,9 @@ def auto_fulfill_order(order_id, chat_id=None, qr_msg_id=None, text_msg_id=None,
         return False, "already_handled", None
 
     user_id = locked_order["user_id"]
+    qr_msg_id = qr_msg_id or locked_order.get("qr_msg_id")
+    text_msg_id = text_msg_id or locked_order.get("text_msg_id")
+    chat_id = chat_id or locked_order.get("chat_id") or user_id
     platform = locked_order.get("platform", "android")
     duration = locked_order["duration"]
     plan_display = locked_order.get("plan_display", duration)
@@ -2787,20 +2846,26 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
     deadline = time.time() + QR_EXPIRE_SECONDS
     while time.time() < deadline:
         time.sleep(5)
-        row = orders_collection.find_one({"id": order_id}, {"status": 1})
-        if not row or row.get("status") != "pending":
-            return
-        paid_info = famgateway_verify_order(gateway_order_id)
-        if paid_info:
+        try:
+            row = orders_collection.find_one(
+                {"id": order_id},
+                {"status": 1, "qr_msg_id": 1, "chat_id": 1},
+            )
+            if not row or row.get("status") != "pending":
+                return
+            paid_info = famgateway_verify_order(gateway_order_id)
+            if not paid_info:
+                continue
+            qr_msg_id = qr_msg_id or row.get("qr_msg_id")
+            chat_id = row.get("chat_id") or chat_id
             ok, result, order_doc = auto_fulfill_order(
-                order_id,
-                chat_id=chat_id,
-                qr_msg_id=qr_msg_id,
-                text_msg_id=text_msg_id,
-                payment_info=paid_info,
+                order_id, chat_id=chat_id, qr_msg_id=qr_msg_id,
+                text_msg_id=text_msg_id, payment_info=paid_info,
             )
             if ok and order_doc:
-                u_doc = users_collection.find_one({"user_id": user_id}, {"username": 1, "first_name": 1}) or {}
+                u_doc = users_collection.find_one(
+                    {"user_id": user_id}, {"username": 1, "first_name": 1}
+                ) or {}
                 _notify_admin_payment_success(order_doc, result, gateway_order_id, paid_info)
                 _publish_proof_to_channel(
                     gateway_order_id=gateway_order_id,
@@ -2815,6 +2880,21 @@ def auto_payment_poller(chat_id, user_id, order_id, gateway_order_id, qr_msg_id=
                     user_id=user_id,
                     license_key=result,
                 )
+            return
+        except Exception as exc:
+            # Avoid blindly retrying: a license may already have been claimed.
+            try:
+                orders_collection.update_one(
+                    {"id": order_id, "status": "processing"},
+                    {"$set": {"status": "fulfillment_error", "fulfillment_error": str(exc)[:500], "updated_at": time.time()}},
+                )
+                bot.send_message(
+                    ADMIN_ID,
+                    f"⚠️ Payment fulfillment needs manual review\nOrder: {order_id}\nGateway: {gateway_order_id}\nError: {str(exc)[:700]}",
+                )
+            except Exception as notify_exc:
+                print(f"PAYMENT REVIEW ALERT FAILED [{order_id}]: {notify_exc}")
+            print(f"PAYMENT POLLER ERROR [{order_id}]: {exc}")
             return
 
 # ============================================================
@@ -2864,36 +2944,41 @@ def render_qr_expiry_message(order_id=""):
 # BACKGROUND WORKER (EXPIRED QR TOAST + CLEAN MESSAGE)
 # ============================================================
 def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text_msg_id=None):
+    """Expire only still-pending orders; never race a confirmed payment."""
     time.sleep(QR_EXPIRE_SECONDS)
     try:
-        row = orders_collection.find_one({"id": order_id}, {"status": 1})
-        if row and row.get("status") == "pending":
-            orders_collection.update_one({"id": order_id}, {"$set": {"status": "expired"}})
-            target_qr_id = qr_msg_id
-            target_txt_id = text_msg_id
-            st = user_states.get(user_id)
-            if st and st.get("order_id") == order_id:
-                target_qr_id = st.get("qr_msg_id") or target_qr_id
-                target_txt_id = st.get("text_msg_id") or target_txt_id
-                user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
-
-            for mid in [target_qr_id, target_txt_id]:
-                if mid:
-                    try:
-                        bot.delete_message(chat_id, mid)
-                    except Exception:
-                        pass
-
-            try:
-                expiry_message, expiry_entities = render_qr_expiry_message(order_id)
-                send_formatted_with_custom_emojis(
-                    chat_id, expiry_message, emoji_bindings=[], extra_entities=expiry_entities,
-                    reply_markup=get_main_menu_keyboard(user_id),
-                )
-            except Exception:
-                pass
-    except Exception as e:
-        print(f"TIMEOUT WORKER ERROR: {e}")
+        expired = orders_collection.find_one_and_update(
+            {"id": order_id, "status": "pending"},
+            {"$set": {"status": "expired", "expired_at": time.time()}},
+            return_document=False,
+        )
+        if not expired:
+            return
+        target_chat_id = expired.get("chat_id") or chat_id or user_id
+        target_qr_id = qr_msg_id or expired.get("qr_msg_id")
+        target_txt_id = text_msg_id or expired.get("text_msg_id")
+        st = user_states.get(user_id)
+        if st and st.get("order_id") == order_id:
+            target_qr_id = st.get("qr_msg_id") or target_qr_id
+            target_txt_id = st.get("text_msg_id") or target_txt_id
+            user_states[user_id] = {"type": "home", "nav_stack": ["home"]}
+        for mid in (target_qr_id, target_txt_id):
+            if mid:
+                try:
+                    bot.delete_message(target_chat_id, int(mid))
+                except Exception:
+                    pass
+        try:
+            expiry_message, expiry_entities = render_qr_expiry_message(order_id)
+            send_formatted_with_custom_emojis(
+                target_chat_id, expiry_message, emoji_bindings=[],
+                extra_entities=expiry_entities,
+                reply_markup=get_main_menu_keyboard(user_id),
+            )
+        except Exception as exc:
+            print(f"QR EXPIRY MESSAGE ERROR [{order_id}]: {exc}")
+    except Exception as exc:
+        print(f"TIMEOUT WORKER ERROR [{order_id}]: {exc}")
 
 # ============================================================
 # KEYBOARDS
@@ -2926,10 +3011,17 @@ def add_line_by_line_rows(markup, keys_list, pad_width=14):
 
 def get_main_menu_keyboard(user_id=None):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    main_keys = ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support"]
+    main_keys = ["purchase", "my_keys", "how_to_buy", "setup", "language", "support"]
     if user_id == ADMIN_ID:
         main_keys.extend(["super_admin", "broadcast", "gen_key"])
-    add_line_by_line_rows(markup, main_keys, pad_width=15)
+    if user_id:
+        lang = get_user_language(user_id)
+        localized = [types.KeyboardButton(LANGUAGE_TEXT[lang][k]) if k in LANGUAGE_TEXT[lang]
+                     else build_reply_keyboard_button(k, pad_to=15) for k in main_keys]
+        for i in range(0, len(localized), 2):
+            markup.row(*localized[i:i + 2])
+    else:
+        add_line_by_line_rows(markup, main_keys, pad_width=15)
     return markup
 
 def get_purchase_platform_keyboard():
@@ -3261,6 +3353,10 @@ def start_plan_checkout(chat_id, user_obj, platform, duration, amount, platform_
         qr_msg_id = qr_msg.message_id if qr_msg else None
         if not qr_msg_id:
             raise RuntimeError("Telegram did not confirm QR message delivery")
+        orders_collection.update_one(
+            {"id": order_id, "status": "pending"},
+            {"$set": {"qr_msg_id": int(qr_msg_id), "chat_id": int(chat_id)}},
+        )
     except Exception as exc:
         orders_collection.update_one({"id": order_id}, {"$set": {"status": "qr_error"}})
         replace_ui_message(chat_id, "Could not send the payment QR. Please try again shortly.")
@@ -3623,7 +3719,12 @@ def sa_qr_manager_actions(message):
             quote_spans=qcfg.get("quote_spans") or [],
         )
         user_states[ADMIN_ID] = {"type": "waiting_qr_text_input"}
-        replace_ui_message(message.chat.id, f"{feat_text('edit_qr_text')}\n\nCurrent preview:\n{preview_text}\n\nSend the new QR caption exactly as you want it:", extra_entities=preview_entities, reply_markup=get_back_reply_keyboard())
+        preview_msg = preview_text or "(QR caption is currently empty)"
+        replace_ui_message(
+            message.chat.id, preview_msg,
+            extra_entities=preview_entities,
+            reply_markup=get_back_reply_keyboard()
+        )
     elif qr_act == "edit_qr_expiry":
         cfg = get_qr_expiry_config()
         preview, preview_entities = render_qr_expiry_message("ORD-2501")
@@ -4154,9 +4255,27 @@ def handle_admin_state_input(message):
 
     if action_type == "waiting_qr_text_input":
         tmpl_with_tokens, token_map, quote_spans = build_template_from_message_with_tokens(message)
+        if not tmpl_with_tokens.strip():
+            replace_ui_message(message.chat.id, "QR caption cannot be empty. Please send the text again.", reply_markup=get_back_reply_keyboard())
+            return
         set_qr_text_and_emojis(tmpl_with_tokens, token_map=token_map, quote_spans=quote_spans)
         user_states[ADMIN_ID] = {"type": "qr_manager"}
-        replace_ui_message(message.chat.id, "QR caption saved successfully.\nOpen Edit QR Text to preview or replace it.", reply_markup=get_qr_manager_reply_keyboard())
+        qcfg = get_qr_config()
+        saved_preview, saved_entities = render_template_and_entities(
+            qcfg["text_template"], token_map=qcfg.get("token_map") or [],
+            context_vars={
+                "amount": "25.00", "platform": "Android", "plan": "5 Hour",
+                "upi_id": UPI_ID, "upi_name": UPI_NAME, "owner": OWNER_USERNAME,
+                "order_id": "SAMPLE-ORDER",
+            },
+            quote_spans=qcfg.get("quote_spans") or [],
+        )
+        replace_ui_message(
+            message.chat.id,
+            saved_preview or "QR caption saved successfully.",
+            extra_entities=saved_entities,
+            reply_markup=get_qr_manager_reply_keyboard(),
+        )
         return
     if action_type == "waiting_qr_expiry_input":
         tmpl_with_tokens, token_map, quote_spans = build_template_from_message_with_tokens(message)
@@ -4344,11 +4463,25 @@ def handle_admin_stock_inline(call):
     keys_str = "\n".join(f"{idx}. `{k['license_key']}`" for idx, k in enumerate(unused_keys[:30], 1))
     send_formatted_with_custom_emojis(call.message.chat.id, f"{feat_text('stock_mgr')} ({len(unused_keys)})\n\n{keys_str}", parse_mode="Markdown")
 
+@bot.callback_query_handler(func=lambda call: call.data in ("set_language_hi", "set_language_en"))
+def handle_language_choice(call):
+    language = "hi" if call.data.endswith("_hi") else "en"
+    set_user_language(call.from_user.id, language)
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+    replace_ui_message(
+        call.message.chat.id,
+        lang_text(call.from_user.id, "language_saved"),
+        reply_markup=get_main_menu_keyboard(call.from_user.id),
+    )
+
 # ============================================================
 # MAIN REPLY MENU HANDLER
 # ============================================================
 @bot.message_handler(
-    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "live_stock", "support", "contact_owner"]
+    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "language", "support", "contact_owner"]
 )
 def handle_main_reply_menu(message):
     user_id = message.from_user.id
@@ -4372,8 +4505,9 @@ def handle_main_reply_menu(message):
         replace_ui_message(message.chat.id, get_how_to_buy_text(), reply_markup=get_main_menu_keyboard(user_id), parse_mode="Markdown")
     elif action == "setup":
         replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
-    elif action == "live_stock":
-        send_live_stock_and_prices(message.chat.id)
+    elif action == "language":
+        user_states[user_id] = {"type": "language_select"}
+        replace_ui_message(message.chat.id, lang_text(user_id, "choose_language"), parse_mode="HTML", reply_markup=get_language_keyboard(user_id))
     elif action == "support":
         user_states[user_id] = {"type": "support"}
         replace_ui_message(message.chat.id, feat_text("support"), reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
