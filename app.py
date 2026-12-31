@@ -244,7 +244,9 @@ DEFAULT_FEATURES = {
     "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "setup": {"label": "Setup Videos", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "language": {"label": "🌐 Language", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "language": {"label": "Language", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "language_hi": {"label": "हिंदी", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "language_en": {"label": "English", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "support": {"label": "Customer Care", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -388,7 +390,7 @@ FEATURE_EDITOR_GRID_KEYS = [
     "back", "purchase",
     "my_keys", "how_to_buy",
     "setup", "live_stock",
-    "support",
+    "support", "language_hi", "language_en",
     "order_cancel", "receipt_card",
     "admin_ss_footer", "buyer_after_ss_msg",
     "android", "ios",
@@ -521,12 +523,13 @@ def lang_text(user_id, key):
 
 def get_language_keyboard(user_id=None):
     markup = types.InlineKeyboardMarkup(row_width=2)
+    hi_text = feat_plain_button_text("language_hi") or "हिंदी"
+    en_text = feat_plain_button_text("language_en") or "English"
     markup.row(
-        types.InlineKeyboardButton("🇮🇳 हिंदी", callback_data="set_language_hi"),
-        types.InlineKeyboardButton("🇬🇧 English", callback_data="set_language_en"),
+        build_inline_button(hi_text, callback_data="set_language_hi", feat_key="language_hi"),
+        build_inline_button(en_text, callback_data="set_language_en", feat_key="language_en"),
     )
-    back_label = "⬅️ वापस" if user_id and get_user_language(user_id) == "hi" else "⬅️ Back"
-    markup.add(types.InlineKeyboardButton(back_label, callback_data="ui_back_home"))
+    markup.add(build_inline_button(feat_plain_button_text("back") or "Back", callback_data="ui_back_home", feat_key="back"))
     return markup
 
 # ============================================================
@@ -1020,6 +1023,18 @@ def find_feature_key_by_button_text(text):
                 return feature_key
     if is_order_cancel_text(cleaned):
         return "order_cancel"
+    # Match the actual visible menu text even when an admin edits a feature label.
+    for key in ("purchase", "my_keys", "how_to_buy", "setup", "language", "support"):
+        candidates = {feat_plain_button_text(key), feat_label(key)}
+        candidates.update(LANGUAGE_TEXT[lc].get(key, "") for lc in ("en", "hi"))
+        normalised = set()
+        for candidate in candidates:
+            candidate = str(candidate or "").strip()
+            if candidate:
+                normalised.add(candidate.casefold())
+                normalised.add(re.sub(r"^[^A-Za-zА-Яа-яЁё\u0900-\u097F]+", "", candidate).strip().casefold())
+        if cleaned.casefold() in normalised:
+            return key
     features = get_features()
     for k in features.keys():
         if k.startswith("toast_") or k in ["welcome_msg", "purchase_header", "admin_ss_footer", "buyer_after_ss_msg"]:
@@ -1577,8 +1592,35 @@ def get_admin_proof_inline_keyboard(user_id, username=None):
 
 def get_how_to_buy_text(user_id=None):
     lang = get_user_language(user_id) if user_id is not None else "en"
-    body = LANGUAGE_TEXT[lang]["how_to_buy_body"]
-    return f'{body}\n\n<a href="{CHANNEL_LINK}">Join Official Channel</a>'
+    if lang == "hi":
+        return (
+            "खरीदने का तरीका\n\n"
+            "1. मुख्य मेन्यू में Purchase Key दबाएँ।\n"
+            "2. Android या iOS प्लेटफॉर्म चुनें।\n"
+            "3. उपलब्ध प्लान चुनें और दिखाई गई कीमत जाँचें।\n"
+            "4. QR को PhonePe, Google Pay या किसी UPI ऐप से स्कैन करें।\n"
+            "5. स्क्रीन पर दिखाई गई पूरी राशि का भुगतान करें।\n"
+            "6. भुगतान की पुष्टि अपने आप होगी। पुष्टि होने के बाद लाइसेंस की इसी बॉट चैट में भेज दी जाएगी।\n\n"
+            "अपडेट और घोषणाओं के लिए नीचे Official Channel बटन दबाएँ।"
+        )
+    return (
+        "HOW TO BUY\n\n"
+        "1. Tap Purchase Key in the main menu.\n"
+        "2. Select your platform: Android or iOS.\n"
+        "3. Choose an available plan and check the displayed price.\n"
+        "4. Scan the QR using PhonePe, Google Pay, or another UPI app.\n"
+        "5. Pay the exact amount shown on the screen.\n"
+        "6. Payment is checked automatically. After confirmation, your license key is delivered in this bot chat.\n\n"
+        "Tap Official Channel below for updates and announcements."
+    )
+
+def get_how_to_buy_keyboard(user_id=None):
+    lang = get_user_language(user_id) if user_id else "en"
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    channel_label = "आधिकारिक चैनल" if lang == "hi" else "Official Channel"
+    markup.add(build_inline_button(channel_label, url=CHANNEL_LINK, feat_key="how_to_buy"))
+    markup.add(build_inline_button(feat_plain_button_text("back") or ("वापस" if lang == "hi" else "Back"), callback_data="ui_back_home", feat_key="back"))
+    return markup
 
 # ============================================================
 # MONGODB AUTO INTEGER ID
@@ -3017,11 +3059,13 @@ def get_main_menu_keyboard(user_id=None):
         main_keys.extend(["super_admin", "broadcast", "gen_key"])
     if user_id:
         lang = get_user_language(user_id)
-        localized = [build_reply_keyboard_button(
-                         k,
-                         display_text=LANGUAGE_TEXT[lang][k]
-                     ) if k in LANGUAGE_TEXT[lang]
-                     else build_reply_keyboard_button(k, pad_to=15) for k in main_keys]
+        localized = []
+        for k in main_keys:
+            display = LANGUAGE_TEXT[lang].get(k, feat_plain_button_text(k))
+            # Custom Telegram emoji is rendered as the button icon; never keep a fallback emoji in its text.
+            if feat_custom_id(k):
+                display = re.sub(r"^[^\w\u0900-\u097F]+", "", display).strip()
+            localized.append(build_reply_keyboard_button(k, display_text=display))
         for i in range(0, len(localized), 2):
             markup.row(*localized[i:i + 2])
     else:
@@ -3090,11 +3134,8 @@ def get_support_reply_keyboard(user_id=None):
     markup = types.InlineKeyboardMarkup(row_width=1)
     label = LANGUAGE_TEXT[lang]["care_button"]
     telegram_url = f"https://t.me/{OWNER_USERNAME.lstrip('@')}"
-    markup.add(types.InlineKeyboardButton(label, url=telegram_url))
-    markup.add(types.InlineKeyboardButton(
-        "⬅️ Back" if lang == "en" else "⬅️ वापस",
-        callback_data="ui_back_home",
-    ))
+    markup.add(build_inline_button(label, url=telegram_url, feat_key="support"))
+    markup.add(build_inline_button(feat_plain_button_text("back") or ("Back" if lang == "en" else "वापस"), callback_data="ui_back_home", feat_key="back"))
     return markup
 
 def get_contact_owner_inline_keyboard():
@@ -4509,9 +4550,7 @@ def handle_main_reply_menu(message):
         replace_ui_message(
             message.chat.id,
             get_how_to_buy_text(user_id),
-            reply_markup=get_main_menu_keyboard(user_id),
-            parse_mode="HTML",
-            disable_web_page_preview=True,
+            reply_markup=get_how_to_buy_keyboard(user_id),
         )
     elif action == "setup":
         replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
@@ -4524,8 +4563,6 @@ def handle_main_reply_menu(message):
             message.chat.id,
             lang_text(user_id, "care_message"),
             reply_markup=get_support_reply_keyboard(user_id),
-            parse_mode="HTML",
-            disable_web_page_preview=True,
         )
 
 # ============================================================
