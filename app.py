@@ -478,7 +478,7 @@ except Exception as e:
 # ============================================================
 LANGUAGE_TEXT = {
     "en": {
-        "purchase": "🛒 Buy License", "my_keys": "🔑 My Keys",
+        "purchase": "💎 Purchase Key", "my_keys": "🔑 My Keys",
         "how_to_buy": "📘 How to Buy", "setup": "🎥 Setup Videos",
         "language": "🌐 Language", "support": "🛟 Customer Care",
         "choose_language": "🌐 <b>Select your language</b>\nChoose the language for bot messages and buttons.",
@@ -489,7 +489,7 @@ LANGUAGE_TEXT = {
         "how_to_buy_body": "📘 <b>How to Buy</b>\n\n1. Tap <b>Buy License</b>.\n2. Select your platform (Android or iOS).\n3. Choose your preferred plan.\n4. Scan the payment QR and pay the exact amount shown.\n5. Payment is verified automatically. Once confirmed, your license key is delivered automatically in this chat.\n\n📢 <b>Official Updates:</b> Join our channel using the link below.",
     },
     "hi": {
-        "purchase": "🛒 लाइसेंस खरीदें", "my_keys": "🔑 मेरी कीज़",
+        "purchase": "💎 Purchase Key", "my_keys": "🔑 मेरी कीज़",
         "how_to_buy": "📘 खरीदने का तरीका", "setup": "🎥 सेटअप वीडियो",
         "language": "🌐 भाषा बदलें", "support": "🛟 कस्टमर केयर",
         "choose_language": "🌐 <b>अपनी भाषा चुनें</b>\nबॉट के मैसेज और बटन इसी भाषा में दिखेंगे।",
@@ -2982,8 +2982,10 @@ def send_timeout_failed_message(chat_id, user_id, order_id, qr_msg_id=None, text
 # ============================================================
 # KEYBOARDS
 # ============================================================
-def build_reply_keyboard_button(feat_key, pad_to=0):
-    display_text = feat_plain_button_text(feat_key)
+def build_reply_keyboard_button(feat_key, pad_to=0, display_text=None):
+    # Keep localized button text while preserving the configured Telegram premium icon.
+    if display_text is None:
+        display_text = feat_plain_button_text(feat_key)
     if pad_to and len(display_text) < pad_to:
         display_text = display_text.ljust(pad_to)
     custom_id = feat_custom_id(feat_key)
@@ -3015,7 +3017,10 @@ def get_main_menu_keyboard(user_id=None):
         main_keys.extend(["super_admin", "broadcast", "gen_key"])
     if user_id:
         lang = get_user_language(user_id)
-        localized = [types.KeyboardButton(LANGUAGE_TEXT[lang][k]) if k in LANGUAGE_TEXT[lang]
+        localized = [build_reply_keyboard_button(
+                         k,
+                         display_text=LANGUAGE_TEXT[lang][k]
+                     ) if k in LANGUAGE_TEXT[lang]
                      else build_reply_keyboard_button(k, pad_to=15) for k in main_keys]
         for i in range(0, len(localized), 2):
             markup.row(*localized[i:i + 2])
