@@ -242,10 +242,10 @@ DEFAULT_FEATURES = {
     "purchase": {"label": "Purchase Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "my_keys": {"label": "My Keys", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "how_to_buy": {"label": "How to Buy", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "setup": {"label": "Setup", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "setup": {"label": "Setup Videos", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "live_stock": {"label": "Live Stock", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "language": {"label": "🌐 Language", "emoji": "", "custom_emoji_id": None, "token_map": []},
-    "support": {"label": "Support", "emoji": "", "custom_emoji_id": None, "token_map": []},
+    "support": {"label": "Customer Care", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "super_admin": {"label": "Super Admin", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "broadcast": {"label": "Broadcast", "emoji": "", "custom_emoji_id": None, "token_map": []},
     "gen_key": {"label": "Generate Key", "emoji": "", "custom_emoji_id": None, "token_map": []},
@@ -347,7 +347,6 @@ FEATURE_CATEGORIES = {
     "setup": "Menu",
     "live_stock": "Menu",
     "support": "Menu",
-    "contact_owner": "Menu",
     "back": "Menu",
     "order_cancel": "Store",
     "receipt_card": "Store",
@@ -389,7 +388,7 @@ FEATURE_EDITOR_GRID_KEYS = [
     "back", "purchase",
     "my_keys", "how_to_buy",
     "setup", "live_stock",
-    "support", "contact_owner",
+    "support",
     "order_cancel", "receipt_card",
     "admin_ss_footer", "buyer_after_ss_msg",
     "android", "ios",
@@ -480,19 +479,25 @@ except Exception as e:
 LANGUAGE_TEXT = {
     "en": {
         "purchase": "🛒 Buy License", "my_keys": "🔑 My Keys",
-        "how_to_buy": "📘 How to Buy", "setup": "⚙️ Setup",
-        "language": "🌐 Language", "support": "🆘 Support",
+        "how_to_buy": "📘 How to Buy", "setup": "🎥 Setup Videos",
+        "language": "🌐 Language", "support": "🛟 Customer Care",
         "choose_language": "🌐 <b>Select your language</b>\nChoose the language for bot messages and buttons.",
         "language_saved": "✅ Language changed to English.",
         "no_keys": "You don't have any keys yet.",
+        "care_message": "Need help? If you have any issue with your purchase, payment, or setup, contact our support team using the button below.",
+        "care_button": "Contact Support (Online)",
+        "how_to_buy_body": "📘 <b>How to Buy</b>\n\n1. Tap <b>Buy License</b>.\n2. Select your platform (Android or iOS).\n3. Choose your preferred plan.\n4. Scan the payment QR and pay the exact amount shown.\n5. Payment is verified automatically. Once confirmed, your license key is delivered automatically in this chat.\n\n📢 <b>Official Updates:</b> Join our channel using the link below.",
     },
     "hi": {
         "purchase": "🛒 लाइसेंस खरीदें", "my_keys": "🔑 मेरी कीज़",
-        "how_to_buy": "📘 खरीदने का तरीका", "setup": "⚙️ सेटअप",
-        "language": "🌐 भाषा बदलें", "support": "🆘 सहायता",
+        "how_to_buy": "📘 खरीदने का तरीका", "setup": "🎥 सेटअप वीडियो",
+        "language": "🌐 भाषा बदलें", "support": "🛟 कस्टमर केयर",
         "choose_language": "🌐 <b>अपनी भाषा चुनें</b>\nबॉट के मैसेज और बटन इसी भाषा में दिखेंगे।",
         "language_saved": "✅ भाषा हिंदी कर दी गई है।",
         "no_keys": "अभी आपके अकाउंट में कोई की उपलब्ध नहीं है।",
+        "care_message": "मदद चाहिए? खरीदारी, पेमेंट या सेटअप में कोई समस्या हो तो नीचे दिए गए बटन से हमारी सपोर्ट टीम से संपर्क करें।",
+        "care_button": "ऑनलाइन सपोर्ट से संपर्क करें",
+        "how_to_buy_body": "📘 <b>खरीदने का तरीका</b>\n\n1. <b>लाइसेंस खरीदें</b> पर टैप करें।\n2. अपना प्लेटफॉर्म (Android या iOS) चुनें।\n3. अपनी पसंद का प्लान चुनें।\n4. पेमेंट QR स्कैन करके दिखाई गई सही राशि का भुगतान करें।\n5. पेमेंट अपने आप verify होगा। पुष्टि होते ही आपकी लाइसेंस की इसी चैट में अपने आप भेज दी जाएगी।\n\n📢 <b>आधिकारिक अपडेट:</b> नीचे दिए गए लिंक से हमारा चैनल जॉइन करें।",
     },
 }
 
@@ -1570,16 +1575,10 @@ def get_admin_proof_inline_keyboard(user_id, username=None):
         markup.add(_make_styled_btn(text=label, ceid=ceid, callback_data=f"noop_{user_id}"))
     return markup
 
-def get_how_to_buy_text():
-    return (
-        f"{feat_text('how_to_buy')}\n\n"
-        f"1. Tap {feat_label('purchase')}\n"
-        f"2. Select Android or iOS\n"
-        f"3. Choose plan & scan UPI QR (valid 10 min)\n"
-        f"4. Send payment screenshot → Admin approves → Key delivered\n\n"
-        f"{feat_text('contact_owner')} @{OWNER_USERNAME}\n"
-        f"{CHANNEL_LINK}"
-    )
+def get_how_to_buy_text(user_id=None):
+    lang = get_user_language(user_id) if user_id is not None else "en"
+    body = LANGUAGE_TEXT[lang]["how_to_buy_body"]
+    return f'{body}\n\n<a href="{CHANNEL_LINK}">Join Official Channel</a>'
 
 # ============================================================
 # MONGODB AUTO INTEGER ID
@@ -3080,22 +3079,22 @@ def get_key_method_reply_keyboard():
     add_line_by_line_rows(markup, ["add_single", "add_bulk", "back"], pad_width=12)
     return markup
 
-def get_support_reply_keyboard():
-    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-    add_line_by_line_rows(markup, ["contact_owner", "back"], pad_width=12)
+def get_support_reply_keyboard(user_id=None):
+    # One clear online support button that opens the owner's Telegram DM.
+    lang = get_user_language(user_id) if user_id else "en"
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    label = LANGUAGE_TEXT[lang]["care_button"]
+    telegram_url = f"https://t.me/{OWNER_USERNAME.lstrip('@')}"
+    markup.add(types.InlineKeyboardButton(label, url=telegram_url))
+    markup.add(types.InlineKeyboardButton(
+        "⬅️ Back" if lang == "en" else "⬅️ वापस",
+        callback_data="ui_back_home",
+    ))
     return markup
 
 def get_contact_owner_inline_keyboard():
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    telegram_url = f"https://t.me/{OWNER_USERNAME.lstrip('@')}"
-    markup.add(types.InlineKeyboardButton("Telegram Owner", url=telegram_url))
-    if OWNER_WHATSAPP_NUMBER:
-        markup.add(types.InlineKeyboardButton(
-            "WhatsApp Owner",
-            url=f"https://wa.me/{OWNER_WHATSAPP_NUMBER}",
-        ))
-    markup.add(build_inline_button(feat_plain_button_text("back"), callback_data="ui_back_home", feat_key="back"))
-    return markup
+    # Compatibility alias for any older internal call sites.
+    return get_support_reply_keyboard()
 
 def get_back_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
@@ -4481,7 +4480,7 @@ def handle_language_choice(call):
 # MAIN REPLY MENU HANDLER
 # ============================================================
 @bot.message_handler(
-    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "language", "support", "contact_owner"]
+    func=lambda message: find_feature_key_by_button_text(message.text) in ["purchase", "my_keys", "how_to_buy", "setup", "language", "support"]
 )
 def handle_main_reply_menu(message):
     user_id = message.from_user.id
@@ -4502,7 +4501,13 @@ def handle_main_reply_menu(message):
             mk.add(build_copy_key_button(k["license_key"], platform_str=k.get("platform", "android")))
             send_formatted_with_custom_emojis(message.chat.id, f"`{k['license_key']}` ({k.get('duration')})", reply_markup=mk, parse_mode="Markdown", mono_key=k["license_key"])
     elif action == "how_to_buy":
-        replace_ui_message(message.chat.id, get_how_to_buy_text(), reply_markup=get_main_menu_keyboard(user_id), parse_mode="Markdown")
+        replace_ui_message(
+            message.chat.id,
+            get_how_to_buy_text(user_id),
+            reply_markup=get_main_menu_keyboard(user_id),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
     elif action == "setup":
         replace_ui_message(message.chat.id, feat_text("setup"), reply_markup=get_setup_platform_keyboard(), parse_mode="Markdown")
     elif action == "language":
@@ -4510,17 +4515,12 @@ def handle_main_reply_menu(message):
         replace_ui_message(message.chat.id, lang_text(user_id, "choose_language"), parse_mode="HTML", reply_markup=get_language_keyboard(user_id))
     elif action == "support":
         user_states[user_id] = {"type": "support"}
-        replace_ui_message(message.chat.id, feat_text("support"), reply_markup=get_support_reply_keyboard(), parse_mode="Markdown")
-    elif action == "contact_owner":
-        user_states[user_id] = {"type": "home"}
-        contact_text = "Contact the owner directly using one of the links below."
-        if not OWNER_WHATSAPP_NUMBER:
-            contact_text += "\nWhatsApp link is not configured yet; set OWNER_WHATSAPP_NUMBER in your hosting environment."
         replace_ui_message(
             message.chat.id,
-            contact_text,
-            reply_markup=get_contact_owner_inline_keyboard(),
-            parse_mode="Markdown",
+            lang_text(user_id, "care_message"),
+            reply_markup=get_support_reply_keyboard(user_id),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
         )
 
 # ============================================================
